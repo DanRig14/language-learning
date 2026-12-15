@@ -1,0 +1,601 @@
+"""Duolingo-style Guided Island Learning Path (Chapters 1–8, stopping before Phase 3)."""
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.data.grammar_seeder import seed_grammar_knowledge_base
+from app.data.learning_path_seed import CHALLENGE_BY_SLUG, GUIDED_CHAPTERS, LESSON_BY_SLUG
+from app.models.engagement import LearningPathProgress, LessonSessionState
+from app.models.grammar import GrammarPoint, LessonGrammarLink, UserGrammarProgress
+from app.models.kana import KanaCharacter, KanaSrsCard
+from app.models.user import User
+from app.models.vocab_kanji import KanjiItem, KanjiSrsCard, VocabItem, VocabSrsCard
+from app.routers.auth import get_current_user
+from app.schemas.engagement import (
+    CompleteLessonRequest,
+    CompleteLessonResponse,
+    GuidedPathResponse,
+    LessonSessionStateOut,
+    PathChapterChallengeOut,
+    PathChapterOut,
+    PathLessonDetailResponse,
+    PathLessonExample,
+    PathLessonOut,
+    PathQuizQuestion,
+    SaveLessonSessionStateRequest,
+    SaveLessonSessionStateResponse,
+)
+from app.services.engagement import (
+    calculate_level,
+    get_or_create_profile,
+    record_meaningful_activity,
+)
+
+router = APIRouter(prefix="/path", tags=["learning-path"])
+
+PASSING_SCORE = 75
+
+
+def _mastery_hint_for_chapter(
+    chapter_num: int,
+    hiragana_learned: int,
+    katakana_learned: int,
+    kanji_learned: int,
+    vocab_learned: int,
+    adv_kanji_learned: int,
+    adv_vocab_learned: int,
+) -> str:
+    """Return a live mastery hint from existing SRS progress across Chapters 1–12."""
+    if chapter_num == 1:
+        return f"{hiragana_learned}/46 Hiragana · {katakana_learned}/46 Katakana learned"
+    if chapter_num == 2:
+        return f"{vocab_learned} N5 & intro N4 words learned"
+    if chapter_num == 3:
+        return f"{kanji_learned} kanji & radicals learned"
+    if chapter_num == 4:
+        return "Core N5 Sentence Order, State & Particles"
+    if chapter_num == 5:
+        return "Core N5 Verb Groups, Tenses & Adjectives"
+    if chapter_num == 6:
+        return "Te-Form, Permissions, Requests & Reasons"
+    if chapter_num == 7:
+        return "Everyday Situations & Practical N5 Dialogues"
+    if chapter_num == 8:
+        return f"{adv_vocab_learned} N5–N3 words · N5 Reading Graduation"
+    if chapter_num == 9:
+        return f"{adv_kanji_learned} kanji · N4 Potential, Volitional & Clauses"
+    if chapter_num == 10:
+        return "N4 Te-Auxiliaries, Obligation & Purpose"
+    if chapter_num == 11:
+        return "N4 Conditionals, Conjecture, Favors & Verb Pairs"
+    return "Integrated Intro N4 Reading & Communication Milestone"
+
+
+@router.get("", response_model=GuidedPathResponse)
+def get_guided_learning_path(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> GuidedPathResponse:
+    """Return the 8-chapter Island Guided Path with node-level locking and chapter challenges."""
+    seed_grammar_knowledge_base(db)
+
+    completed_rows = {
+        row.lesson_slug: row
+        for row in db.scalars(
+            select(LearningPathProgress).where(
+                LearningPathProgress.user_id == current_user.id
+            )
+        ).all()
+    }
+
+    link_rows = db.execute(
+        select(LessonGrammarLink.lesson_slug, GrammarPoint.slug)
+        .join(GrammarPoint, GrammarPoint.id == LessonGrammarLink.grammar_point_id)
+        .order_by(LessonGrammarLink.display_order)
+    ).all()
+    grammar_slugs_by_lesson: dict[str, list[str]] = {}
+    for l_slug, g_slug in link_rows:
+        grammar_slugs_by_lesson.setdefault(l_slug, []).append(g_slug)
+
+    kana_counts = dict(
+        db.execute(
+            select(KanaCharacter.script, func.count(KanaSrsCard.id))
+            .join(KanaSrsCard, KanaSrsCard.kana_id == KanaCharacter.id)
+            .where(KanaSrsCard.user_id == current_user.id, KanaSrsCard.repetitions > 0)
+            .group_by(KanaCharacter.script)
+        ).all()
+    )
+    hiragana_learned = int(kana_counts.get("hiragana", 0) or 0)
+    katakana_learned = int(kana_counts.get("katakana", 0) or 0)
+
+    kanji_learned = int(
+        db.scalar(
+            select(func.count(KanjiSrsCard.id)).where(
+                KanjiSrsCard.user_id == current_user.id, KanjiSrsCard.repetitions > 0
+            )
+        )
+        or 0
+    )
+    vocab_learned = int(
+        db.scalar(
+            select(func.count(VocabSrsCard.id)).where(
+                VocabSrsCard.user_id == current_user.id, VocabSrsCard.repetitions > 0
+            )
+        )
+        or 0
+    )
+    adv_vocab_learned = int(
+        db.scalar(
+            select(func.count(VocabSrsCard.id))
+            .join(VocabItem, VocabItem.id == VocabSrsCard.vocab_id)
+            .where(
+                VocabSrsCard.user_id == current_user.id,
+                VocabSrsCard.repetitions > 0,
+                VocabItem.jlpt_level.in_([3, 4, 5]),
+            )
+        )
+        or 0
+    )
+    adv_kanji_learned = int(
+        db.scalar(
+            select(func.count(KanjiSrsCard.id))
+            .join(KanjiItem, KanjiItem.id == KanjiSrsCard.kanji_id)
+            .where(
+                KanjiSrsCard.user_id == current_user.id,
+                KanjiSrsCard.repetitions > 0,
+                KanjiItem.item_type == "kanji",
+            )
+        )
+        or 0
+    )
+
+    chapters_out: list[PathChapterOut] = []
+    prev_chapter_completed = True
+    current_chapter_num = 1
+    completed_chapters = 0
+
+    for ch in GUIDED_CHAPTERS:
+        ch_num = ch["chapter_number"]
+        chapter_unlocked = prev_chapter_completed
+        lessons_out: list[PathLessonOut] = []
+        done_lessons = 0
+        prev_lesson_done = chapter_unlocked
+
+        for les in ch["lessons"]:
+            candidate_slugs = [les["slug"], *les.get("legacy_slugs", [])]
+            matching_progs = [
+                completed_rows[s] for s in candidate_slugs if s in completed_rows
+            ]
+            prog = (
+                max(matching_progs, key=lambda r: r.score) if matching_progs else None
+            )
+            is_done = prog is not None
+            if is_done:
+                done_lessons += 1
+            if not chapter_unlocked:
+                les_status = "locked"
+            elif is_done:
+                les_status = "completed"
+            elif prev_lesson_done:
+                les_status = "current"
+            else:
+                les_status = "locked"
+
+            prev_lesson_done = is_done
+
+            linked_grammar: list[str] = []
+            for s in candidate_slugs:
+                for g_slug in grammar_slugs_by_lesson.get(s, []):
+                    if g_slug not in linked_grammar:
+                        linked_grammar.append(g_slug)
+
+            lessons_out.append(
+                PathLessonOut(
+                    slug=les["slug"],
+                    legacy_slugs=les.get("legacy_slugs", []),
+                    title=les["title"],
+                    summary=les["summary"],
+                    tae_kim_ref=les["tae_kim_ref"],
+                    xp_reward=les["xp_reward"],
+                    estimated_minutes=les.get("estimated_minutes", 12),
+                    passing_score=les.get("passing_score", PASSING_SCORE),
+                    objectives=les.get("objectives", []),
+                    introduction=les.get("introduction", ""),
+                    explanation_sections=les.get("explanation_sections", []),
+                    vocab_notes=les.get("vocab_notes", []),
+                    key_points=les["key_points"],
+                    examples=[PathLessonExample(**ex) for ex in les.get("examples", [])],
+                    lesson_summary=les.get("lesson_summary", ""),
+                    concept_review=les.get("concept_review", []),
+                    practice=[PathQuizQuestion(**pq) for pq in les.get("practice", [])],
+                    action_route=les["action_route"],
+                    action_label=les["action_label"],
+                    quiz=[PathQuizQuestion(**q) for q in les["quiz"]],
+                    linked_grammar_slugs=linked_grammar,
+                    status=les_status,  # type: ignore[arg-type]
+                    completed=is_done,
+                    score=prog.score if prog else None,
+                )
+            )
+
+        all_lessons_done = done_lessons >= len(lessons_out)
+        ch_challenge = ch.get("challenge")
+        challenge_out: PathChapterChallengeOut | None = None
+        challenge_done = True
+
+        if ch_challenge:
+            c_prog = completed_rows.get(ch_challenge["slug"])
+            c_done = c_prog is not None
+            challenge_done = c_done
+            if not chapter_unlocked or not all_lessons_done:
+                c_status = "locked"
+            elif c_done:
+                c_status = "completed"
+            else:
+                c_status = "current"
+
+            challenge_out = PathChapterChallengeOut(
+                slug=ch_challenge["slug"],
+                title=ch_challenge["title"],
+                description=ch_challenge["description"],
+                xp_reward=ch_challenge["xp_reward"],
+                passing_score=ch_challenge.get("passing_score", PASSING_SCORE),
+                questions=[PathQuizQuestion(**q) for q in ch_challenge["questions"]],
+                status=c_status,  # type: ignore[arg-type]
+                completed=c_done,
+                score=c_prog.score if c_prog else None,
+            )
+
+        is_completed = all_lessons_done and challenge_done
+
+        if is_completed:
+            chapter_status = "completed"
+            completed_chapters += 1
+            current_chapter_num = min(12, ch_num + 1)
+        elif chapter_unlocked:
+            chapter_status = "current"
+            current_chapter_num = ch_num
+        else:
+            chapter_status = "locked"
+
+        prev_chapter_completed = is_completed
+
+        hint = _mastery_hint_for_chapter(
+            ch_num,
+            hiragana_learned,
+            katakana_learned,
+            kanji_learned,
+            vocab_learned,
+            adv_kanji_learned,
+            adv_vocab_learned,
+        )
+
+        chapters_out.append(
+            PathChapterOut(
+                chapter_number=ch_num,
+                slug=ch["slug"],
+                title=ch["title"],
+                jp_subtitle=ch["jp_subtitle"],
+                island_badge=ch["island_badge"],
+                color=ch["color"],
+                jlpt_band=ch.get("jlpt_band", "N5"),
+                estimated_time=ch.get("estimated_time", "~4 hours"),
+                description=ch["description"],
+                objectives=ch.get("objectives", []),
+                cumulative_review_note=ch.get("cumulative_review_note", ""),
+                tae_kim_ref=ch["tae_kim_ref"],
+                recommended_route=ch["recommended_route"],
+                recommended_label=ch["recommended_label"],
+                status=chapter_status,  # type: ignore[arg-type]
+                completed_lessons=done_lessons,
+                total_lessons=len(lessons_out),
+                mastery_hint=hint,
+                lessons=lessons_out,
+                challenge=challenge_out,
+            )
+        )
+
+    return GuidedPathResponse(
+        current_chapter_number=current_chapter_num,
+        completed_chapters=completed_chapters,
+        total_chapters=len(chapters_out),
+        stopped_before_phase_3=True,
+        phase_3_stop_note=(
+            "Chapters 1–12 guide you from zero Japanese through complete Hiragana & Katakana mastery, JLPT N5 grammar & reading, and Introductory N4 fluency. "
+            "Chapters 13+ (Formal Keigo, Passive/Causative & Intermediate N3–N1 Reading) and Phase 3 Advanced SRS remain planned future steps."
+        ),
+        chapters=chapters_out,
+    )
+
+
+@router.get("/lessons/{lesson_slug}", response_model=PathLessonDetailResponse)
+def get_path_lesson_detail(
+    lesson_slug: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PathLessonDetailResponse:
+    """Return full teaching payload for a single Guided Path lesson route (/path/lesson/:slug)."""
+    full_path = get_guided_learning_path(current_user=current_user, db=db)
+
+    flattened: list[tuple[PathChapterOut, PathLessonOut]] = []
+    for ch in full_path.chapters:
+        for les in ch.lessons:
+            flattened.append((ch, les))
+
+    target_idx: int | None = None
+    for idx, (_, les) in enumerate(flattened):
+        if les.slug == lesson_slug or lesson_slug in les.legacy_slugs:
+            target_idx = idx
+            break
+
+    if target_idx is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Lesson not found in the Guided Learning Path",
+        )
+
+    ch_out, les_out = flattened[target_idx]
+    prev_slug = flattened[target_idx - 1][1].slug if target_idx > 0 else None
+    next_slug = (
+        flattened[target_idx + 1][1].slug
+        if target_idx + 1 < len(flattened)
+        and flattened[target_idx + 1][0].chapter_number == ch_out.chapter_number
+        else None
+    )
+    prereq_title = (
+        flattened[target_idx - 1][1].title
+        if target_idx > 0 and les_out.status == "locked"
+        else None
+    )
+
+    sess = db.scalar(
+        select(LessonSessionState).where(
+            LessonSessionState.user_id == current_user.id,
+            LessonSessionState.lesson_slug == les_out.slug,
+        )
+    )
+    sess_out = (
+        LessonSessionStateOut(
+            current_step=sess.current_step,
+            total_steps=sess.total_steps,
+            practice_answers={int(k): str(v) for k, v in (sess.practice_answers or {}).items()},
+            assessment_answers={int(k): str(v) for k, v in (sess.assessment_answers or {}).items()},
+            awarded_practice_steps=[int(x) for x in (sess.awarded_practice_steps or [])],
+        )
+        if sess is not None
+        else None
+    )
+
+    return PathLessonDetailResponse(
+        chapter_number=ch_out.chapter_number,
+        chapter_title=ch_out.title,
+        chapter_jp_subtitle=ch_out.jp_subtitle,
+        chapter_jlpt_band=ch_out.jlpt_band,
+        lesson=les_out,
+        prev_lesson_slug=prev_slug,
+        next_lesson_slug=next_slug,
+        prerequisite_title=prereq_title,
+        session_state=sess_out,
+    )
+
+
+@router.put("/lessons/{lesson_slug}/state", response_model=SaveLessonSessionStateResponse)
+def save_path_lesson_state(
+    lesson_slug: str,
+    payload: SaveLessonSessionStateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> SaveLessonSessionStateResponse:
+    """Persist mid-lesson resume step & completed answers; award non-duplicate practice step XP."""
+    entry = LESSON_BY_SLUG.get(lesson_slug)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Guided lesson not found"
+        )
+    _, les = entry
+    canonical_slug = les["slug"]
+    now = datetime.now(timezone.utc)
+
+    sess = db.scalar(
+        select(LessonSessionState).where(
+            LessonSessionState.user_id == current_user.id,
+            LessonSessionState.lesson_slug == canonical_slug,
+        )
+    )
+    if sess is None:
+        sess = LessonSessionState(
+            user_id=current_user.id,
+            lesson_slug=canonical_slug,
+            current_step=payload.current_step,
+            total_steps=payload.total_steps,
+            practice_answers={str(k): v for k, v in payload.practice_answers.items()},
+            assessment_answers={str(k): v for k, v in payload.assessment_answers.items()},
+            awarded_practice_steps=[],
+            updated_at=now,
+        )
+        db.add(sess)
+        db.flush()
+    else:
+        sess.current_step = payload.current_step
+        sess.total_steps = payload.total_steps
+        sess.practice_answers = {str(k): v for k, v in payload.practice_answers.items()}
+        sess.assessment_answers = {str(k): v for k, v in payload.assessment_answers.items()}
+        sess.updated_at = now
+
+    awarded = list(sess.awarded_practice_steps or [])
+    xp_gained = 0
+    if (
+        payload.newly_awarded_practice_index is not None
+        and payload.newly_awarded_practice_index not in awarded
+    ):
+        awarded.append(payload.newly_awarded_practice_index)
+        sess.awarded_practice_steps = awarded
+        res = record_meaningful_activity(
+            db,
+            current_user.id,
+            source_type="path_practice",
+            source_id=f"{canonical_slug}:p{payload.newly_awarded_practice_index}",
+            xp_amount=2,
+            is_lesson=False,
+            now_utc=now,
+        )
+        xp_gained = res["xp_gained"]
+        total_xp = res["total_xp"]
+        level = res["level"]
+    else:
+        profile = get_or_create_profile(db, current_user.id)
+        level, _, _ = calculate_level(profile.total_xp)
+        total_xp = profile.total_xp
+
+    db.commit()
+
+    return SaveLessonSessionStateResponse(
+        session_state=LessonSessionStateOut(
+            current_step=sess.current_step,
+            total_steps=sess.total_steps,
+            practice_answers={int(k): str(v) for k, v in (sess.practice_answers or {}).items()},
+            assessment_answers={int(k): str(v) for k, v in (sess.assessment_answers or {}).items()},
+            awarded_practice_steps=[int(x) for x in (sess.awarded_practice_steps or [])],
+        ),
+        xp_gained=xp_gained,
+        total_xp=total_xp,
+        level=level,
+    )
+
+
+@router.post("/lessons/{lesson_slug}/complete", response_model=CompleteLessonResponse)
+def complete_path_lesson(
+    lesson_slug: str,
+    payload: CompleteLessonRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CompleteLessonResponse:
+    """Complete a guided island lesson or chapter challenge (requires >= 75% to pass)."""
+    entry = LESSON_BY_SLUG.get(lesson_slug) or CHALLENGE_BY_SLUG.get(lesson_slug)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Guided lesson not found"
+        )
+    chapter_number, item = entry
+    passing_score = int(item.get("passing_score", PASSING_SCORE))
+    now = datetime.now(timezone.utc)
+
+    if payload.score < passing_score:
+        profile = get_or_create_profile(db, current_user.id)
+        level, _, _ = calculate_level(profile.total_xp)
+        return CompleteLessonResponse(
+            lesson_slug=lesson_slug,
+            chapter_number=chapter_number,
+            passed=False,
+            score=payload.score,
+            passing_score=passing_score,
+            xp_gained=0,
+            total_xp=profile.total_xp,
+            level=level,
+            current_streak=profile.current_streak,
+            unlocked_achievements=[],
+        )
+
+    existing = db.scalar(
+        select(LearningPathProgress).where(
+            LearningPathProgress.user_id == current_user.id,
+            LearningPathProgress.lesson_slug == lesson_slug,
+        )
+    )
+    if existing is None:
+        db.add(
+            LearningPathProgress(
+                user_id=current_user.id,
+                chapter_number=chapter_number,
+                lesson_slug=lesson_slug,
+                score=payload.score,
+                completed_at=now,
+            )
+        )
+        xp_award = int(item["xp_reward"])
+    else:
+        existing.score = max(existing.score, payload.score)
+        existing.completed_at = now
+        xp_award = 10  # Replay/review XP
+
+    # Reset current_step to 0 once lesson assessment passes so a future replay starts cleanly
+    canonical_slug = item.get("slug", lesson_slug)
+    sess = db.scalar(
+        select(LessonSessionState).where(
+            LessonSessionState.user_id == current_user.id,
+            LessonSessionState.lesson_slug == canonical_slug,
+        )
+    )
+    if sess is not None:
+        sess.current_step = 0
+        sess.assessment_answers = {}
+        sess.updated_at = now
+
+    # Track linked grammar points in UserGrammarProgress (honor legacy lesson links too)
+    link_lookup_slugs = [lesson_slug, *item.get("legacy_slugs", [])]
+    if "slug" in item and item["slug"] not in link_lookup_slugs:
+        link_lookup_slugs.append(item["slug"])
+    linked_ids = list(
+        dict.fromkeys(
+            db.scalars(
+                select(LessonGrammarLink.grammar_point_id).where(
+                    LessonGrammarLink.lesson_slug.in_(link_lookup_slugs)
+                )
+            ).all()
+        )
+    )
+    for gp_id in linked_ids:
+        ugp = db.scalar(
+            select(UserGrammarProgress).where(
+                UserGrammarProgress.user_id == current_user.id,
+                UserGrammarProgress.grammar_point_id == gp_id,
+            )
+        )
+        if ugp is None:
+            db.add(
+                UserGrammarProgress(
+                    user_id=current_user.id,
+                    grammar_point_id=gp_id,
+                    source_lesson_slug=lesson_slug,
+                    mastery_level=2 if payload.score >= 90 else 1,
+                    times_studied=1,
+                    last_studied_at=now,
+                )
+            )
+        else:
+            ugp.times_studied += 1
+            ugp.mastery_level = min(3, max(ugp.mastery_level, 2 if payload.score >= 90 else 1))
+            ugp.last_studied_at = now
+
+    source_type = (
+        "grammar"
+        if chapter_number in (4, 5, 6, 9, 10, 11)
+        else ("sentence" if chapter_number in (7, 8, 12) else "path")
+    )
+    result = record_meaningful_activity(
+        db,
+        current_user.id,
+        source_type=source_type,
+        source_id=lesson_slug,
+        xp_amount=xp_award,
+        is_lesson=True,
+        now_utc=now,
+    )
+    db.commit()
+
+    return CompleteLessonResponse(
+        lesson_slug=lesson_slug,
+        chapter_number=chapter_number,
+        passed=True,
+        score=payload.score,
+        passing_score=passing_score,
+        xp_gained=result["xp_gained"],
+        total_xp=result["total_xp"],
+        level=result["level"],
+        current_streak=result["current_streak"],
+        unlocked_achievements=result["unlocked_achievements"],
+    )

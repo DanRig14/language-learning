@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="18" fill="#FAF8F3" stroke="#6E89A3" stroke-width="2.5"/>
+  <!-- Sage stem and leaves -->
+  <path d="M32 54V37" stroke="#4D7A64" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M32 50C24 50 18 45 18 38C24 38 29 42 32 50Z" fill="#CEE1D5" stroke="#4D7A64" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M32 50C40 50 46 45 46 38C40 38 35 42 32 50Z" fill="#CEE1D5" stroke="#4D7A64" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Tulip petals forming open book silhouette -->
+  <path d="M32 39C22 38 17 29 19 18C25 20 29 25 32 32C35 25 39 20 45 18C47 29 42 38 32 39Z" fill="#9EB6CC" stroke="#34495E" stroke-width="2.3" stroke-linejoin="round"/>
+  <!-- Inner petal bud -->
+  <path d="M32 37C27 32 26 22 32 14C38 22 37 32 32 37Z" fill="#EAD2D6" stroke="#34495E" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Center book spine seam -->
+  <path d="M32 28V38" stroke="#34495E" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

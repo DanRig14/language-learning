@@ -1,0 +1,269 @@
+"""Pydantic schemas for Phases 1, 2, and 2b (Engagement, XP/Achievements, Guided Path)."""
+
+from datetime import date, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class WeeklyActivityDay(BaseModel):
+    """One day in the 7-day weekly activity calendar."""
+
+    date: date
+    day_label: str
+    xp_earned: int
+    reviews_completed: int
+    lessons_completed: int
+    meaningful_activity: bool
+    freeze_used: bool
+    recovered: bool
+
+
+class DailyChallengeOut(BaseModel):
+    """A daily challenge and user's current progress."""
+
+    code: str
+    title: str
+    description: str
+    progress: int
+    target: int
+    completed: bool
+    xp_reward: int
+
+
+class EngagementSettingsUpdate(BaseModel):
+    """User-controlled daily goal, reminder, and vocabulary display settings."""
+
+    daily_xp_goal: Literal[10, 20, 30, 50] | None = None
+    reminder_enabled: bool | None = None
+    reminder_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    timezone: str | None = Field(default=None, max_length=64)
+    vocab_display_mode: Literal["kana_first", "standard", "furigana"] | None = None
+
+
+class EngagementSummaryResponse(BaseModel):
+    """Overview of streaks, daily goals, XP, level, challenges, and reminders."""
+
+    total_xp: int
+    level: int
+    xp_into_level: int
+    xp_for_next_level: int
+    daily_xp_goal: int
+    today_xp: int
+    today_meaningful_activity: bool
+    current_streak: int
+    longest_streak: int
+    streak_freezes: int
+    can_recover_streak: bool
+    missed_streak_backup: int
+    reminder_enabled: bool
+    reminder_time: str
+    timezone: str
+    vocab_display_mode: Literal["kana_first", "standard", "furigana"] = "kana_first"
+    weekly_calendar: list[WeeklyActivityDay]
+    daily_challenges: list[DailyChallengeOut]
+
+
+class AchievementOut(BaseModel):
+    """An achievement badge with unlock status."""
+
+    code: str
+    category: str
+    title: str
+    description: str
+    badge_icon: str
+    threshold: int
+    xp_reward: int
+    unlocked: bool
+    unlocked_at: datetime | None = None
+
+
+class XpBreakdownItem(BaseModel):
+    """XP earned for a single curriculum source type."""
+
+    source_type: str
+    xp: int
+
+
+class PersonalStatsResponse(BaseModel):
+    """Personal progress statistics and achievement summary."""
+
+    total_xp: int
+    level: int
+    current_streak: int
+    longest_streak: int
+    total_reviews: int
+    correct_reviews: int
+    accuracy_pct: float
+    active_days: int
+    kana_learned: int
+    vocab_learned: int
+    kanji_learned: int
+    path_lessons_completed: int
+    xp_by_source: list[XpBreakdownItem]
+    achievements: list[AchievementOut]
+
+
+class PathQuizQuestion(BaseModel):
+    """A comprehension question inside a guided island lesson or challenge."""
+
+    question_type: str = "multiple_choice"
+    question: str
+    reading_hint: str | None = None
+    passage: str | None = None
+    options: list[str]
+    tiles: list[str] = []
+    pairs: list[dict[str, str]] = []
+    correct_answer: str
+    explanation: str
+    hint: str = ""
+    concept_tag: str = ""
+
+
+class PathLessonExample(BaseModel):
+    """A worked Japanese example sentence or word inside a guided lesson."""
+
+    japanese: str
+    reading: str
+    english: str
+    breakdown: str
+    explanation: str = ""
+
+
+class PathLessonOut(BaseModel):
+    """A full-teaching-mode lesson inside a Guided Path island chapter."""
+
+    slug: str
+    legacy_slugs: list[str] = []
+    title: str
+    summary: str
+    tae_kim_ref: str
+    xp_reward: int
+    estimated_minutes: int = 12
+    passing_score: int = 75
+    objectives: list[str] = []
+    introduction: str = ""
+    explanation_sections: list[dict[str, Any]] = []
+    vocab_notes: list[str] = []
+    key_points: list[str]
+    examples: list[PathLessonExample] = []
+    lesson_summary: str = ""
+    concept_review: list[str] = []
+    practice: list[PathQuizQuestion] = []
+    action_route: str
+    action_label: str
+    quiz: list[PathQuizQuestion]
+    linked_grammar_slugs: list[str] = []
+    status: Literal["locked", "current", "completed"] = "current"
+    completed: bool = False
+    score: int | None = None
+
+
+class PathChapterChallengeOut(BaseModel):
+    """Capstone challenge at the end of an island chapter."""
+
+    slug: str
+    title: str
+    description: str
+    xp_reward: int
+    passing_score: int = 75
+    questions: list[PathQuizQuestion]
+    status: Literal["locked", "current", "completed"] = "locked"
+    completed: bool = False
+    score: int | None = None
+
+
+class PathChapterOut(BaseModel):
+    """One island chapter in the 12-chapter Guided Path."""
+
+    chapter_number: int
+    slug: str
+    title: str
+    jp_subtitle: str
+    island_badge: str
+    color: str
+    jlpt_band: str = "N5"
+    estimated_time: str = "~4 hours"
+    description: str
+    objectives: list[str] = []
+    cumulative_review_note: str = ""
+    tae_kim_ref: str
+    recommended_route: str
+    recommended_label: str
+    status: Literal["locked", "current", "completed"]
+    completed_lessons: int
+    total_lessons: int
+    mastery_hint: str
+    lessons: list[PathLessonOut]
+    challenge: PathChapterChallengeOut | None = None
+
+
+class GuidedPathResponse(BaseModel):
+    """Full Guided Island Path stopping cleanly at Chapter 8 before Phase 3."""
+
+    current_chapter_number: int
+    completed_chapters: int
+    total_chapters: int
+    stopped_before_phase_3: bool = True
+    phase_3_stop_note: str
+    chapters: list[PathChapterOut]
+
+
+class LessonSessionStateOut(BaseModel):
+    """Persisted mid-lesson resume position and answered practice/assessment items."""
+
+    current_step: int = 0
+    total_steps: int = 1
+    practice_answers: dict[int, str] = {}
+    assessment_answers: dict[int, str] = {}
+    awarded_practice_steps: list[int] = []
+
+
+class SaveLessonSessionStateRequest(BaseModel):
+    current_step: int = Field(default=0, ge=0)
+    total_steps: int = Field(default=1, ge=1)
+    practice_answers: dict[int, str] = Field(default_factory=dict)
+    assessment_answers: dict[int, str] = Field(default_factory=dict)
+    newly_awarded_practice_index: int | None = Field(default=None, ge=0)
+
+
+class SaveLessonSessionStateResponse(BaseModel):
+    session_state: LessonSessionStateOut
+    xp_gained: int = 0
+    total_xp: int
+    level: int
+
+
+class PathLessonDetailResponse(BaseModel):
+    """Standalone payload for a single Guided Path lesson route (/path/lesson/:slug)."""
+
+    chapter_number: int
+    chapter_title: str
+    chapter_jp_subtitle: str
+    chapter_jlpt_band: str
+    lesson: PathLessonOut
+    prev_lesson_slug: str | None = None
+    next_lesson_slug: str | None = None
+    prerequisite_title: str | None = None
+    session_state: LessonSessionStateOut | None = None
+
+
+class CompleteLessonRequest(BaseModel):
+    """Payload when completing a guided island lesson or chapter challenge."""
+
+    score: int = Field(default=100, ge=0, le=100)
+
+
+class CompleteLessonResponse(BaseModel):
+    """Result after submitting a guided island lesson or chapter challenge."""
+
+    lesson_slug: str
+    chapter_number: int
+    passed: bool = True
+    score: int = 100
+    passing_score: int = 75
+    xp_gained: int
+    total_xp: int
+    level: int
+    current_streak: int
+    unlocked_achievements: list[str]
