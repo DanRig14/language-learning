@@ -1,0 +1,28 @@
+# Render Blueprint for Tulumi FastAPI Backend (Free Web Service)
+# Connect your GitHub repo in Render -> Blueprints or New Web Service.
+services:
+  - type: web
+    name: tulumi-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DATABASE_URL
+        sync: false # Paste your Supabase PostgreSQL Session Pooler URI (sslmode=require)
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "10080" # 7 days so phone & computer stay signed in
+      - key: CORS_ORIGINS
+        sync: false # Set to your Vercel URL, e.g. https://tulumi.vercel.app
+      - key: AUDIO_CACHE_DIR
+        value: /tmp/tulumi_audio_library

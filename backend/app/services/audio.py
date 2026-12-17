@@ -11,6 +11,7 @@ import httpx
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.audio import AudioAsset, UserAudioPreference
 from app.models.kana import KanaCharacter
 from app.models.vocab_kanji import VocabItem
@@ -23,7 +24,11 @@ from app.schemas.audio import (
     UserAudioPreferenceUpdate,
 )
 
-AUDIO_LIBRARY_DIR = Path(__file__).resolve().parents[2] / "audio_library"
+AUDIO_LIBRARY_DIR = (
+    Path(settings.audio_cache_dir)
+    if settings.audio_cache_dir
+    else Path(__file__).resolve().parents[2] / "audio_library"
+)
 USER_AGENT = "TulumiJapaneseLearning/1.0 (https://github.com/tulumi-jp; educational audio client)"
 
 SOURCE_LABELS: dict[str, str] = {

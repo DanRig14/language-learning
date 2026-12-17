@@ -230,7 +230,7 @@ export function AdventureWorldMap({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className={`relative h-[470px] w-full select-none overflow-hidden touch-none sm:h-[560px] lg:h-[640px] ${
+        className={`relative h-[380px] w-full select-none overflow-hidden touch-none sm:h-[540px] lg:h-[640px] ${
           isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >

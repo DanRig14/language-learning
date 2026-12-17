@@ -1,9 +1,12 @@
 """FastAPI application entry point."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.core.config import settings
+from app.core.database import engine
 from app.routers.arcade import router as arcade_router
 from app.routers.audio import router as audio_router
 from app.routers.auth import router as auth_router
@@ -26,8 +29,20 @@ from app.routers.writing import router as writing_router
 
 app = FastAPI(
     title="Tulumi Japanese Learning API",
-    version="0.2.0",
+    version="1.0.0",
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    """Prevent leaking internal stack traces or secrets in production responses."""
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
 
 app.add_middleware(
     CORSMiddleware,
@@ -60,5 +75,10 @@ app.include_router(personalized_router, prefix="/api/v1")
 
 @app.get("/health", tags=["health"])
 def health_check() -> dict[str, str]:
-    """Simple health check endpoint."""
-    return {"status": "ok"}
+    """Health check endpoint verifying API and PostgreSQL connectivity."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ok", "database": "connected"}
+    except Exception:
+        return {"status": "degraded", "database": "unavailable"}

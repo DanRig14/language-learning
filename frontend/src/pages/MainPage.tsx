@@ -16,10 +16,12 @@ import {
   type AdvancedSrsOverview,
   type PersonalizedLearningResponse,
 } from "../api/phases";
+import { fetchVocabItems, type VocabItemWithProgress } from "../api/vocabKanji";
 import { TulumiMascot, type MascotMood } from "../components/brand/TulumiBrand";
 import { DestinationLandmark } from "../components/path/DestinationLandmarks";
 import { getWorldDestination } from "../components/path/adventureWorldData";
 import { AppShell } from "../components/ui/AppShell";
+import { playTulumiJapanese } from "../utils/tulumiAudio";
 import {
   Badge,
   Button,
@@ -83,6 +85,7 @@ export function MainPage() {
   const [personalized, setPersonalized] = useState<PersonalizedLearningResponse | null>(null);
   const [srsOverview, setSrsOverview] = useState<AdvancedSrsOverview | null>(null);
   const [jlptOverview, setJlptOverview] = useState<JlptOverviewResponse | null>(null);
+  const [dailyWord, setDailyWord] = useState<VocabItemWithProgress | null>(null);
   const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
@@ -92,6 +95,14 @@ export function MainPage() {
     fetchPersonalizedLearning().then(setPersonalized).catch(() => {});
     fetchSrsOverview().then(setSrsOverview).catch(() => {});
     getJlptOverview().then(setJlptOverview).catch(() => {});
+    fetchVocabItems("n5", 0, 60)
+      .then((items) => {
+        if (items.length > 0) {
+          const daySeed = Math.floor(Date.now() / 86_400_000);
+          setDailyWord(items[daySeed % items.length]);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   async function handleRecoverStreak() {
@@ -323,21 +334,22 @@ export function MainPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link
                   to={
                     nextLesson
                       ? `/path/lesson/${encodeURIComponent(nextLesson.slug)}`
                       : "/path"
                   }
+                  className="w-full sm:w-auto"
                 >
-                  <Button variant="primary" size="lg">
+                  <Button variant="primary" size="lg" className="w-full sm:w-auto">
                     <PlayIcon size={14} />
                     <span>{isBrandNew ? "Start Lesson 1" : "Continue Lesson"}</span>
                   </Button>
                 </Link>
-                <Link to="/path">
-                  <Button variant="outline" size="lg">
+                <Link to="/path" className="w-full sm:w-auto">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto">
                     <PathIcon size={15} />
                     <span>Open Adventure Map</span>
                   </Button>
@@ -603,8 +615,53 @@ export function MainPage() {
             </div>
           </div>
 
-          {/* Right Stack: Daily Challenge + Compact Achievements */}
+          {/* Right Stack: Daily Word + Daily Challenge + Compact Achievements */}
           <div className="space-y-5 lg:col-span-5">
+            {/* Daily Japanese Word (Real JMdict Vocab + Native Audio) */}
+            {dailyWord && (
+              <div className="rounded-3xl border border-bluejp-soft bg-bluejp-mist/75 p-5 shadow-layered">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
+                    Daily Japanese Word · N{dailyWord.jlpt_level}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Play pronunciation for ${dailyWord.word}`}
+                    onClick={() =>
+                      void playTulumiJapanese({
+                        text: dailyWord.word,
+                        reading: dailyWord.reading,
+                        audioType: "word",
+                      })
+                    }
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-bluejp-soft bg-ivory text-ink-heading transition hover:bg-bluejp-pale"
+                  >
+                    <VolumeIcon size={17} />
+                  </button>
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+                  <span className="font-jp text-2xl font-extrabold text-ink-heading">
+                    {dailyWord.word}
+                  </span>
+                  {dailyWord.reading && dailyWord.reading !== dailyWord.word && (
+                    <span className="font-jp text-sm font-bold text-ink-secondary">
+                      {dailyWord.reading}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm font-bold text-ink-heading">{dailyWord.meaning}</p>
+                <div className="mt-2.5 flex items-center justify-between text-xs">
+                  <span className="capitalize text-ink-muted">{dailyWord.part_of_speech}</span>
+                  <Link
+                    to="/vocab"
+                    className="font-extrabold text-slatejp hover:text-ink-heading hover:underline"
+                  >
+                    Practice Vocab →
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {/* Featured Daily JLPT Challenge */}
             <div className="rounded-3xl border border-champagne-border bg-champagne-soft/65 p-5 shadow-layered">
               <div className="flex items-center justify-between gap-2">

@@ -1,7 +1,6 @@
 /** API client for Tulumi Speaking Studio. */
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+import { API_BASE } from "./base";
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem("learning_app_token");

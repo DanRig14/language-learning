@@ -90,15 +90,15 @@ export function Button({
   };
 
   const sizeCls = {
-    sm: "px-3 py-1.5 text-xs rounded-xl",
-    md: "px-4 py-2.5 text-sm rounded-xl",
-    lg: "px-5 py-3 text-sm rounded-2xl",
+    sm: "min-h-[40px] px-3.5 py-2 text-xs rounded-xl",
+    md: "min-h-[44px] px-4 py-2.5 text-sm rounded-xl",
+    lg: "min-h-[48px] px-5 py-3 text-sm rounded-2xl",
   }[size];
 
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 font-bold tracking-[-0.01em] transition duration-150 disabled:cursor-not-allowed disabled:opacity-55 ${variantCls[variant]} ${sizeCls} ${className}`}
+      className={`inline-flex touch-manipulation items-center justify-center gap-2 font-bold tracking-[-0.01em] transition duration-150 disabled:cursor-not-allowed disabled:opacity-55 ${variantCls[variant]} ${sizeCls} ${className}`}
     >
       {children}
     </button>

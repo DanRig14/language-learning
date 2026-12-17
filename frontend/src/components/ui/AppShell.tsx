@@ -163,20 +163,39 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   },
 ];
 
-const MOBILE_TABS: NavItem[] = [
+interface MobileTabItem extends NavItem {
+  matchPrefixes?: string[];
+}
+
+const MOBILE_TABS: MobileTabItem[] = [
   { to: "/", label: "Home", icon: HomeIcon },
-  { to: "/path", label: "Path", matchPrefix: "/path", icon: PathIcon },
+  {
+    to: "/path",
+    label: "Learn",
+    matchPrefix: "/path",
+    matchPrefixes: ["/path", "/kana"],
+    icon: PathIcon,
+  },
   {
     to: "/review",
-    label: "Review",
+    label: "Practice",
     matchPrefix: "/review",
+    matchPrefixes: ["/review", "/arcade", "/jlpt", "/listening", "/speaking", "/writing"],
     icon: ReviewIcon,
   },
   {
     to: "/reading",
-    label: "Reading",
+    label: "Library",
     matchPrefix: "/reading",
+    matchPrefixes: ["/reading", "/vocab", "/kanji", "/grammar", "/sentences", "/immersion"],
     icon: BookOpenIcon,
+  },
+  {
+    to: "/achievements",
+    label: "Profile",
+    matchPrefix: "/achievements",
+    matchPrefixes: ["/achievements", "/resources"],
+    icon: ChartIcon,
   },
 ];
 
@@ -186,8 +205,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  function isActive(item: NavItem) {
+  function isActive(item: NavItem | MobileTabItem) {
     if (item.to === "/") return pathname === "/";
+    if ("matchPrefixes" in item && item.matchPrefixes) {
+      return item.matchPrefixes.some((p) => pathname === p || pathname.startsWith(p));
+    }
     return (
       pathname === item.to ||
       (item.matchPrefix ? pathname.startsWith(item.matchPrefix) : false)
@@ -303,9 +325,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile Top Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-warmgray bg-ivory/95 px-4 py-3 backdrop-blur-sm lg:hidden">
-        <Link to="/" className="flex items-center gap-2.5">
+      {/* Mobile Top Bar (iPhone Safe-Area Aware) */}
+      <header
+        style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))" }}
+        className="sticky top-0 z-30 flex items-center justify-between border-b border-warmgray bg-ivory/95 px-3.5 pb-2.5 backdrop-blur-md lg:hidden"
+      >
+        <Link to="/" className="flex min-h-[44px] items-center gap-2">
           <TulumiLogo variant="compact" />
         </Link>
         <div className="flex items-center gap-2">
@@ -314,31 +339,42 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-expanded={mobileMenuOpen}
-            aria-label="Toggle menu"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-bluejp-soft bg-bluejp-mist px-3 py-1.5 text-xs font-bold text-ink-heading"
+            aria-label="Open all learning tools"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-bluejp-soft bg-bluejp-mist px-3 text-xs font-extrabold text-ink-heading"
           >
-            {mobileMenuOpen ? <CloseIcon size={15} /> : <MenuIcon size={15} />}
-            <span>{mobileMenuOpen ? "Close" : "Menu"}</span>
+            {mobileMenuOpen ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
+            <span className="hidden xs:inline sm:inline">{mobileMenuOpen ? "Close" : "Tools"}</span>
           </button>
         </div>
       </header>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (Backdrop Clickable + Safe Area Padded) */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 bg-slatejp/30 backdrop-blur-sm lg:hidden">
-          <div className="ml-auto flex h-full w-76 max-w-[85vw] flex-col border-l border-warmgray bg-ivory p-5 shadow-layered-lg">
-            <div className="flex items-center justify-between border-b border-warmgray pb-3.5">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+          className="fixed inset-0 z-50 bg-slatejp/35 backdrop-blur-sm lg:hidden"
+        >
+          <div
+            style={{
+              paddingTop: "max(1rem, env(safe-area-inset-top))",
+              paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
+            }}
+            className="ml-auto flex h-full w-80 max-w-[88vw] flex-col border-l border-warmgray bg-ivory px-4 shadow-layered-lg"
+          >
+            <div className="flex items-center justify-between border-b border-warmgray pb-3">
               <TulumiLogo variant="compact" />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-xl border border-bluejp-soft bg-cream p-1.5 text-ink-heading hover:bg-bluejp-pale"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-bluejp-soft bg-cream text-ink-heading hover:bg-bluejp-pale"
               >
-                <CloseIcon size={16} />
+                <CloseIcon size={18} />
               </button>
             </div>
-            <nav className="mt-4 flex-1 space-y-5 overflow-y-auto">
+            <nav aria-label="All Tulumi studios" className="mt-3 flex-1 space-y-4 overflow-y-auto pr-1">
               {NAV_GROUPS.map((group) => (
                 <div key={group.title}>
                   <div className="mb-1.5 px-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-ink-muted">
@@ -353,14 +389,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                           key={item.to}
                           to={item.to}
                           onClick={() => setMobileMenuOpen(false)}
-                          className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-sm font-bold ${
+                          className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 py-2 text-sm font-bold ${
                             active
                               ? "border-dusty-border bg-bluejp-pale text-ink-heading"
                               : "border-transparent text-ink-secondary hover:bg-cream hover:text-ink-heading"
                           }`}
                         >
                           <span className="flex items-center gap-2.5">
-                            <Icon size={16} />
+                            <Icon size={17} />
                             <span>{item.label}</span>
                           </span>
                           {item.hint && (
@@ -384,7 +420,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-4 rounded-xl border border-bluejp-soft bg-bluejp-pale px-4 py-2.5 text-xs font-bold text-ink-heading hover:bg-dusty"
+              className="mt-3 min-h-[44px] rounded-xl border border-bluejp-soft bg-bluejp-pale px-4 py-2.5 text-xs font-extrabold text-ink-heading hover:bg-dusty"
             >
               Log out ({user?.username})
             </button>
@@ -392,17 +428,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Main Content */}
-      <div className="pb-24 lg:pb-12 lg:pl-64">
-        <main className="animate-page-enter mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+      {/* Main Content (Clears Fixed iPhone Tab Bar + Home Indicator) */}
+      <div className="pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12 lg:pl-64">
+        <main className="animate-page-enter mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-9">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
+      {/* Native iPhone 5-Tab Bottom Navigation Bar */}
       <nav
-        aria-label="Mobile quick navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-warmgray bg-ivory/95 px-1.5 py-1.5 shadow-dock backdrop-blur-sm lg:hidden"
+        aria-label="Mobile bottom navigation"
+        style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-warmgray bg-ivory/95 px-1.5 pt-1.5 shadow-dock backdrop-blur-md lg:hidden"
       >
         {MOBILE_TABS.map((tab) => {
           const active = isActive(tab);
@@ -411,25 +448,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               key={tab.to}
               to={tab.to}
-              className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[11px] font-bold transition ${
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-[48px] flex-col items-center justify-center rounded-2xl px-1 py-1 text-[10px] font-extrabold transition ${
                 active
                   ? "bg-bluejp-pale text-ink-heading"
                   : "text-ink-secondary hover:text-ink-heading"
               }`}
             >
-              <Icon size={18} />
-              <span className="mt-0.5">{tab.label}</span>
+              <Icon size={19} />
+              <span className="mt-0.5 leading-none">{tab.label}</span>
             </Link>
           );
         })}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center justify-center rounded-xl py-1.5 text-[11px] font-bold text-ink-secondary hover:text-ink-heading"
-        >
-          <MenuIcon size={18} />
-          <span className="mt-0.5">More</span>
-        </button>
       </nav>
     </div>
   );

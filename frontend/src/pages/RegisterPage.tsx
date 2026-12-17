@@ -32,13 +32,35 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="surface-journal relative flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="fixed right-4 top-4 z-20">
+    <div
+      style={{
+        paddingTop: "max(1.5rem, env(safe-area-inset-top))",
+        paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+      }}
+      className="surface-journal relative flex min-h-dvh-safe items-center justify-center px-3.5 sm:px-4"
+    >
+      <div
+        style={{ top: "max(0.75rem, env(safe-area-inset-top))" }}
+        className="fixed right-3.5 z-20"
+      >
         <ThemeSwitcher variant="compact" />
       </div>
       <div className="animate-soft-pop grid w-full max-w-4xl overflow-hidden rounded-3xl border border-bluejp-soft bg-ivory shadow-layered-lg md:grid-cols-12">
-        {/* Left Brand Story Panel */}
-        <div className="flex flex-col justify-between border-b border-bluejp-soft bg-bluejp-pale/85 p-8 md:col-span-5 md:border-b-0 md:border-r">
+        {/* Compact Mobile Brand Header */}
+        <div className="flex items-center gap-3 border-b border-bluejp-soft bg-bluejp-pale/85 px-5 py-4 md:hidden">
+          <TulumiMark size={34} />
+          <div>
+            <div className="text-base font-extrabold tracking-tight text-ink-heading">
+              Tulumi
+            </div>
+            <div className="text-[11px] font-semibold text-ink-label">
+              Start your Japanese journey today
+            </div>
+          </div>
+        </div>
+
+        {/* Left Brand Story Panel (Desktop / Tablet) */}
+        <div className="hidden flex-col justify-between border-b border-bluejp-soft bg-bluejp-pale/85 p-8 md:col-span-5 md:flex md:border-b-0 md:border-r">
           <div>
             <div className="flex items-center gap-3">
               <TulumiMark size={42} />

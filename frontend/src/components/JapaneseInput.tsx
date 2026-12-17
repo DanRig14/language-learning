@@ -180,11 +180,12 @@ export function JapaneseInput({
         <input
           ref={inputRef}
           type="text"
+          enterKeyHint="send"
           value={value}
           disabled={disabled}
           autoComplete="off"
           autoCorrect="off"
-          autoCapitalize="off"
+          autoCapitalize="none"
           spellCheck={false}
           placeholder={placeholder ?? defaultPlaceholder}
           onChange={(e) => handleChange(e.target.value)}
@@ -194,19 +195,20 @@ export function JapaneseInput({
             setIsComposing(false);
             handleChange(e.currentTarget.value);
           }}
-          className={`w-full bg-transparent font-jp font-bold text-ink-heading placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:text-ink-muted focus:outline-none ${
-            size === "lg" ? "text-2xl" : "text-lg"
+          className={`min-h-[36px] w-full bg-transparent font-jp font-bold text-ink-heading placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:text-ink-muted focus:outline-none ${
+            size === "lg" ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
           }`}
         />
 
         {value && !disabled && (
           <button
             type="button"
+            aria-label="Clear input"
             onClick={() => {
               onChange("");
               inputRef.current?.focus();
             }}
-            className="shrink-0 rounded-lg border border-warmgray bg-cream px-2 py-1 text-[11px] font-bold text-ink-secondary hover:bg-bluejp-pale hover:text-ink-heading"
+            className="min-h-[36px] shrink-0 rounded-lg border border-warmgray bg-cream px-2.5 py-1 text-xs font-bold text-ink-secondary hover:bg-bluejp-pale hover:text-ink-heading"
           >
             Clear
           </button>

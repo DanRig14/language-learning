@@ -555,9 +555,12 @@ export function JlptExamSimulatorPage() {
   const timerWarning = remainingSeconds <= 120;
 
   return (
-    <div className="min-h-screen bg-cream text-ink">
-      {/* Sticky Exam Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-warmgray bg-ivory/95 px-4 py-3 backdrop-blur-sm">
+    <div className="min-h-dvh-safe bg-cream text-ink">
+      {/* Sticky Exam Top Bar (iPhone Safe-Area Aware) */}
+      <header
+        style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+        className="sticky top-0 z-30 border-b border-warmgray bg-ivory/95 px-3.5 pb-3 backdrop-blur-md sm:px-4"
+      >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
@@ -609,7 +612,10 @@ export function JlptExamSimulatorPage() {
       )}
 
       {/* Main Two-Column Exam Layout */}
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
+      <main
+        style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto grid max-w-6xl gap-5 px-3.5 pt-5 sm:px-4 lg:grid-cols-[1fr_280px]"
+      >
         {/* Question Area */}
         {currentQuestion && (
           <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered sm:p-7">
@@ -790,7 +796,7 @@ export function JlptExamSimulatorPage() {
                   key={q.id}
                   type="button"
                   onClick={() => setCurrentIndex(idx)}
-                  className={`relative flex h-9 items-center justify-center rounded-xl border text-xs font-extrabold transition ${cls} ${
+                  className={`relative flex min-h-[44px] items-center justify-center rounded-xl border text-xs font-extrabold transition ${cls} ${
                     isCurrent ? "ring-2 ring-slatejp ring-offset-1" : ""
                   }`}
                   aria-label={`Question ${idx + 1}${isAnswered ? ", answered" : ", unanswered"}${

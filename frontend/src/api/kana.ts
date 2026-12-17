@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+import { API_BASE as API_BASE_URL } from "./base";
 
 export type KanaScript = "hiragana" | "katakana";
 export type QuizDirection = "char_to_romaji" | "romaji_to_char";

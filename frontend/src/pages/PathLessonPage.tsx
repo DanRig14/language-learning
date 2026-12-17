@@ -593,17 +593,20 @@ export function PathLessonPage() {
   }, [lesson, practiceAnswers]);
 
   return (
-    <div className="min-h-screen bg-cream text-ink">
-      {/* Focused Full-Screen Top Lesson Bar (Distraction-Free Duolingo-Style Studio) */}
-      <header className="sticky top-0 z-30 border-b border-warmgray bg-ivory/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3 sm:px-6">
+    <div className="min-h-dvh-safe bg-cream text-ink">
+      {/* Focused Full-Screen Top Lesson Bar (iPhone Safe-Area Aware) */}
+      <header
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+        className="sticky top-0 z-30 border-b border-warmgray bg-ivory/95 backdrop-blur-md"
+      >
+        <div className="mx-auto flex max-w-3xl items-center gap-2.5 px-3.5 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           <button
             type="button"
             onClick={handleExitLesson}
             aria-label="Exit lesson"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-bluejp-soft bg-cream px-3 py-1.5 text-xs font-bold text-ink-heading transition hover:border-dusty-border hover:bg-bluejp-pale"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-bluejp-soft bg-cream px-2.5 text-xs font-bold text-ink-heading transition hover:border-dusty-border hover:bg-bluejp-pale sm:px-3"
           >
-            <CloseIcon size={15} />
+            <CloseIcon size={16} />
             <span className="hidden sm:inline">Exit</span>
           </button>
 
@@ -635,7 +638,10 @@ export function PathLessonPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-7 sm:px-6 sm:py-10">
+      <main
+        style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto max-w-3xl px-3.5 pt-5 sm:px-6 sm:pt-10"
+      >
       {loading ? (
         <LoadingState message="Preparing your interactive Tulumi lesson..." />
       ) : error || !detail || !lesson ? (

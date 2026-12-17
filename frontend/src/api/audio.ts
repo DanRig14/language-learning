@@ -1,9 +1,6 @@
 /** Centralized Native Japanese Audio API client for Tulumi. */
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
-
-const ORIGIN_BASE = API_BASE.replace(/\/api\/v1\/?$/, "");
+import { API_BASE, API_ORIGIN as ORIGIN_BASE } from "./base";
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem("learning_app_token");
