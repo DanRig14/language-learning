@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AchievementsPage } from "./pages/AchievementsPage";
 import { BookReaderPage } from "./pages/BookReaderPage";
+import { DictionaryPage } from "./pages/DictionaryPage";
 import { GrammarPage } from "./pages/GrammarPage";
 import { ImmersionScenarioPage } from "./pages/ImmersionScenarioPage";
 import { ImmersionWorldPage } from "./pages/ImmersionWorldPage";
@@ -166,6 +167,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <GrammarPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dictionary"
+            element={
+              <ProtectedRoute>
+                <DictionaryPage />
               </ProtectedRoute>
             }
           />

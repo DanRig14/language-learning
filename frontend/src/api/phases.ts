@@ -28,7 +28,7 @@ async function phasesApiRequest<T>(
   return (await response.json()) as T;
 }
 
-export type SrsDomain = "vocab" | "kanji" | "grammar";
+export type SrsDomain = "vocab" | "kanji" | "grammar" | "kana";
 export type SrsMode = "due" | "difficult" | "missed" | "mixed";
 export type SrsRating = "again" | "hard" | "good" | "easy";
 
@@ -84,6 +84,7 @@ export interface AdvancedSrsQuestion {
   jlpt_level: number;
   category: string;
   card_state: string;
+  mastery_tier?: string;
   repetitions: number;
   lapses: number;
   ease_factor: number;
@@ -196,6 +197,42 @@ export interface PersonalizedSentenceItem {
   source_label: string;
 }
 
+export interface MasteryTierCounts {
+  new: number;
+  learning: number;
+  familiar: number;
+  strong: number;
+  mastered: number;
+  total_tracked: number;
+}
+
+export interface DailyStudyPlanStep {
+  step_number: number;
+  title: string;
+  subtitle: string;
+  category: string;
+  estimated_minutes: number;
+  target_route: string;
+  priority_tag: string;
+}
+
+export interface WeakTopicItem {
+  topic: string;
+  category: string;
+  miss_count: number;
+  action_route: string;
+  action_label: string;
+}
+
+export interface RecentlyLearnedItem {
+  domain: string;
+  japanese: string;
+  reading: string;
+  meaning: string;
+  mastery_tier: string;
+  interval_days: number;
+}
+
 export interface PersonalizedLearningResponse {
   snapshot: {
     kana_learned: number;
@@ -212,6 +249,10 @@ export interface PersonalizedLearningResponse {
   };
   recommendations: PersonalizedRecommendation[];
   adaptive_sentences: PersonalizedSentenceItem[];
+  mastery_breakdown?: MasteryTierCounts;
+  daily_plan?: DailyStudyPlanStep[];
+  weakest_topics?: WeakTopicItem[];
+  recently_learned?: RecentlyLearnedItem[];
 }
 
 export function fetchSrsOverview(): Promise<AdvancedSrsOverview> {

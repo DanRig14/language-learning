@@ -75,6 +75,7 @@ const QUICK_TOOLS = [
   { to: "/arcade", label: "Practice Arcade", jp: "練習ゲーム", icon: ArcadeIcon },
   { to: "/jlpt", label: "JLPT Prep", jp: "能力試験", icon: JlptIcon },
   { to: "/immersion", label: "Immersion World", jp: "実生活", icon: ImmersionIcon },
+  { to: "/dictionary", label: "Dictionary", jp: "辞書", icon: BookOpenIcon },
 ];
 
 export function MainPage() {
@@ -561,6 +562,122 @@ export function MainPage() {
             </div>
           </div>
         </section>
+
+        {/* 5B. PERSONALIZED TODAY'S STUDY PLAN + 5-TIER MASTERY & WEAK TOPICS */}
+        {personalized &&
+          ((personalized.daily_plan?.length ?? 0) > 0 ||
+            (personalized.mastery_breakdown?.total_tracked ?? 0) > 0 ||
+            (personalized.weakest_topics?.length ?? 0) > 0) && (
+            <section className="grid gap-5 lg:grid-cols-12">
+              {/* Today's Personalized Plan */}
+              {personalized.daily_plan && personalized.daily_plan.length > 0 && (
+                <div className="rounded-3xl border border-bluejp-soft bg-ivory p-5 shadow-layered lg:col-span-7">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-ink-heading">
+                        Today&apos;s Personalized Study Plan
+                      </h2>
+                      <p className="text-xs text-ink-secondary">
+                        Adapted to your due reviews, mistakes, and current chapter.
+                      </p>
+                    </div>
+                    <span className="rounded-lg border border-bluejp-soft bg-bluejp-mist px-2.5 py-1 text-[10px] font-extrabold text-ink-heading">
+                      Est. N{personalized.snapshot.estimated_jlpt_level}
+                    </span>
+                  </div>
+                  <ol className="mt-3.5 space-y-2">
+                    {personalized.daily_plan.map((step) => (
+                      <li key={step.step_number}>
+                        <Link
+                          to={step.target_route}
+                          className="group flex items-center justify-between gap-3 rounded-2xl border border-warmgray bg-cream px-3.5 py-2.5 transition hover:border-slatejp hover:bg-bluejp-mist/70"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-dusty-border bg-bluejp-pale text-xs font-extrabold text-ink-heading">
+                              {step.step_number}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-extrabold text-ink-heading">
+                                {step.title}
+                              </div>
+                              <div className="truncate text-[11px] text-ink-secondary">
+                                {step.subtitle}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <span className="block text-[10px] font-extrabold text-ink-muted">
+                              ~{step.estimated_minutes}m
+                            </span>
+                            <span className="text-[11px] font-extrabold text-slatejp group-hover:text-ink-heading">
+                              Go →
+                            </span>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {/* 5-Tier Mastery Distribution + Weakest Topics */}
+              <div className="space-y-4 lg:col-span-5">
+                {personalized.mastery_breakdown && (
+                  <div className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-extrabold text-ink-heading">
+                        5-Tier Item Mastery
+                      </h2>
+                      <span className="text-[11px] font-bold text-ink-muted">
+                        {personalized.mastery_breakdown.total_tracked} tracked
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
+                      {(
+                        [
+                          ["New", personalized.mastery_breakdown.new, "bg-cream border-warmgray"],
+                          ["Learning", personalized.mastery_breakdown.learning, "bg-tulip/45 border-tulip-border"],
+                          ["Familiar", personalized.mastery_breakdown.familiar, "bg-bluejp-mist border-bluejp-soft"],
+                          ["Strong", personalized.mastery_breakdown.strong, "bg-champagne-soft border-champagne-border"],
+                          ["Mastered", personalized.mastery_breakdown.mastered, "bg-sage border-sage-border"],
+                        ] as const
+                      ).map(([label, count, tone]) => (
+                        <div key={label} className={`rounded-xl border px-1 py-2 ${tone}`}>
+                          <div className="text-sm font-extrabold text-ink-heading">{count}</div>
+                          <div className="mt-0.5 text-[9px] font-extrabold uppercase text-ink-secondary">
+                            {label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {personalized.weakest_topics && personalized.weakest_topics.length > 0 && (
+                  <div className="rounded-3xl border border-tulip-border bg-ivory p-5 shadow-layered">
+                    <h2 className="text-sm font-extrabold text-ink-heading">
+                      Weakest Topics to Reinforce
+                    </h2>
+                    <div className="mt-2.5 space-y-2">
+                      {personalized.weakest_topics.slice(0, 3).map((w, idx) => (
+                        <Link
+                          key={idx}
+                          to={w.action_route}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-warmgray bg-cream px-3 py-2 text-xs hover:border-slatejp"
+                        >
+                          <span className="font-extrabold text-ink-heading">
+                            {w.topic}{" "}
+                            <span className="font-bold text-ink-muted">({w.miss_count} misses)</span>
+                          </span>
+                          <span className="font-extrabold text-slatejp">{w.action_label} →</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
 
         {/* 6. WEEKLY ACTIVITY + 7. FEATURED DAILY CHALLENGE & ACHIEVEMENTS */}
         <section className="grid gap-5 lg:grid-cols-12">

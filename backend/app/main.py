@@ -10,6 +10,7 @@ from app.core.database import engine
 from app.routers.arcade import router as arcade_router
 from app.routers.audio import router as audio_router
 from app.routers.auth import router as auth_router
+from app.routers.dictionary import router as dictionary_router
 from app.routers.engagement import router as engagement_router
 from app.routers.grammar import router as grammar_router
 from app.routers.immersion import router as immersion_router
@@ -53,6 +54,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(dictionary_router, prefix="/api/v1")
 app.include_router(audio_router, prefix="/api/v1")
 app.include_router(arcade_router, prefix="/api/v1")
 app.include_router(engagement_router, prefix="/api/v1")

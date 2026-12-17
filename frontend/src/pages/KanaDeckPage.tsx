@@ -16,6 +16,26 @@ import {
   PageHeader,
 } from "../components/ui/Primitives";
 
+const CONFUSABLE_GROUPS: Record<
+  KanaScript,
+  Array<{ chars: string[]; tip: string }>
+> = {
+  hiragana: [
+    { chars: ["ぬ", "め"], tip: "ぬ (nu) has a loop tail like noodles; め (me) has no tail." },
+    { chars: ["れ", "ね", "わ"], tip: "わ (wa) curves inward, れ (re) kicks outward, ね (ne) ends in a loop." },
+    { chars: ["る", "ろ"], tip: "る (ru) holds a ruby loop at the bottom; ろ (ro) is open." },
+    { chars: ["さ", "き"], tip: "さ (sa) has 1 horizontal bar; き (ki) has 2 bars like a key." },
+    { chars: ["は", "ほ"], tip: "は (ha) has 1 cross-bar; ほ (ho) has 2 cross-bars under a roof." },
+  ],
+  katakana: [
+    { chars: ["シ", "ツ"], tip: "シ (shi) dots stack vertically & stroke goes upward; ツ (tsu) dots sit side-by-side & stroke goes downward." },
+    { chars: ["ソ", "ン"], tip: "ソ (so) sweeps downward from top; ン (n) lifts upward from bottom-left." },
+    { chars: ["ク", "ケ"], tip: "ク (ku) has no extra bar; ケ (ke) extends horizontally to the right." },
+    { chars: ["ウ", "ワ"], tip: "ウ (u) has a short top mohawk stroke; ワ (wa) has a flat top." },
+    { chars: ["コ", "ユ"], tip: "コ (ko) stops at the right edge; ユ (yu) extends its bottom line outward." },
+  ],
+};
+
 export function KanaDeckPage() {
   const { script } = useParams<{ script: string }>();
   const navigate = useNavigate();
@@ -26,6 +46,7 @@ export function KanaDeckPage() {
 
   const [deck, setDeck] = useState<KanaDeckResponse | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [hideRomaji, setHideRomaji] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -139,16 +160,103 @@ export function KanaDeckPage() {
               })}
             </div>
 
-            {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSelectedIds([])}
-                className="text-xs font-semibold text-dusty-deep hover:text-slatejp hover:underline"
+                onClick={() => setHideRomaji((v) => !v)}
+                className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                  hideRomaji
+                    ? "border-slatejp bg-bluejp-pale text-ink-heading"
+                    : "border-warmgray bg-ivory text-ink-secondary hover:text-ink-heading"
+                }`}
               >
-                Clear selection ({selectedIds.length})
+                {hideRomaji ? "Romaji Hidden (Direct Kana)" : "Hide Romaji"}
               </button>
-            )}
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-xs font-semibold text-dusty-deep hover:text-slatejp hover:underline"
+                >
+                  Clear selection ({selectedIds.length})
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Commonly Confused Lookalike Characters Trainer */}
+          <Card tone="ivory" className="mb-5 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-ink-heading">
+                  Commonly Confused {title} Lookalikes
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  Compare tricky pairs side by side and launch a targeted discrimination drill.
+                </p>
+              </div>
+              <Badge tone="champagne">Visual Discrimination</Badge>
+            </div>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {CONFUSABLE_GROUPS[validScript].map((grp) => {
+                const matchedChars = deck.characters.filter((c) =>
+                  grp.chars.includes(c.character)
+                );
+                const ids = matchedChars.map((c) => c.id);
+                return (
+                  <div
+                    key={grp.chars.join("")}
+                    className="flex flex-col justify-between rounded-2xl border border-warmgray bg-cream p-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {matchedChars.map((mc) => (
+                            <button
+                              key={mc.id}
+                              type="button"
+                              onClick={() =>
+                                void playTulumiJapanese({
+                                  text: mc.character,
+                                  reading: mc.character,
+                                  audioType: "character",
+                                  rate: 0.9,
+                                })
+                              }
+                              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-bluejp-soft bg-ivory px-2.5 py-1 font-jp text-lg font-extrabold text-ink-heading hover:bg-bluejp-pale"
+                              title={`Play ${mc.character} (${mc.romaji})`}
+                            >
+                              <span>{mc.character}</span>
+                              {!hideRomaji && (
+                                <span className="font-sans text-[11px] font-bold text-ink-muted">
+                                  {mc.romaji}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
+                        {grp.tip}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={ids.length === 0}
+                      onClick={() =>
+                        navigate(`/kana/${validScript}/learn`, {
+                          state: { kanaIds: ids },
+                        })
+                      }
+                      className="mt-2.5 min-h-[38px] w-full rounded-xl border border-dusty-border bg-bluejp-pale px-3 py-1.5 text-xs font-extrabold text-ink-heading hover:bg-dusty"
+                    >
+                      Drill {grp.chars.join(" vs ")} →
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
             {deck.characters.map((item: KanaCharacterWithProgress) => {
@@ -180,7 +288,7 @@ export function KanaDeckPage() {
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-dusty-deep">
-                      {item.romaji}
+                      {hideRomaji ? "•••" : item.romaji}
                     </span>
                     <span
                       role="button"
@@ -208,7 +316,7 @@ export function KanaDeckPage() {
                           });
                         }
                       }}
-                      className="rounded-md border border-dusty-blue/40 bg-pale-blue px-1.5 py-0.5 text-[11px] font-semibold text-deep-slate hover:bg-soft-blue/70"
+                      className="rounded-md border border-bluejp-soft bg-bluejp-pale px-1.5 py-0.5 text-[11px] font-semibold text-ink-heading hover:bg-dusty"
                     >
                       🔊
                     </span>

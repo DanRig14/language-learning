@@ -17,13 +17,16 @@ import {
   submitAdvancedSrsReview,
   submitMistakeReview,
 } from "../api/phases";
+import { JapaneseInput } from "../components/JapaneseInput";
 import { TulumiMascot } from "../components/brand/TulumiBrand";
 import { AppShell } from "../components/ui/AppShell";
 import {
   CheckIcon,
   ReviewIcon,
   SproutIcon,
+  VolumeIcon,
 } from "../components/ui/TulumiIcons";
+import { playTulumiJapanese } from "../utils/tulumiAudio";
 import {
   Badge,
   Button,
@@ -41,7 +44,10 @@ const DOMAIN_OPTIONS: Array<{ value: SrsDomain; label: string; jp: string }> = [
   { value: "vocab", label: "Vocabulary", jp: "語彙" },
   { value: "kanji", label: "Kanji", jp: "漢字" },
   { value: "grammar", label: "Grammar", jp: "文法" },
+  { value: "kana", label: "Kana", jp: "かな" },
 ];
+
+type RecallStyle = "smart" | "typing" | "choice";
 
 const MODE_OPTIONS: Array<{ value: SrsMode; label: string; desc: string }> = [
   { value: "due", label: "Due Reviews", desc: "Cards ready for review right now" },
@@ -75,7 +81,8 @@ export function ReviewStudioPage() {
 
   // Phase 3 Custom SRS Builder & Runner State
   const [srsMode, setSrsMode] = useState<SrsMode>("due");
-  const [srsDomains, setSrsDomains] = useState<SrsDomain[]>(["vocab", "kanji", "grammar"]);
+  const [srsDomains, setSrsDomains] = useState<SrsDomain[]>(["vocab", "kanji", "grammar", "kana"]);
+  const [srsRecallStyle, setSrsRecallStyle] = useState<RecallStyle>("smart");
   const [srsJlpts, setSrsJlpts] = useState<number[]>([]);
   const [srsCategory, setSrsCategory] = useState<string>("");
   const [srsLimit, setSrsLimit] = useState<number>(25);
@@ -83,6 +90,7 @@ export function ReviewStudioPage() {
   const [srsSession, setSrsSession] = useState<AdvancedSrsQuestion[] | null>(null);
   const [srsIndex, setSrsIndex] = useState(0);
   const [srsSelectedOpt, setSrsSelectedOpt] = useState<string | null>(null);
+  const [srsTypedAnswer, setSrsTypedAnswer] = useState("");
   const [srsFeedback, setSrsFeedback] = useState<{
     correct: boolean;
     xp: number;
@@ -212,8 +220,54 @@ export function ReviewStudioPage() {
 
   function advanceSrsCard() {
     setSrsSelectedOpt(null);
+    setSrsTypedAnswer("");
     setSrsFeedback(null);
     setSrsIndex((prev) => prev + 1);
+  }
+
+  async function handleSubmitTypedSrs(rawInput: string) {
+    if (!srsSession || srsFeedback || submittingSrs) return;
+    const currentQ = srsSession[srsIndex];
+    if (!currentQ) return;
+    const cleaned = rawInput.trim().toLowerCase();
+    if (!cleaned) return;
+    setSrsSelectedOpt(rawInput.trim());
+    setSubmittingSrs(true);
+
+    const expectedMeaningTokens = currentQ.correct_answer
+      .toLowerCase()
+      .split(/[,;/()]/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2);
+    const expectedReading = (currentQ.reading ?? "").trim().toLowerCase();
+    const isCorrect =
+      cleaned === currentQ.correct_answer.trim().toLowerCase() ||
+      (expectedReading.length > 0 && cleaned === expectedReading) ||
+      expectedMeaningTokens.some(
+        (tok) => cleaned === tok || (cleaned.length >= 3 && tok.includes(cleaned))
+      );
+
+    try {
+      const res = await submitAdvancedSrsReview({
+        domain: currentQ.domain,
+        item_id: currentQ.item_id,
+        is_correct: isCorrect,
+        rating: isCorrect ? "good" : "again",
+        user_answer: rawInput.trim(),
+      });
+      setSrsFeedback({
+        correct: isCorrect,
+        xp: res.xp_gained,
+        state: res.state,
+        interval: res.interval_days,
+      });
+      setSrsScore((prev) => ({
+        correct: prev.correct + (isCorrect ? 1 : 0),
+        total: prev.total + 1,
+      }));
+    } finally {
+      setSubmittingSrs(false);
+    }
   }
 
   async function handleStartMistakeDrill(limit = 25) {
@@ -443,6 +497,19 @@ export function ReviewStudioPage() {
                             {currentSrsQ.domain.toUpperCase()}
                           </Badge>
                           <Badge tone="pale">N{currentSrsQ.jlpt_level}</Badge>
+                          {currentSrsQ.mastery_tier && (
+                            <Badge
+                              tone={
+                                currentSrsQ.mastery_tier === "mastered"
+                                  ? "sage"
+                                  : currentSrsQ.mastery_tier === "strong"
+                                  ? "champagne"
+                                  : "neutral"
+                              }
+                            >
+                              {currentSrsQ.mastery_tier}
+                            </Badge>
+                          )}
                           {currentSrsQ.tags.map((t) => (
                             <Badge key={t} tone={t === "missed" ? "tulip" : "champagne"}>
                               {t}
@@ -468,54 +535,141 @@ export function ReviewStudioPage() {
 
                       <ProgressBar value={srsIndex + 1} max={srsSession.length} tone="slate" />
 
-                      <div className="rounded-2xl border border-bluejp-soft bg-cream p-6 text-center">
-                        <div className="text-xs font-bold uppercase tracking-wider text-ink-label">
-                          {currentSrsQ.prompt}
-                        </div>
-                        <div className="mt-3 font-jp text-4xl font-extrabold text-ink-heading">
-                          {currentSrsQ.display_primary}
-                        </div>
-                        {srsFeedback && currentSrsQ.reading && (
-                          <div className="mt-1 font-jp text-sm font-bold text-slatejp">
-                            {currentSrsQ.reading}
-                          </div>
-                        )}
-                        {currentSrsQ.display_secondary && (
-                          <div className="mt-1 text-xs font-semibold text-ink-secondary">
-                            {currentSrsQ.display_secondary} ·{" "}
-                            {currentSrsQ.repetitions > 0
-                              ? `Reviewed ${currentSrsQ.repetitions}×`
-                              : "First review"}
-                          </div>
-                        )}
-                      </div>
+                      {(() => {
+                        const isAudioBlind =
+                          srsRecallStyle === "smart" &&
+                          (currentSrsQ.domain === "vocab" || currentSrsQ.domain === "kana") &&
+                          srsIndex % 3 === 2;
+                        const isTypingCard =
+                          (srsRecallStyle === "typing" ||
+                            (srsRecallStyle === "smart" && srsIndex % 3 === 1)) &&
+                          currentSrsQ.domain !== "grammar";
+                        const audioWord = currentSrsQ.reading || currentSrsQ.display_primary;
+                        const canPlayAudio =
+                          currentSrsQ.domain === "vocab" ||
+                          currentSrsQ.domain === "kana" ||
+                          currentSrsQ.domain === "kanji";
 
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        {currentSrsQ.options.map((opt) => {
-                          const isPicked = srsSelectedOpt === opt;
-                          const isExpected = opt === currentSrsQ.correct_answer;
-                          let cls =
-                            "border-bluejp-soft bg-cream text-ink-heading hover:bg-bluejp-pale";
-                          if (srsFeedback) {
-                            if (isExpected) {
-                              cls = "border-sage-border bg-sage text-ink-heading";
-                            } else if (isPicked && !isExpected) {
-                              cls = "border-tulip-border bg-tulip text-tulip-deep";
-                            }
-                          }
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              disabled={Boolean(srsFeedback) || submittingSrs}
-                              onClick={() => handleAnswerSrs(opt)}
-                              className={`rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${cls}`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
+                        return (
+                          <>
+                            <div className="rounded-2xl border border-bluejp-soft bg-cream p-6 text-center">
+                              <div className="text-xs font-bold uppercase tracking-wider text-ink-label">
+                                {isAudioBlind && !srsFeedback
+                                  ? "Listen carefully & identify the meaning (Audio Recall)"
+                                  : isTypingCard
+                                  ? currentSrsQ.domain === "kana"
+                                    ? "Type the romaji sound from memory"
+                                    : "Type the reading (kana) or English meaning from memory"
+                                  : currentSrsQ.prompt}
+                              </div>
+
+                              {(!isAudioBlind || srsFeedback) && (
+                                <div className="mt-3 font-jp text-4xl font-extrabold text-ink-heading">
+                                  {currentSrsQ.display_primary}
+                                </div>
+                              )}
+
+                              {canPlayAudio && (
+                                <div className="mt-3 flex justify-center">
+                                  <button
+                                    type="button"
+                                    aria-label="Play Japanese pronunciation"
+                                    onClick={() =>
+                                      void playTulumiJapanese({
+                                        text: currentSrsQ.display_primary,
+                                        reading: audioWord,
+                                        audioType:
+                                          currentSrsQ.domain === "kana" ? "character" : "word",
+                                      })
+                                    }
+                                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-dusty-border bg-bluejp-pale px-4 py-2 text-xs font-extrabold text-ink-heading transition hover:bg-dusty"
+                                  >
+                                    <VolumeIcon size={16} />
+                                    <span>{isAudioBlind ? "Play Audio Prompt" : "Hear Audio"}</span>
+                                  </button>
+                                </div>
+                              )}
+
+                              {srsFeedback && currentSrsQ.reading && (
+                                <div className="mt-2 font-jp text-sm font-bold text-slatejp">
+                                  {currentSrsQ.reading}
+                                </div>
+                              )}
+                              {currentSrsQ.display_secondary && (!isAudioBlind || srsFeedback) && (
+                                <div className="mt-1 text-xs font-semibold text-ink-secondary">
+                                  {currentSrsQ.display_secondary} ·{" "}
+                                  {currentSrsQ.repetitions > 0
+                                    ? `Reviewed ${currentSrsQ.repetitions}×`
+                                    : "First review"}
+                                </div>
+                              )}
+                            </div>
+
+                            {isTypingCard ? (
+                              <div className="space-y-3 rounded-2xl border border-warmgray bg-cream p-4">
+                                <JapaneseInput
+                                  value={srsTypedAnswer}
+                                  onChange={setSrsTypedAnswer}
+                                  onSubmit={(val) => void handleSubmitTypedSrs(val)}
+                                  mode={currentSrsQ.domain === "kana" ? "romaji" : "direct"}
+                                  allowModeSwitch
+                                  allowedModes={["hiragana", "katakana", "romaji", "direct"]}
+                                  disabled={Boolean(srsFeedback) || submittingSrs}
+                                  placeholder={
+                                    currentSrsQ.domain === "kana"
+                                      ? "Type romaji (e.g. ka, shi, tsu)…"
+                                      : "Type meaning in English or kana reading…"
+                                  }
+                                />
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-semibold text-ink-muted">
+                                    Active recall builds 2× stronger memory than recognition.
+                                  </span>
+                                  <Button
+                                    size="md"
+                                    variant="primary"
+                                    disabled={
+                                      Boolean(srsFeedback) ||
+                                      submittingSrs ||
+                                      !srsTypedAnswer.trim()
+                                    }
+                                    onClick={() => void handleSubmitTypedSrs(srsTypedAnswer)}
+                                  >
+                                    Check Answer
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="grid gap-2.5 sm:grid-cols-2">
+                                {currentSrsQ.options.map((opt) => {
+                                  const isPicked = srsSelectedOpt === opt;
+                                  const isExpected = opt === currentSrsQ.correct_answer;
+                                  let cls =
+                                    "border-bluejp-soft bg-cream text-ink-heading hover:bg-bluejp-pale";
+                                  if (srsFeedback) {
+                                    if (isExpected) {
+                                      cls = "border-sage-border bg-sage text-ink-heading";
+                                    } else if (isPicked && !isExpected) {
+                                      cls = "border-tulip-border bg-tulip text-tulip-deep";
+                                    }
+                                  }
+                                  return (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      disabled={Boolean(srsFeedback) || submittingSrs}
+                                      onClick={() => handleAnswerSrs(opt)}
+                                      className={`min-h-[48px] rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${cls}`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
 
                       {srsFeedback && (
                         <div
@@ -588,7 +742,7 @@ export function ReviewStudioPage() {
                                 key={dom.value}
                                 type="button"
                                 onClick={() => toggleSrsDomain(dom.value)}
-                                className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                                className={`min-h-[40px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                                   active
                                     ? "border-slatejp bg-dusty text-ink-heading"
                                     : "border-bluejp-soft bg-cream text-ink-secondary"
@@ -598,6 +752,34 @@ export function ReviewStudioPage() {
                               </button>
                             );
                           })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-ink-label">
+                          Recall Format
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {(
+                            [
+                              ["smart", "Smart Mix (Typing + Audio + Choice)"],
+                              ["typing", "Active Typing Only"],
+                              ["choice", "Multiple Choice"],
+                            ] as const
+                          ).map(([val, lbl]) => (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => setSrsRecallStyle(val)}
+                              className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                                srsRecallStyle === val
+                                  ? "border-slatejp bg-bluejp-pale text-ink-heading"
+                                  : "border-bluejp-soft bg-cream text-ink-secondary"
+                              }`}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
                         </div>
                       </div>
                     </div>

@@ -27,11 +27,41 @@ from app.models.vocab_kanji import (
     VocabSrsCard,
 )
 from app.schemas.phases import (
+    DailyStudyPlanStep,
     LearnerKnowledgeSnapshot,
+    MasteryTierCounts,
     PersonalizedLearningResponse,
     PersonalizedRecommendation,
     PersonalizedSentenceItem,
+    RecentlyLearnedItem,
+    WeakTopicItem,
 )
+
+
+def classify_mastery_tier(
+    *,
+    repetitions: int,
+    interval_days: int,
+    ease_factor: float,
+    lapses: int,
+) -> str:
+    """Transparent 5-tier mastery classification earned through performance over time.
+
+    1. new      — never reviewed successfully yet
+    2. learning — initial recall stage or recently lapsed
+    3. familiar — recalled 2-3 times across multi-day spacing
+    4. strong   — recalled 4-5 times with 2+ week retention
+    5. mastered — 6+ successful recalls, 30+ day interval, and healthy ease factor
+    """
+    if repetitions <= 0 and lapses == 0:
+        return "new"
+    if repetitions <= 1 or (lapses >= 3 and interval_days < 7):
+        return "learning"
+    if repetitions <= 3 or interval_days < 14:
+        return "familiar"
+    if repetitions <= 5 or interval_days < 30 or ease_factor < 2.2:
+        return "strong"
+    return "mastered"
 
 
 def _is_hiragana_or_katakana(ch: str) -> bool:
@@ -388,6 +418,192 @@ def build_personalized_learning_response(
 
     scored_sentences.sort(key=lambda item: -item[0])
 
+    # 9. Transparent 5-tier Mastery Distribution across Kana, Vocab, Kanji & Grammar SRS cards
+    kana_srs_cards = db.scalars(
+        select(KanaSrsCard).where(KanaSrsCard.user_id == user_id)
+    ).all()
+    tier_counts = {"new": 0, "learning": 0, "familiar": 0, "strong": 0, "mastered": 0}
+    for card in (*kana_srs_cards, *vocab_cards, *kanji_cards, *grammar_cards):
+        tier = classify_mastery_tier(
+            repetitions=card.repetitions,
+            interval_days=card.interval_days,
+            ease_factor=card.ease_factor,
+            lapses=card.lapses,
+        )
+        tier_counts[tier] += 1
+    mastery_breakdown = MasteryTierCounts(
+        **tier_counts,
+        total_tracked=sum(tier_counts.values()),
+    )
+
+    # 10. Weakest Topics ranked from unresolved MistakeEntry records
+    active_mistake_rows = db.scalars(
+        select(MistakeEntry)
+        .where(
+            MistakeEntry.user_id == user_id,
+            MistakeEntry.status.in_(["needs_review", "improving"]),
+        )
+        .order_by(MistakeEntry.miss_count.desc())
+        .limit(60)
+    ).all()
+    weak_bucket: dict[tuple[str, str], int] = {}
+    for m in active_mistake_rows:
+        cat_label = (m.category or m.item_type).replace("_", " ").title()
+        key = (m.item_type, cat_label)
+        weak_bucket[key] = weak_bucket.get(key, 0) + max(1, m.miss_count)
+
+    route_by_type = {
+        "vocab": ("/review?tab=mistakes", "Drill Vocab Mistakes"),
+        "kanji": ("/kanji", "Review Kanji"),
+        "grammar": ("/grammar", "Study Grammar"),
+        "kana": ("/kana/hiragana", "Practice Kana"),
+        "sentence": ("/sentences", "Practice Sentences"),
+    }
+    weakest_topics = [
+        WeakTopicItem(
+            topic=cat_label,
+            category=item_type,
+            miss_count=miss_sum,
+            action_route=route_by_type.get(item_type, ("/review?tab=mistakes", "Review Now"))[0],
+            action_label=route_by_type.get(item_type, ("/review?tab=mistakes", "Review Now"))[1],
+        )
+        for (item_type, cat_label), miss_sum in sorted(
+            weak_bucket.items(), key=lambda kv: -kv[1]
+        )[:4]
+    ]
+
+    # 11. Recently Learned / Practiced Items
+    recent_items: list[tuple[datetime, RecentlyLearnedItem]] = []
+    for c in vocab_cards:
+        if c.repetitions > 0 and c.vocab and c.last_reviewed_at:
+            recent_items.append(
+                (
+                    c.last_reviewed_at,
+                    RecentlyLearnedItem(
+                        domain="vocab",
+                        japanese=c.vocab.word,
+                        reading=c.vocab.reading,
+                        meaning=c.vocab.meaning,
+                        mastery_tier=classify_mastery_tier(
+                            repetitions=c.repetitions,
+                            interval_days=c.interval_days,
+                            ease_factor=c.ease_factor,
+                            lapses=c.lapses,
+                        ),
+                        interval_days=c.interval_days,
+                    ),
+                )
+            )
+    for c in kanji_cards:
+        if c.repetitions > 0 and c.kanji and c.last_reviewed_at:
+            recent_items.append(
+                (
+                    c.last_reviewed_at,
+                    RecentlyLearnedItem(
+                        domain="kanji",
+                        japanese=c.kanji.character,
+                        reading=c.kanji.kunyomi or c.kanji.onyomi or "",
+                        meaning=c.kanji.meaning,
+                        mastery_tier=classify_mastery_tier(
+                            repetitions=c.repetitions,
+                            interval_days=c.interval_days,
+                            ease_factor=c.ease_factor,
+                            lapses=c.lapses,
+                        ),
+                        interval_days=c.interval_days,
+                    ),
+                )
+            )
+    recent_items.sort(key=lambda pair: pair[0], reverse=True)
+    recently_learned = [item for _, item in recent_items[:6]]
+
+    # 12. Adaptive Today's Study Plan (3-5 concise, realistic daily steps)
+    daily_plan: list[DailyStudyPlanStep] = []
+    step_no = 1
+    if due_srs_total > 0:
+        cap = min(due_srs_total, 20)
+        daily_plan.append(
+            DailyStudyPlanStep(
+                step_number=step_no,
+                title=f"Review {cap} due SRS cards",
+                subtitle=f"{due_vocab} vocab · {due_kanji} kanji · {due_grammar} grammar ready for recall",
+                category="srs",
+                estimated_minutes=max(3, round(cap * 0.4)),
+                target_route="/review",
+                priority_tag="Memory First",
+            )
+        )
+        step_no += 1
+
+    if active_mistakes_count > 0:
+        daily_plan.append(
+            DailyStudyPlanStep(
+                step_number=step_no,
+                title=f"Clear {min(active_mistakes_count, 8)} active mistakes",
+                subtitle="Turn recurring errors into strong recall before adding new items",
+                category="mistakes",
+                estimated_minutes=4,
+                target_route="/review?tab=mistakes",
+                priority_tag="Weak Area",
+            )
+        )
+        step_no += 1
+
+    if next_path_lesson is not None:
+        ch_num, _ch_title, les = next_path_lesson
+        daily_plan.append(
+            DailyStudyPlanStep(
+                step_number=step_no,
+                title=f"Complete Path Lesson: {les['title']}",
+                subtitle=f"Chapter {ch_num} · Guided concept, examples & mastery check",
+                category="path",
+                estimated_minutes=les.get("estimated_minutes", 8),
+                target_route=f"/path/lesson/{les['slug']}",
+                priority_tag="Core Lesson",
+            )
+        )
+        step_no += 1
+
+    if len(learned_kana_chars) < 46:
+        daily_plan.append(
+            DailyStudyPlanStep(
+                step_number=step_no,
+                title="Practice 5 Hiragana characters & lookalikes",
+                subtitle=f"{len(learned_kana_chars)}/46 core kana learned — build instant recognition",
+                category="kana",
+                estimated_minutes=4,
+                target_route="/kana/hiragana",
+                priority_tag="Foundation",
+            )
+        )
+        step_no += 1
+    elif vocab_count < 30:
+        daily_plan.append(
+            DailyStudyPlanStep(
+                step_number=step_no,
+                title="Learn 5 new N5 vocabulary words in context",
+                subtitle="Build high-frequency everyday words with native audio",
+                category="vocab",
+                estimated_minutes=5,
+                target_route="/vocab",
+                priority_tag="Vocab Growth",
+            )
+        )
+        step_no += 1
+
+    if len(daily_plan) < 4:
+        daily_plan.append(
+            DailyStudyPlanStep(
+                step_number=step_no,
+                title="Short Listening or Immersion Practice",
+                subtitle="Train your ear with natural spoken Japanese without relying on text",
+                category="listening",
+                estimated_minutes=5,
+                target_route="/listening",
+                priority_tag="Active Listening",
+            )
+        )
+
     return PersonalizedLearningResponse(
         snapshot=LearnerKnowledgeSnapshot(
             kana_learned=len(learned_kana_chars),
@@ -404,4 +620,8 @@ def build_personalized_learning_response(
         ),
         recommendations=recs[:6],
         adaptive_sentences=[item for _, item in scored_sentences[:8]],
+        mastery_breakdown=mastery_breakdown,
+        daily_plan=daily_plan[:5],
+        weakest_topics=weakest_topics,
+        recently_learned=recently_learned,
     )

@@ -115,6 +115,13 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         matchPrefix: "/sentences",
         icon: SentenceIcon,
       },
+      {
+        to: "/dictionary",
+        label: "Dictionary",
+        hint: "辞書",
+        matchPrefix: "/dictionary",
+        icon: LibraryRefIcon,
+      },
     ],
   },
   {
@@ -187,7 +194,7 @@ const MOBILE_TABS: MobileTabItem[] = [
     to: "/reading",
     label: "Library",
     matchPrefix: "/reading",
-    matchPrefixes: ["/reading", "/vocab", "/kanji", "/grammar", "/sentences", "/immersion"],
+    matchPrefixes: ["/reading", "/vocab", "/kanji", "/grammar", "/sentences", "/immersion", "/dictionary"],
     icon: BookOpenIcon,
   },
   {

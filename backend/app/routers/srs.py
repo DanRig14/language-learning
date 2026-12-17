@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
 from app.data.grammar_seeder import seed_grammar_knowledge_base
+from app.data.kana_seed import seed_kana_characters
 from app.data.kanji_seed import seed_kanji_items
 from app.data.vocab_seed import seed_vocab_items
 from app.models.grammar import GrammarPoint
+from app.models.kana import KanaCharacter, KanaReviewLog, KanaSrsCard
 from app.models.srs_mistakes import GrammarReviewLog, GrammarSrsCard, MistakeEntry
 from app.models.user import User
 from app.models.vocab_kanji import (
@@ -36,12 +38,14 @@ from app.schemas.phases import (
     DomainSrsBreakdown,
     JlptSrsBucket,
 )
+from app.services.personalized import classify_mastery_tier
 from app.services.srs_mistakes import apply_domain_srs_review
 
 router = APIRouter(prefix="/srs", tags=["advanced-srs"])
 
 
 def _ensure_srs_curriculum_seeded(db: Session) -> None:
+    seed_kana_characters(db)
     if (db.scalar(select(func.count(VocabItem.id))) or 0) == 0:
         seed_vocab_items(db)
     if (db.scalar(select(func.count(KanjiItem.id))) or 0) == 0:
@@ -87,10 +91,16 @@ def get_advanced_srs_overview(
         .options(selectinload(GrammarSrsCard.grammar_point))
         .where(GrammarSrsCard.user_id == current_user.id)
     ).all()
+    kana_cards = db.scalars(
+        select(KanaSrsCard)
+        .options(selectinload(KanaSrsCard.kana))
+        .where(KanaSrsCard.user_id == current_user.id)
+    ).all()
 
     v_logs = db.scalars(select(VocabReviewLog).where(VocabReviewLog.user_id == current_user.id)).all()
     k_logs = db.scalars(select(KanjiReviewLog).where(KanjiReviewLog.user_id == current_user.id)).all()
     g_logs = db.scalars(select(GrammarReviewLog).where(GrammarReviewLog.user_id == current_user.id)).all()
+    kana_logs = db.scalars(select(KanaReviewLog).where(KanaReviewLog.user_id == current_user.id)).all()
 
     active_mistakes = db.scalars(
         select(MistakeEntry).where(
@@ -98,7 +108,7 @@ def get_advanced_srs_overview(
             MistakeEntry.status.in_(["needs_review", "improving"]),
         )
     ).all()
-    missed_by_type = {"vocab": 0, "kanji": 0, "grammar": 0}
+    missed_by_type = {"vocab": 0, "kanji": 0, "grammar": 0, "kana": 0}
     for m in active_mistakes:
         if m.item_type in missed_by_type:
             missed_by_type[m.item_type] += 1
@@ -106,6 +116,7 @@ def get_advanced_srs_overview(
     v_total = db.scalar(select(func.count(VocabItem.id))) or 0
     k_total = db.scalar(select(func.count(KanjiItem.id))) or 0
     g_total = db.scalar(select(func.count(GrammarPoint.id))) or 0
+    kana_total = db.scalar(select(func.count(KanaCharacter.id))) or 92
 
     domains = [
         DomainSrsBreakdown(
@@ -144,9 +155,21 @@ def get_advanced_srs_overview(
             retention_rate_7d=_compute_retention(g_logs, cutoff_7d),
             retention_rate_all=_compute_retention(g_logs),
         ),
+        DomainSrsBreakdown(
+            domain="kana",
+            label="Kana SRS",
+            total_available=kana_total,
+            total_cards=len(kana_cards),
+            learned_cards=sum(1 for c in kana_cards if c.repetitions > 0),
+            due_count=sum(1 for c in kana_cards if c.due_at <= now),
+            difficult_count=sum(1 for c in kana_cards if _is_difficult(c.ease_factor, c.lapses, c.state)),
+            missed_count=missed_by_type["kana"],
+            retention_rate_7d=_compute_retention(kana_logs, cutoff_7d),
+            retention_rate_all=_compute_retention(kana_logs),
+        ),
     ]
 
-    all_logs = [*v_logs, *k_logs, *g_logs]
+    all_logs = [*v_logs, *k_logs, *g_logs, *kana_logs]
 
     # 7-day daily history
     daily_history: list[DailyReviewStat] = []
@@ -481,6 +504,99 @@ def create_advanced_srs_session(
                     tags=tags,
                 )
             )
+
+    # 4. Kana candidates
+    if "kana" in domains and (not jlpt_filter or 5 in jlpt_filter):
+        kana_cards = db.scalars(
+            select(KanaSrsCard)
+            .options(selectinload(KanaSrsCard.kana))
+            .where(KanaSrsCard.user_id == current_user.id)
+        ).all()
+        all_kana_pool = list(db.scalars(select(KanaCharacter).order_by(KanaCharacter.id)).all())
+        kana_card_by_id = {c.kana_id: c for c in kana_cards}
+        missed_kana_ids = {
+            m.source_item_id
+            for m in db.scalars(
+                select(MistakeEntry).where(
+                    MistakeEntry.user_id == current_user.id,
+                    MistakeEntry.item_type == "kana",
+                    MistakeEntry.status.in_(["needs_review", "improving"]),
+                )
+            ).all()
+        }
+
+        selected_kana: list[tuple[KanaCharacter, KanaSrsCard | None, list[str]]] = []
+        for c in kana_cards:
+            kn = c.kana
+            if not kn:
+                continue
+            if cat_filter and kn.script.lower() != cat_filter:
+                continue
+            is_due = c.due_at <= now
+            is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
+            is_miss = str(kn.id) in missed_kana_ids
+            if payload.mode == "due" and not is_due:
+                continue
+            if payload.mode == "difficult" and not is_diff:
+                continue
+            if payload.mode == "missed" and not is_miss:
+                continue
+            tags = []
+            if is_due:
+                tags.append("due")
+            if is_diff:
+                tags.append("difficult")
+            if is_miss:
+                tags.append("missed")
+            selected_kana.append((kn, c, tags))
+
+        if payload.mode in ("missed", "mixed"):
+            for kn in all_kana_pool:
+                if kn.id in kana_card_by_id:
+                    continue
+                if cat_filter and kn.script.lower() != cat_filter:
+                    continue
+                is_miss = str(kn.id) in missed_kana_ids
+                if payload.mode == "missed" and not is_miss:
+                    continue
+                selected_kana.append((kn, None, ["missed"] if is_miss else ["new"]))
+                if payload.mode == "mixed" and len(selected_kana) >= 15:
+                    break
+
+        for kn, c, tags in selected_kana:
+            same_script = [d.romaji for d in all_kana_pool if d.script == kn.script and d.id != kn.id]
+            picked = random.sample(same_script, k=min(3, len(same_script)))
+            opts = [kn.romaji, *picked]
+            random.shuffle(opts)
+            candidates.append(
+                AdvancedSrsQuestion(
+                    domain="kana",
+                    item_id=str(kn.id),
+                    jlpt_level=5,
+                    category=kn.script,
+                    card_state=c.state if c else "new",
+                    repetitions=c.repetitions if c else 0,
+                    lapses=c.lapses if c else 0,
+                    ease_factor=c.ease_factor if c else 2.5,
+                    prompt=f"What is the reading of this {kn.script.title()} character?",
+                    display_primary=kn.character,
+                    display_secondary=kn.script.title(),
+                    reading=kn.character,
+                    options=opts,
+                    correct_answer=kn.romaji,
+                    explanation=f"「{kn.character}」 ({kn.script}) is pronounced '{kn.romaji}'.",
+                    tags=tags,
+                )
+            )
+
+    # Stamp transparent 5-tier mastery level on every candidate
+    for q in candidates:
+        q.mastery_tier = classify_mastery_tier(
+            repetitions=q.repetitions,
+            interval_days=0 if q.repetitions == 0 else (1 if q.repetitions == 1 else q.repetitions * 6),
+            ease_factor=q.ease_factor,
+            lapses=q.lapses,
+        )
 
     random.shuffle(candidates)
     total_matching = len(candidates)

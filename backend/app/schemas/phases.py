@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SrsDomain = Literal["vocab", "kanji", "grammar"]
+SrsDomain = Literal["vocab", "kanji", "grammar", "kana"]
 SrsMode = Literal["due", "difficult", "missed", "mixed"]
 
 
@@ -71,6 +71,7 @@ class AdvancedSrsQuestion(BaseModel):
     jlpt_level: int
     category: str
     card_state: str
+    mastery_tier: str = "new"
     repetitions: int
     lapses: int
     ease_factor: float
@@ -222,7 +223,47 @@ class LearnerKnowledgeSnapshot(BaseModel):
     estimated_jlpt_level: int
 
 
+class MasteryTierCounts(BaseModel):
+    new: int = 0
+    learning: int = 0
+    familiar: int = 0
+    strong: int = 0
+    mastered: int = 0
+    total_tracked: int = 0
+
+
+class DailyStudyPlanStep(BaseModel):
+    step_number: int
+    title: str
+    subtitle: str
+    category: str
+    estimated_minutes: int
+    target_route: str
+    priority_tag: str = ""
+
+
+class WeakTopicItem(BaseModel):
+    topic: str
+    category: str
+    miss_count: int
+    action_route: str
+    action_label: str
+
+
+class RecentlyLearnedItem(BaseModel):
+    domain: str
+    japanese: str
+    reading: str
+    meaning: str
+    mastery_tier: str
+    interval_days: int
+
+
 class PersonalizedLearningResponse(BaseModel):
     snapshot: LearnerKnowledgeSnapshot
     recommendations: list[PersonalizedRecommendation]
     adaptive_sentences: list[PersonalizedSentenceItem]
+    mastery_breakdown: MasteryTierCounts = Field(default_factory=MasteryTierCounts)
+    daily_plan: list[DailyStudyPlanStep] = Field(default_factory=list)
+    weakest_topics: list[WeakTopicItem] = Field(default_factory=list)
+    recently_learned: list[RecentlyLearnedItem] = Field(default_factory=list)

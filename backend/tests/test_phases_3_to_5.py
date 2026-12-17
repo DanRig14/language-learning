@@ -19,12 +19,12 @@ def _auth_headers(client, email: str = "phases@example.com") -> dict[str, str]:
 def test_phase3_advanced_srs_overview_filters_and_separate_domains(client):
     headers = _auth_headers(client, "srs_phase3@example.com")
 
-    # Initial overview seeds and reports 3 distinct domains: vocab, kanji, grammar
+    # Initial overview seeds and reports 4 distinct domains: vocab, kanji, grammar, kana
     ov = client.get("/api/v1/srs/overview", headers=headers)
     assert ov.status_code == 200
     data = ov.json()
     domains = {d["domain"]: d for d in data["domains"]}
-    assert set(domains.keys()) == {"vocab", "kanji", "grammar"}
+    assert set(domains.keys()) == {"vocab", "kanji", "grammar", "kana"}
     assert domains["vocab"]["total_available"] > 0
     assert domains["kanji"]["total_available"] > 0
     assert domains["grammar"]["total_available"] >= 27
