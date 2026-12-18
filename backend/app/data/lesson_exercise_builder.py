@@ -11,6 +11,11 @@ import hashlib
 import re
 from typing import Any
 
+from app.data.ch1_kana_builder import (
+    CH1_LESSON_SPECS,
+    apply_character_focused_kana_enrichment,
+)
+
 PARTICLE_DISTRACTORS = ["は", "が", "を", "に", "で", "へ", "と", "も", "の", "から", "まで", "や"]
 
 
@@ -309,6 +314,9 @@ def enrich_all_chapters(chapters: list[dict[str, Any]]) -> None:
         ch_num = ch["chapter_number"]
         ch_lessons = ch["lessons"]
 
+        if ch_num == 1:
+            apply_character_focused_kana_enrichment(ch)
+
         # Build authentic chapter-wide pools strictly from same-chapter content
         ch_en_pool: list[str] = []
         ch_jp_pool: list[str] = []
@@ -324,6 +332,12 @@ def enrich_all_chapters(chapters: list[dict[str, Any]]) -> None:
             slug = les["slug"]
             _polish_short_explanations(les)
             _ensure_teaching_sections(les)
+
+            # Ordinary Chapter 1 Kana lessons (1.1-1.13) already have character-focused
+            # examples, <=3 vocab words, and >=15 character/sound/lookalike/reading exercises.
+            # Do NOT inject vocabulary translation or vocabulary matching spam!
+            if ch_num == 1 and slug in CH1_LESSON_SPECS:
+                continue
 
             examples = les.get("examples", [])
             vocab_pairs: list[tuple[str, str]] = []

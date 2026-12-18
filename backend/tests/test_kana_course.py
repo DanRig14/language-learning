@@ -236,3 +236,33 @@ def test_existing_kana_deck_and_srs_routes_preserved():
     d = client.get("/api/v1/kana/hiragana", headers=headers)
     assert d.status_code == 200
     assert len(d.json()["characters"]) == 46
+
+
+def test_chapter1_kana_lessons_prioritize_character_recognition_over_vocabulary():
+    """Verify Learning Path Chapter 1 Lessons 1.1-1.13 focus on character/sound recognition
+    with <= 3 vocab words, zero vocab-to-English matching spam, and zero answer leaks."""
+    from app.data.ch1_kana_builder import CH1_LESSON_SPECS
+    from app.data.learning_path_seed import GUIDED_CHAPTERS
+
+    ch1 = GUIDED_CHAPTERS[0]
+    for les in ch1["lessons"]:
+        slug = les["slug"]
+        if slug not in CH1_LESSON_SPECS:
+            continue  # L1.14 is the dedicated mixed kana fluency / vocabulary unit
+
+        assert len(les["vocab_notes"]) <= 3, f"{slug} has too many vocab_notes"
+
+        pr = les["practice"]
+        vocab_qs = [p for p in pr if p["question_type"] in ("jp_to_en", "en_to_jp")]
+        char_qs = [
+            p for p in pr if p["question_type"] in ("kana_recognition", "multiple_choice", "matching")
+        ]
+        assert len(vocab_qs) <= 1, f"{slug} has {len(vocab_qs)} vocab translation qs (max 1)"
+        assert len(char_qs) >= 14, f"{slug} should have >= 14 character/sound/matching exercises"
+
+        # Matching exercises in ordinary kana lessons must pair kana -> pronunciation, NOT vocab -> English
+        for p in pr:
+            if p["question_type"] == "matching":
+                assert "pronunciation" in p["question"].lower() or "sound" in p["question"].lower()
+            if p["question_type"] == "kana_recognition":
+                assert p["correct_answer"] not in p["question"], f"Answer leak in {slug}: {p['question']}"
