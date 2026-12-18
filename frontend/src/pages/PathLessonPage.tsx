@@ -626,8 +626,8 @@ export function PathLessonPage() {
       </header>
 
       <main
-        style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom))" }}
-        className="mx-auto max-w-3xl px-3.5 pt-5 sm:px-6 sm:pt-10"
+        style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto max-w-3xl px-2.5 pt-2.5 sm:px-6 sm:pt-8"
       >
       {loading ? (
         <LoadingState message="Preparing your interactive Tulumi lesson..." />
@@ -861,25 +861,25 @@ export function PathLessonPage() {
           )}
 
           {currentSlide?.kind === "example" && (
-            <Card tone="ivory" className="animate-soft-pop space-y-5 p-6 sm:p-8">
+            <Card tone="ivory" className="animate-soft-pop space-y-3 p-4 sm:space-y-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge tone="sage">
-                  Worked Example {currentSlide.exampleIndex + 1} of {(lesson.examples ?? []).length}
+                  Example {currentSlide.exampleIndex + 1} / {(lesson.examples ?? []).length}
                 </Badge>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => setShowReading((v) => !v)}
                   >
-                    Show Readings: {showReading ? "ON" : "OFF"}
+                    Readings: {showReading ? "ON" : "OFF"}
                   </Button>
                   {speechSupported && (
                     <Button
                       size="sm"
                       variant={
-                        audioState.isPlaying &&
-                        audioState.activeText === currentSlide.example.japanese
+                        audioState.activeText === currentSlide.example.japanese &&
+                        audioState.isPlaying
                           ? "primary"
                           : "subtle"
                       }
@@ -887,52 +887,61 @@ export function PathLessonPage() {
                     >
                       <VolumeIcon size={14} />
                       <span>
-                        {audioState.isPlaying &&
-                        audioState.activeText === currentSlide.example.japanese
-                          ? "Playing..."
-                          : "Listen"}
+                        {audioState.activeText === currentSlide.example.japanese &&
+                        audioState.isLoading
+                          ? "Loading..."
+                          : audioState.activeText === currentSlide.example.japanese &&
+                              audioState.isPlaying
+                            ? "Playing..."
+                            : "Listen"}
                       </span>
                     </Button>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-2xl border-2 border-bluejp-soft bg-cream p-6 text-center">
-                <div className="font-jp text-3xl font-extrabold leading-relaxed text-ink-heading sm:text-4xl">
+              {audioState.error && (
+                <p className="rounded-xl border border-terracotta/40 bg-terracotta-soft px-3 py-2 text-xs font-semibold text-ink-heading">
+                  {audioState.error}
+                </p>
+              )}
+
+              <div className="rounded-2xl border-2 border-bluejp-soft bg-cream px-4 py-4 text-center sm:p-6">
+                <div className="font-jp text-3xl font-extrabold leading-snug text-ink-heading sm:text-4xl">
                   {currentSlide.example.japanese}
                 </div>
                 {showReading && (
-                  <div className="mt-2 font-jp text-base font-bold text-slatejp">
+                  <div className="mt-1.5 font-jp text-base font-bold text-slatejp sm:mt-2">
                     {currentSlide.example.reading}
                   </div>
                 )}
-                <div className="mt-3 text-lg font-extrabold text-ink">
+                <div className="mt-2 text-base font-extrabold text-ink sm:mt-3 sm:text-lg">
                   {currentSlide.example.english}
                 </div>
               </div>
 
-              <div className="space-y-2.5">
-                <div className="rounded-xl border border-bluejp-soft bg-bluejp-pale/55 p-3.5 text-sm text-ink-heading">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink-label">
-                    Word-by-Word Breakdown
+              <div className="space-y-2 sm:space-y-2.5">
+                <div className="rounded-xl border border-bluejp-soft bg-bluejp-pale/55 p-3 text-xs text-ink-heading sm:p-3.5 sm:text-sm">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-label sm:text-[11px]">
+                    Breakdown
                   </div>
-                  <div className="mt-1 font-jp font-semibold">
+                  <div className="mt-0.5 font-jp font-semibold">
                     {currentSlide.example.breakdown}
                   </div>
                 </div>
                 {currentSlide.example.explanation && (
-                  <div className="rounded-xl border border-warmgray bg-ivory p-3.5 text-sm text-ink-secondary">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink-label">
-                      Why It Works This Way
+                  <div className="rounded-xl border border-warmgray bg-ivory p-3 text-xs text-ink-secondary sm:p-3.5 sm:text-sm">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-label sm:text-[11px]">
+                      Why It Works
                     </div>
-                    <p className="mt-1 leading-relaxed text-ink">
+                    <p className="mt-0.5 leading-relaxed text-ink">
                       {currentSlide.example.explanation}
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="flex justify-between pt-2">
+              <div className="flex justify-between gap-2 pt-1 sm:pt-2">
                 <Button variant="outline" onClick={() => goToStep(stepIdx - 1)}>
                   ← Back
                 </Button>
@@ -957,7 +966,7 @@ export function PathLessonPage() {
               pq.options.every((o) => o.length <= 4);
 
             return (
-              <Card tone="ivory" className="animate-soft-pop space-y-5 p-6 sm:p-8">
+              <Card tone="ivory" className="animate-soft-pop space-y-3.5 p-4 sm:space-y-5 sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="dusty">
@@ -1224,7 +1233,7 @@ export function PathLessonPage() {
             const isMatch = aq.question_type === "matching" && (aq.pairs?.length ?? 0) > 0;
 
             return (
-              <Card tone="ivory" className="animate-soft-pop space-y-5 p-6 sm:p-8">
+              <Card tone="ivory" className="animate-soft-pop space-y-3.5 p-4 sm:space-y-5 sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="champagne">

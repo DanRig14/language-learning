@@ -20,6 +20,7 @@ from app.services.audio import (
     get_audio_inventory,
     get_user_audio_preference,
     resolve_japanese_audio,
+    synthesize_japanese_mp3,
     update_user_audio_preference,
 )
 
@@ -55,8 +56,14 @@ def play_native_audio(
     preferred_speaker: str | None = Query(None, max_length=128),
     db: Session = Depends(get_db),
 ):
-    """Resolve and directly stream a verified native Japanese recording in a single request
-    so browsers (especially iOS Safari) can call audio.play() synchronously on user tap."""
+    """Resolve and directly stream Japanese audio in a single HTTP request so desktop & iPhone
+    browsers can call audio.play() synchronously on tap.
+
+    Priority:
+    1. Verified native human speaker recording (cached WAV/MP3) when available.
+    2. High-quality cached Japanese neural MP3 (edge-tts ja-JP / gTTS ja) so every kana,
+       combination (きゃ), word, and sentence always produces real audible Japanese sound.
+    """
     resolved = resolve_japanese_audio(
         db,
         text=text,
@@ -65,22 +72,30 @@ def play_native_audio(
         preferred_gender=preferred_gender,
         preferred_speaker=preferred_speaker,
     )
-    if not resolved.found_native or not resolved.selected:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No native recording cached for this text",
+    if resolved.found_native and resolved.selected:
+        result = ensure_cached_native_audio(db, resolved.selected.id)
+        if result is not None:
+            file_path, media_type = result
+            return FileResponse(
+                path=str(file_path),
+                media_type=media_type,
+                headers={"Cache-Control": "public, max-age=604800"},
+            )
+
+    # Fallback: real cached Japanese MP3 audio (works natively on Desktop + iPhone Safari)
+    spoken = (reading or "").strip() or text.strip()
+    tts_result = synthesize_japanese_mp3(spoken, preferred_gender=preferred_gender)
+    if tts_result is not None:
+        file_path, media_type = tts_result
+        return FileResponse(
+            path=str(file_path),
+            media_type=media_type,
+            headers={"Cache-Control": "public, max-age=604800"},
         )
-    result = ensure_cached_native_audio(db, resolved.selected.id)
-    if result is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Verified native audio file unavailable",
-        )
-    file_path, media_type = result
-    return FileResponse(
-        path=str(file_path),
-        media_type=media_type,
-        headers={"Cache-Control": "public, max-age=604800"},
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Japanese audio unavailable for this text",
     )
 
 

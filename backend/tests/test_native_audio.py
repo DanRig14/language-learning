@@ -194,8 +194,10 @@ def test_direct_play_endpoint_for_kana_characters(client):
             assert len(res.content) > 500
             assert "audio/wav" in res.headers.get("content-type", "")
 
-        # Uncached combination returns clean 404 for transparent ja-JP fallback
+        # Uncached combination (きゃ) now synthesizes and caches real Japanese MP3 audio!
         combo_res = client.get("/api/v1/audio/play?text=きゃ&audio_type=character")
-        assert combo_res.status_code == 404
+        assert combo_res.status_code == 200, f"Expected MP3 synthesis for きゃ: {combo_res.text}"
+        assert "audio/mpeg" in combo_res.headers.get("content-type", "")
+        assert len(combo_res.content) > 1000
     finally:
         Path(sample_path).unlink(missing_ok=True)

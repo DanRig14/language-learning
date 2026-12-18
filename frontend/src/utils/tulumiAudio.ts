@@ -36,7 +36,11 @@ export interface PlaybackOutcome {
   error?: string | null;
 }
 
+export type AudioStatus = "idle" | "loading" | "playing" | "error";
+
 export interface AudioPlaybackState {
+  status: AudioStatus;
+  isLoading: boolean;
   isPlaying: boolean;
   activeText: string | null;
   error: string | null;
@@ -56,6 +60,8 @@ let cachedVoices: SpeechSynthesisVoice[] = [];
 let voicesPrimed = false;
 
 let currentState: AudioPlaybackState = {
+  status: "idle",
+  isLoading: false,
   isPlaying: false,
   activeText: null,
   error: null,
@@ -136,6 +142,7 @@ export async function loadCachedAudioPreferences(): Promise<UserAudioPreference>
 export function stopTulumiAudio(): void {
   playbackSeq += 1;
   if (sharedAudio) {
+    sharedAudio.onplaying = null;
     sharedAudio.onended = null;
     sharedAudio.onerror = null;
     try {
@@ -150,8 +157,14 @@ export function stopTulumiAudio(): void {
       window.speechSynthesis.cancel();
     }
   }
-  if (currentState.isPlaying || currentState.activeText) {
-    emitState({ isPlaying: false, activeText: null, error: null });
+  if (currentState.status !== "idle" || currentState.activeText) {
+    emitState({
+      status: "idle",
+      isLoading: false,
+      isPlaying: false,
+      activeText: null,
+      error: null,
+    });
   }
 }
 
@@ -213,7 +226,8 @@ function playDirectAudioUrlSync(
   url: string,
   rate: number,
   volume: number,
-  token: number
+  token: number,
+  activeText: string
 ): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined") {
@@ -222,9 +236,11 @@ function playDirectAudioUrlSync(
     }
     const audio = getSharedAudioElement();
     let settled = false;
+    let started = false;
     const finish = (ok: boolean) => {
       if (settled) return;
       settled = true;
+      audio.onplaying = null;
       audio.onended = null;
       audio.onerror = null;
       resolve(ok);
@@ -244,10 +260,20 @@ function playDirectAudioUrlSync(
     if ("webkitPreservesPitch" in pitchAware) pitchAware.webkitPreservesPitch = true;
     if ("mozPreservesPitch" in pitchAware) pitchAware.mozPreservesPitch = true;
 
-    audio.onended = () => finish(token === playbackSeq);
+    audio.onplaying = () => {
+      if (token !== playbackSeq) return;
+      started = true;
+      emitState({
+        status: "playing",
+        isLoading: false,
+        isPlaying: true,
+        activeText,
+        error: null,
+      });
+    };
+    audio.onended = () => finish(started && token === playbackSeq);
     audio.onerror = () => finish(false);
 
-    // Invoke play() synchronously inside the click gesture!
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch(() => finish(false));
@@ -261,7 +287,8 @@ function speakJapaneseFallback(
   volume: number,
   preferredGender: PreferredGender,
   token: number,
-  hadPriorSpeech: boolean
+  hadPriorSpeech: boolean,
+  activeText: string
 ): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -285,22 +312,37 @@ function speakJapaneseFallback(
       }
 
       let settled = false;
-      const safetyTimer = window.setTimeout(() => {
-        if (!settled) {
+      let started = false;
+
+      const startWatchdog = window.setTimeout(() => {
+        if (!started && !settled) {
           settled = true;
-          resolve(true);
+          resolve(false);
         }
-      }, 6500);
+      }, 2000);
+
+      utter.onstart = () => {
+        if (token !== playbackSeq) return;
+        started = true;
+        window.clearTimeout(startWatchdog);
+        emitState({
+          status: "playing",
+          isLoading: false,
+          isPlaying: true,
+          activeText,
+          error: null,
+        });
+      };
 
       utter.onend = () => {
-        window.clearTimeout(safetyTimer);
+        window.clearTimeout(startWatchdog);
         if (!settled) {
           settled = true;
-          resolve(true);
+          resolve(started);
         }
       };
       utter.onerror = () => {
-        window.clearTimeout(safetyTimer);
+        window.clearTimeout(startWatchdog);
         if (!settled) {
           settled = true;
           resolve(false);
@@ -311,7 +353,7 @@ function speakJapaneseFallback(
         window.speechSynthesis.resume();
         window.speechSynthesis.speak(utter);
       } catch {
-        window.clearTimeout(safetyTimer);
+        window.clearTimeout(startWatchdog);
         if (!settled) {
           settled = true;
           resolve(false);
@@ -319,7 +361,6 @@ function speakJapaneseFallback(
       }
     };
 
-    // Avoid Chrome/Safari bug where cancel() + speak() in the exact same tick drops the utterance
     if (hadPriorSpeech) {
       window.setTimeout(startSpeak, 40);
     } else {
@@ -372,9 +413,14 @@ export async function playTulumiJapanese(options: {
   const speaker = options.preferredSpeaker ?? cachedPreferences?.preferred_speaker ?? null;
   const spokenJapanese = extractSpokenJapanese(cleanText, options.reading);
 
-  emitState({ isPlaying: true, activeText: cleanText, error: null });
+  emitState({
+    status: "loading",
+    isLoading: true,
+    isPlaying: false,
+    activeText: cleanText,
+    error: null,
+  });
 
-  // Priority 1: Direct synchronous stream (preserves iOS Safari & Chrome user-gesture token!)
   const directUrl = options.variantOverride
     ? getFullAudioStreamUrl(options.variantOverride.stream_url)
     : getDirectPlayAudioUrl({
@@ -385,7 +431,7 @@ export async function playTulumiJapanese(options: {
         preferredSpeaker: speaker,
       });
 
-  const nativeOk = await playDirectAudioUrlSync(directUrl, rate, volume, token);
+  const nativeOk = await playDirectAudioUrlSync(directUrl, rate, volume, token, cleanText);
   if (token !== playbackSeq) {
     return {
       played: false,
@@ -400,11 +446,17 @@ export async function playTulumiJapanese(options: {
   }
 
   if (nativeOk) {
-    emitState({ isPlaying: false, activeText: null, error: null });
+    emitState({
+      status: "idle",
+      isLoading: false,
+      isPlaying: false,
+      activeText: null,
+      error: null,
+    });
     return {
       played: true,
       isNativeHuman: true,
-      sourceLabel: options.variantOverride?.source_label ?? "Native Japanese Audio",
+      sourceLabel: options.variantOverride?.source_label ?? "Japanese Audio",
       speakerName: options.variantOverride?.speaker_name ?? null,
       licenseName: options.variantOverride?.license_name ?? null,
       attribution: options.variantOverride?.attribution ?? null,
@@ -413,23 +465,25 @@ export async function playTulumiJapanese(options: {
     };
   }
 
-  // Priority 2: Japanese-only speech synthesis fallback (`ja-JP`, never English voice)
   const synthOk = await speakJapaneseFallback(
     spokenJapanese,
     rate,
     volume,
     gender,
     token,
-    hadPriorSpeech
+    hadPriorSpeech,
+    cleanText
   );
 
   if (token === playbackSeq) {
     emitState({
+      status: synthOk ? "idle" : "error",
+      isLoading: false,
       isPlaying: false,
       activeText: null,
       error: synthOk
         ? null
-        : "Audio playback could not start. Check your device volume or mute switch and try again.",
+        : "Audio could not play. Check your device volume/mute switch and tap Listen again.",
     });
   }
 

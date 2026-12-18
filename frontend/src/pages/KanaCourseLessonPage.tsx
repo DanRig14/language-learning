@@ -322,7 +322,7 @@ export function KanaCourseLessonPage() {
         )}
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-6">
+      <main className="mx-auto max-w-3xl px-3 py-3.5 sm:px-4 sm:py-6">
         {error && (
           <Card
             tone="cream"
@@ -433,27 +433,29 @@ export function KanaCourseLessonPage() {
                           ))}
                         </div>
 
-                        <div className="flex flex-col items-center rounded-2xl border border-bluejp-soft bg-bluejp-pale/50 px-4 py-7 text-center">
-                          <span className="font-jp text-7xl font-extrabold leading-none text-ink-heading sm:text-8xl">
+                        <div className="flex flex-col items-center rounded-2xl border border-bluejp-soft bg-bluejp-pale/50 px-4 py-4 text-center sm:py-7">
+                          <span className="font-jp text-6xl font-extrabold leading-none text-ink-heading sm:text-8xl">
                             {ch.kana}
                           </span>
                           {showRomaji && (
-                            <span className="mt-3 rounded-full border border-dusty-border bg-ivory px-4 py-1 text-lg font-extrabold text-ink-heading">
+                            <span className="mt-2.5 rounded-full border border-dusty-border bg-ivory px-4 py-0.5 text-base font-extrabold text-ink-heading sm:mt-3 sm:py-1 sm:text-lg">
                               {ch.romaji}
                             </span>
                           )}
                           <button
                             type="button"
                             onClick={() => speakKana(ch.kana, false)}
-                            className={`mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 text-sm font-extrabold text-ink-heading shadow-sm transition ${
+                            className={`mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 text-sm font-extrabold text-ink-heading shadow-sm transition sm:mt-4 ${
                               audioState.isPlaying && audioState.activeText === ch.kana
                                 ? "border-slatejp bg-dusty"
                                 : "border-slatejp/40 bg-ivory hover:bg-cream"
                             }`}
                           >
-                            {audioState.isPlaying && audioState.activeText === ch.kana
-                              ? "🔊 Playing..."
-                              : "🔊 Listen to Pronunciation"}
+                            {audioState.isLoading && audioState.activeText === ch.kana
+                              ? "🔊 Loading..."
+                              : audioState.isPlaying && audioState.activeText === ch.kana
+                                ? "🔊 Playing..."
+                                : "🔊 Listen to Pronunciation"}
                           </button>
                           {audioState.error && (
                             <p className="mt-2 text-xs font-semibold text-ink-secondary">

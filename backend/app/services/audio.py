@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import re
 import uuid
 from pathlib import Path
@@ -411,3 +413,61 @@ def get_audio_inventory(db: Session) -> AudioInventoryResponse:
         speakers=speakers,
         licenses=licenses,
     )
+
+
+def synthesize_japanese_mp3(
+    text: str,
+    preferred_gender: str = "any",
+) -> tuple[Path, str] | None:
+    """Generate and disk-cache a real Japanese MP3 pronunciation (edge-tts neural ja-JP -> gTTS ja).
+
+    Guarantees audible Japanese MP3 playback across desktop & iPhone Safari for every kana,
+    combination (e.g. きゃ), vocabulary word, and sentence even when no native recording is cached.
+    """
+    clean = text.strip()
+    if not clean:
+        return None
+
+    voice = "ja-JP-KeitaNeural" if preferred_gender == "male" else "ja-JP-NanamiNeural"
+    tts_dir = AUDIO_LIBRARY_DIR / "tts"
+    tts_dir.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(f"{voice}:{clean}".encode("utf-8")).hexdigest()[:24]
+    mp3_path = tts_dir / f"{digest}.mp3"
+
+    if mp3_path.exists() and mp3_path.stat().st_size > 256:
+        return mp3_path, "audio/mpeg"
+
+    # Attempt 1: Microsoft Edge Neural Japanese Voice (high-quality ja-JP MP3)
+    try:
+        import edge_tts
+
+        async def _run_edge() -> None:
+            comm = edge_tts.Communicate(clean, voice=voice)
+            await comm.save(str(mp3_path))
+
+        try:
+            asyncio.run(_run_edge())
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            try:
+                loop.run_until_complete(_run_edge())
+            finally:
+                loop.close()
+
+        if mp3_path.exists() and mp3_path.stat().st_size > 256:
+            return mp3_path, "audio/mpeg"
+    except Exception:
+        mp3_path.unlink(missing_ok=True)
+
+    # Attempt 2: gTTS Japanese (ja) MP3 fallback
+    try:
+        from gtts import gTTS
+
+        tts = gTTS(text=clean, lang="ja", slow=False)
+        tts.save(str(mp3_path))
+        if mp3_path.exists() and mp3_path.stat().st_size > 256:
+            return mp3_path, "audio/mpeg"
+    except Exception:
+        mp3_path.unlink(missing_ok=True)
+
+    return None

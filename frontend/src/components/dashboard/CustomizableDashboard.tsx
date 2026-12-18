@@ -126,9 +126,9 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardWidgetConfig[] = [
 
 const SIZE_CLASSES: Record<DashboardWidgetSize, string> = {
   small: "col-span-1 lg:col-span-1",
-  medium: "col-span-1 md:col-span-2 lg:col-span-2",
-  large: "col-span-1 md:col-span-2 lg:col-span-3",
-  full: "col-span-1 md:col-span-2 lg:col-span-4",
+  medium: "col-span-2 md:col-span-2 lg:col-span-2",
+  large: "col-span-2 md:col-span-2 lg:col-span-3",
+  full: "col-span-2 md:col-span-2 lg:col-span-4",
 };
 
 const SIZE_LABELS: Array<{ id: DashboardWidgetSize; label: string }> = [
@@ -839,8 +839,8 @@ export function CustomizableDashboard({
         </div>
       )}
 
-      {/* Responsive 4-Column Widget Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {/* Responsive 2-Col Mobile / 4-Col Desktop Widget Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {layout.map((widget, idx) => {
           const meta = DASHBOARD_WIDGET_CATALOG.find((m) => m.id === widget.id);
           return (
@@ -850,7 +850,7 @@ export function CustomizableDashboard({
               onDragStart={() => handleDragStart(idx)}
               onDragOver={handleDragOver}
               onDrop={() => handleDrop(idx)}
-              className={`${SIZE_CLASSES[widget.size]} rounded-2xl border bg-ivory p-4 shadow-sm transition sm:p-5 ${
+              className={`${SIZE_CLASSES[widget.size]} rounded-2xl border bg-ivory p-3.5 shadow-sm transition sm:p-5 ${
                 customizing
                   ? "cursor-move border-dashed border-slatejp ring-1 ring-dusty/40"
                   : "border-warmgray"
