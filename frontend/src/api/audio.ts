@@ -96,6 +96,21 @@ export function getFullAudioStreamUrl(streamPath: string): string {
   return `${ORIGIN_BASE}${streamPath}`;
 }
 
+export function getDirectPlayAudioUrl(params: {
+  text: string;
+  reading?: string;
+  audioType?: AudioAssetType;
+  preferredGender?: PreferredGender;
+  preferredSpeaker?: string | null;
+}): string {
+  const qs = new URLSearchParams({ text: params.text.trim() });
+  if (params.reading?.trim()) qs.set("reading", params.reading.trim());
+  if (params.audioType) qs.set("audio_type", params.audioType);
+  if (params.preferredGender) qs.set("preferred_gender", params.preferredGender);
+  if (params.preferredSpeaker) qs.set("preferred_speaker", params.preferredSpeaker);
+  return `${API_BASE}/audio/play?${qs.toString()}`;
+}
+
 export function resolveJapaneseAudio(params: {
   text: string;
   reading?: string;

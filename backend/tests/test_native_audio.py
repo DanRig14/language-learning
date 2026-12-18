@@ -155,3 +155,47 @@ def test_user_audio_preferences_roundtrip(client):
     assert data["preferred_gender"] == "female"
     assert data["preferred_speaker"] == "Fukujinzuke"
     assert data["playback_speed"] == 0.75
+
+
+def test_direct_play_endpoint_for_kana_characters(client):
+    """Verify single-request /api/v1/audio/play streams real bytes for ち, し, つ, ふ, あ, か
+    and returns clean 404 for uncached combinations like きゃ so frontend falls back to ja-JP TTS."""
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        tmp.write(b"RIFF" + b"\x00" * 1024)
+        sample_path = tmp.name
+
+    try:
+        with TestingSessionLocal() as db:
+            for ch in ("ち", "し", "つ", "ふ", "あ", "か"):
+                db.add(
+                    AudioAsset(
+                        text=ch,
+                        reading=ch,
+                        kanji=None,
+                        audio_type="character",
+                        source="lingua_libre",
+                        source_id=f"test:kana:{ch}",
+                        original_url=f"https://upload.wikimedia.org/test_{ch}.wav",
+                        storage_path=sample_path,
+                        mime_type="audio/wav",
+                        speaker_name="AoiNative",
+                        speaker_gender="female",
+                        license_name="CC BY-SA 4.0",
+                        attribution="AoiNative via Lingua Libre",
+                        is_native_human=True,
+                        verified=True,
+                    )
+                )
+            db.commit()
+
+        for ch in ("ち", "し", "つ", "ふ", "あ", "か"):
+            res = client.get(f"/api/v1/audio/play?text={ch}&audio_type=character")
+            assert res.status_code == 200, f"Direct play failed for {ch}: {res.text}"
+            assert len(res.content) > 500
+            assert "audio/wav" in res.headers.get("content-type", "")
+
+        # Uncached combination returns clean 404 for transparent ja-JP fallback
+        combo_res = client.get("/api/v1/audio/play?text=きゃ&audio_type=character")
+        assert combo_res.status_code == 404
+    finally:
+        Path(sample_path).unlink(missing_ok=True)

@@ -1,14 +1,19 @@
 /**
  * Centralized Japanese Audio Playback Engine for Tulumi.
  *
- * Priority order:
- * 1. Verified native Japanese human speaker recording resolved via `/api/v1/audio/resolve`
- *    and streamed/cached via `/api/v1/audio/stream/{id}` (with pitch-preserving speed control).
- * 2. Japanese-specific speech synthesis fallback (`ja-JP`) — explicitly identified as
- *    synthesized audio, never disguised as a human recording.
+ * Key reliability guarantees (Desktop + iPhone Safari/Chrome + Android):
+ * 1. Calls HTMLAudioElement.play() synchronously inside the user's click gesture
+ *    using the single-request `/api/v1/audio/play` stream endpoint (never breaking
+ *    iOS autoplay activation with a preceding async fetch).
+ * 2. Falls back seamlessly to Japanese-only Web Speech Synthesis (`ja-JP` voice,
+ *    never English TTS, never sending ASCII romaji like "chi" instead of "ち").
+ * 3. Avoids the Chrome/Safari `speechSynthesis.cancel()` + `speak()` race condition.
+ * 4. Prevents overlapping audio via monotonic playback tokens and broadcasts live
+ *    playing/error state for visible button feedback.
  */
 
 import {
+  getDirectPlayAudioUrl,
   getFullAudioStreamUrl,
   getUserAudioPreferences,
   resolveJapaneseAudio,
@@ -28,11 +33,85 @@ export interface PlaybackOutcome {
   attribution: string | null;
   variant: AudioVariant | null;
   variants: AudioVariant[];
+  error?: string | null;
 }
 
+export interface AudioPlaybackState {
+  isPlaying: boolean;
+  activeText: string | null;
+  error: string | null;
+}
+
+import {
+  extractSpokenJapanese,
+  JAPANESE_CHAR_RE,
+} from "./japaneseAudioText";
+export { extractSpokenJapanese } from "./japaneseAudioText";
+
 const resolveCache = new Map<string, AudioResolveResponse>();
-let activeHtmlAudio: HTMLAudioElement | null = null;
+let sharedAudio: HTMLAudioElement | null = null;
 let cachedPreferences: UserAudioPreference | null = null;
+let playbackSeq = 0;
+let cachedVoices: SpeechSynthesisVoice[] = [];
+let voicesPrimed = false;
+
+let currentState: AudioPlaybackState = {
+  isPlaying: false,
+  activeText: null,
+  error: null,
+};
+const stateListeners = new Set<(state: AudioPlaybackState) => void>();
+
+function emitState(next: AudioPlaybackState): void {
+  currentState = next;
+  stateListeners.forEach((fn) => fn(next));
+}
+
+export function getTulumiAudioState(): AudioPlaybackState {
+  return currentState;
+}
+
+export function subscribeTulumiAudioState(
+  listener: (state: AudioPlaybackState) => void
+): () => void {
+  stateListeners.add(listener);
+  listener(currentState);
+  return () => {
+    stateListeners.delete(listener);
+  };
+}
+
+function primeVoices(): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const load = () => {
+    const list = window.speechSynthesis.getVoices();
+    if (list.length > 0) cachedVoices = list;
+  };
+  load();
+  if (!voicesPrimed) {
+    voicesPrimed = true;
+    try {
+      window.speechSynthesis.addEventListener("voiceschanged", load);
+    } catch {
+      window.speechSynthesis.onvoiceschanged = load;
+    }
+  }
+}
+
+// Prime Japanese voices early when module loads in browser
+if (typeof window !== "undefined") {
+  primeVoices();
+}
+
+function getSharedAudioElement(): HTMLAudioElement {
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.preload = "auto";
+    // Required for inline playback on iOS Safari
+    sharedAudio.setAttribute("playsinline", "true");
+  }
+  return sharedAudio;
+}
 
 export function setCachedAudioPreferences(pref: UserAudioPreference): void {
   cachedPreferences = pref;
@@ -55,21 +134,37 @@ export async function loadCachedAudioPreferences(): Promise<UserAudioPreference>
 }
 
 export function stopTulumiAudio(): void {
-  if (activeHtmlAudio) {
-    activeHtmlAudio.pause();
-    activeHtmlAudio.currentTime = 0;
-    activeHtmlAudio = null;
+  playbackSeq += 1;
+  if (sharedAudio) {
+    sharedAudio.onended = null;
+    sharedAudio.onerror = null;
+    try {
+      sharedAudio.pause();
+      sharedAudio.currentTime = 0;
+    } catch {
+      // Ignore if uninitialized
+    }
   }
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+  }
+  if (currentState.isPlaying || currentState.activeText) {
+    emitState({ isPlaying: false, activeText: null, error: null });
   }
 }
 
-export function pickJapaneseSpeechVoice(preferredGender: PreferredGender = "any"): SpeechSynthesisVoice | null {
+export function pickJapaneseSpeechVoice(
+  preferredGender: PreferredGender = "any"
+): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
+  primeVoices();
+  const live = window.speechSynthesis.getVoices();
+  const voices = live.length > 0 ? live : cachedVoices;
   const jpVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("ja"));
   if (jpVoices.length === 0) return null;
+
   if (preferredGender === "male") {
     const male = jpVoices.find((v) => /otoya|hattori|ichiro|keita|male/i.test(v.name));
     if (male) return male;
@@ -114,17 +209,32 @@ export async function resolveCachedAudio(params: {
   }
 }
 
-function playUrlWithPitchPreservation(
+function playDirectAudioUrlSync(
   url: string,
   rate: number,
-  volume: number
+  volume: number,
+  token: number
 ): Promise<boolean> {
   return new Promise((resolve) => {
-    const audio = new Audio(url);
-    activeHtmlAudio = audio;
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+    const audio = getSharedAudioElement();
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      audio.onended = null;
+      audio.onerror = null;
+      resolve(ok);
+    };
+
+    audio.pause();
+    audio.src = url;
     audio.playbackRate = Math.max(0.5, Math.min(2.0, rate));
     audio.volume = Math.max(0, Math.min(1, volume));
-    // Preserve natural Japanese pitch when slowing down audio for learners
+
     const pitchAware = audio as HTMLAudioElement & {
       preservesPitch?: boolean;
       webkitPreservesPitch?: boolean;
@@ -134,18 +244,14 @@ function playUrlWithPitchPreservation(
     if ("webkitPreservesPitch" in pitchAware) pitchAware.webkitPreservesPitch = true;
     if ("mozPreservesPitch" in pitchAware) pitchAware.mozPreservesPitch = true;
 
-    audio.onended = () => {
-      if (activeHtmlAudio === audio) activeHtmlAudio = null;
-      resolve(true);
-    };
-    audio.onerror = () => {
-      if (activeHtmlAudio === audio) activeHtmlAudio = null;
-      resolve(false);
-    };
-    audio.play().catch(() => {
-      if (activeHtmlAudio === audio) activeHtmlAudio = null;
-      resolve(false);
-    });
+    audio.onended = () => finish(token === playbackSeq);
+    audio.onerror = () => finish(false);
+
+    // Invoke play() synchronously inside the click gesture!
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => finish(false));
+    }
   });
 }
 
@@ -153,29 +259,79 @@ function speakJapaneseFallback(
   text: string,
   rate: number,
   volume: number,
-  preferredGender: PreferredGender = "any"
+  preferredGender: PreferredGender,
+  token: number,
+  hadPriorSpeech: boolean
 ): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       resolve(false);
       return;
     }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "ja-JP";
-    utter.rate = Math.max(0.5, Math.min(1.8, rate));
-    utter.volume = Math.max(0, Math.min(1, volume));
-    const voice = pickJapaneseSpeechVoice(preferredGender);
-    if (voice) utter.voice = voice;
-    utter.onend = () => resolve(true);
-    utter.onerror = () => resolve(false);
-    window.speechSynthesis.speak(utter);
+
+    const startSpeak = () => {
+      if (token !== playbackSeq) {
+        resolve(false);
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "ja-JP";
+      utter.rate = Math.max(0.5, Math.min(1.6, rate));
+      utter.volume = Math.max(0, Math.min(1, volume));
+
+      const jpVoice = pickJapaneseSpeechVoice(preferredGender);
+      if (jpVoice) {
+        utter.voice = jpVoice;
+      }
+
+      let settled = false;
+      const safetyTimer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve(true);
+        }
+      }, 6500);
+
+      utter.onend = () => {
+        window.clearTimeout(safetyTimer);
+        if (!settled) {
+          settled = true;
+          resolve(true);
+        }
+      };
+      utter.onerror = () => {
+        window.clearTimeout(safetyTimer);
+        if (!settled) {
+          settled = true;
+          resolve(false);
+        }
+      };
+
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utter);
+      } catch {
+        window.clearTimeout(safetyTimer);
+        if (!settled) {
+          settled = true;
+          resolve(false);
+        }
+      }
+    };
+
+    // Avoid Chrome/Safari bug where cancel() + speak() in the exact same tick drops the utterance
+    if (hadPriorSpeech) {
+      window.setTimeout(startSpeak, 40);
+    } else {
+      startSpeak();
+    }
   });
 }
 
 /**
- * Play Japanese audio using verified native human recordings first,
- * falling back transparently to Japanese-specific speech synthesis.
+ * Play Japanese audio synchronously on user tap:
+ * 1. Streams verified native Japanese speaker recording via `/api/v1/audio/play` directly.
+ * 2. Falls back cleanly to Japanese (`ja-JP`) SpeechSynthesis without breaking user gesture.
  */
 export async function playTulumiJapanese(options: {
   text: string;
@@ -198,58 +354,96 @@ export async function playTulumiJapanese(options: {
       attribution: null,
       variant: null,
       variants: [],
+      error: "No Japanese text to play.",
     };
   }
 
+  const hadPriorSpeech =
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+
   stopTulumiAudio();
+  const token = playbackSeq;
 
   const rate = options.rate ?? cachedPreferences?.playback_speed ?? 1.0;
   const volume = options.volume ?? 1.0;
   const gender = options.preferredGender ?? cachedPreferences?.preferred_gender ?? "any";
+  const speaker = options.preferredSpeaker ?? cachedPreferences?.preferred_speaker ?? null;
+  const spokenJapanese = extractSpokenJapanese(cleanText, options.reading);
 
-  let resolved: AudioResolveResponse | null = null;
-  let chosen: AudioVariant | null = options.variantOverride ?? null;
+  emitState({ isPlaying: true, activeText: cleanText, error: null });
 
-  if (!chosen) {
-    resolved = await resolveCachedAudio({
-      text: cleanText,
-      reading: options.reading,
-      audioType: options.audioType,
-      preferredGender: gender,
-      preferredSpeaker: options.preferredSpeaker,
+  // Priority 1: Direct synchronous stream (preserves iOS Safari & Chrome user-gesture token!)
+  const directUrl = options.variantOverride
+    ? getFullAudioStreamUrl(options.variantOverride.stream_url)
+    : getDirectPlayAudioUrl({
+        text: spokenJapanese,
+        reading: options.reading && JAPANESE_CHAR_RE.test(options.reading) ? options.reading : undefined,
+        audioType: options.audioType,
+        preferredGender: gender,
+        preferredSpeaker: speaker,
+      });
+
+  const nativeOk = await playDirectAudioUrlSync(directUrl, rate, volume, token);
+  if (token !== playbackSeq) {
+    return {
+      played: false,
+      isNativeHuman: false,
+      sourceLabel: "Interrupted",
+      speakerName: null,
+      licenseName: null,
+      attribution: null,
+      variant: null,
+      variants: [],
+    };
+  }
+
+  if (nativeOk) {
+    emitState({ isPlaying: false, activeText: null, error: null });
+    return {
+      played: true,
+      isNativeHuman: true,
+      sourceLabel: options.variantOverride?.source_label ?? "Native Japanese Audio",
+      speakerName: options.variantOverride?.speaker_name ?? null,
+      licenseName: options.variantOverride?.license_name ?? null,
+      attribution: options.variantOverride?.attribution ?? null,
+      variant: options.variantOverride ?? null,
+      variants: options.variantOverride ? [options.variantOverride] : [],
+    };
+  }
+
+  // Priority 2: Japanese-only speech synthesis fallback (`ja-JP`, never English voice)
+  const synthOk = await speakJapaneseFallback(
+    spokenJapanese,
+    rate,
+    volume,
+    gender,
+    token,
+    hadPriorSpeech
+  );
+
+  if (token === playbackSeq) {
+    emitState({
+      isPlaying: false,
+      activeText: null,
+      error: synthOk
+        ? null
+        : "Audio playback could not start. Check your device volume or mute switch and try again.",
     });
-    chosen = resolved?.selected ?? null;
   }
 
-  // Priority 1: Verified native human recording
-  if (chosen && chosen.is_native_human) {
-    const streamUrl = getFullAudioStreamUrl(chosen.stream_url);
-    const ok = await playUrlWithPitchPreservation(streamUrl, rate, volume);
-    if (ok) {
-      return {
-        played: true,
-        isNativeHuman: true,
-        sourceLabel: chosen.source_label,
-        speakerName: chosen.speaker_name,
-        licenseName: chosen.license_name,
-        attribution: chosen.attribution,
-        variant: chosen,
-        variants: resolved?.variants ?? [chosen],
-      };
-    }
-  }
-
-  // Priority 4: Transparent Japanese speech synthesis fallback (speak kana reading if provided for accurate lexical reading)
-  const spokenText = (options.reading && options.reading.trim()) || cleanText;
-  const ok = await speakJapaneseFallback(spokenText, rate, volume, gender);
   return {
-    played: ok,
+    played: synthOk,
     isNativeHuman: false,
-    sourceLabel: "Synthesized Audio (Fallback)",
+    sourceLabel: synthOk ? "Japanese Speech (ja-JP)" : "Audio Unavailable",
     speakerName: null,
     licenseName: null,
     attribution: null,
     variant: null,
-    variants: resolved?.variants ?? [],
+    variants: [],
+    error: synthOk
+      ? null
+      : "Audio playback could not start. Check your device volume or mute switch and try again.",
   };
 }

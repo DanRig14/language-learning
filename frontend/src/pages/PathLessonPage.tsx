@@ -57,6 +57,7 @@ const QUESTION_TYPE_LABELS: Record<string, string> = {
 };
 
 import { playTulumiJapanese } from "../utils/tulumiAudio";
+import { useTulumiAudioState } from "../utils/useTulumiAudioState";
 
 function canUseSpeechSynthesis(): boolean {
   return typeof window !== "undefined";
@@ -405,6 +406,7 @@ export function PathLessonPage() {
   const [showReading, setShowReading] = useState(true);
 
   const speechSupported = useMemo(() => canUseSpeechSynthesis(), []);
+  const audioState = useTulumiAudioState();
 
   const slides = useMemo(() => {
     if (!detail?.lesson) return [];
@@ -875,11 +877,21 @@ export function PathLessonPage() {
                   {speechSupported && (
                     <Button
                       size="sm"
-                      variant="subtle"
+                      variant={
+                        audioState.isPlaying &&
+                        audioState.activeText === currentSlide.example.japanese
+                          ? "primary"
+                          : "subtle"
+                      }
                       onClick={() => speakJapanese(currentSlide.example.japanese)}
                     >
                       <VolumeIcon size={14} />
-                      <span>Listen</span>
+                      <span>
+                        {audioState.isPlaying &&
+                        audioState.activeText === currentSlide.example.japanese
+                          ? "Playing..."
+                          : "Listen"}
+                      </span>
                     </Button>
                   )}
                 </div>

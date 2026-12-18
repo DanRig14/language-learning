@@ -46,6 +46,44 @@ def resolve_audio(
     )
 
 
+@router.get("/play")
+def play_native_audio(
+    text: str = Query(..., min_length=1, max_length=512),
+    reading: str | None = Query(None, max_length=512),
+    audio_type: str | None = Query(None, max_length=24),
+    preferred_gender: str = Query("any", max_length=16),
+    preferred_speaker: str | None = Query(None, max_length=128),
+    db: Session = Depends(get_db),
+):
+    """Resolve and directly stream a verified native Japanese recording in a single request
+    so browsers (especially iOS Safari) can call audio.play() synchronously on user tap."""
+    resolved = resolve_japanese_audio(
+        db,
+        text=text,
+        reading=reading,
+        audio_type=audio_type,
+        preferred_gender=preferred_gender,
+        preferred_speaker=preferred_speaker,
+    )
+    if not resolved.found_native or not resolved.selected:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No native recording cached for this text",
+        )
+    result = ensure_cached_native_audio(db, resolved.selected.id)
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Verified native audio file unavailable",
+        )
+    file_path, media_type = result
+    return FileResponse(
+        path=str(file_path),
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=604800"},
+    )
+
+
 @router.get("/stream/{asset_id}")
 def stream_native_audio(
     asset_id: str,

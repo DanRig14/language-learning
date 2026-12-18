@@ -12,6 +12,7 @@ import {
   type KanaScript,
 } from "../api/kana";
 import { playTulumiJapanese } from "../utils/tulumiAudio";
+import { useTulumiAudioState } from "../utils/useTulumiAudioState";
 import { Badge, Button, Card, LoadingState } from "../components/ui/Primitives";
 
 type LessonPhase = "teach" | "practice" | "vocab" | "review";
@@ -28,6 +29,7 @@ export function KanaCourseLessonPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showRomaji, setShowRomaji] = useState(true);
+  const audioState = useTulumiAudioState();
 
   const [phase, setPhase] = useState<LessonPhase>("teach");
 
@@ -443,10 +445,21 @@ export function KanaCourseLessonPage() {
                           <button
                             type="button"
                             onClick={() => speakKana(ch.kana, false)}
-                            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slatejp/40 bg-ivory px-5 text-sm font-extrabold text-ink-heading shadow-sm hover:bg-cream"
+                            className={`mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 text-sm font-extrabold text-ink-heading shadow-sm transition ${
+                              audioState.isPlaying && audioState.activeText === ch.kana
+                                ? "border-slatejp bg-dusty"
+                                : "border-slatejp/40 bg-ivory hover:bg-cream"
+                            }`}
                           >
-                            🔊 Listen to Pronunciation
+                            {audioState.isPlaying && audioState.activeText === ch.kana
+                              ? "🔊 Playing..."
+                              : "🔊 Listen to Pronunciation"}
                           </button>
+                          {audioState.error && (
+                            <p className="mt-2 text-xs font-semibold text-ink-secondary">
+                              {audioState.error}
+                            </p>
+                          )}
                         </div>
 
                         <div className="mt-5 grid gap-3 sm:grid-cols-2">
