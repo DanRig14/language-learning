@@ -56,20 +56,7 @@ def test_passing_threshold_node_locking_and_replay_preserves_high_score(client):
     assert ch1["lessons"][0]["status"] == "current"
     assert ch1["lessons"][1]["status"] == "locked"
 
-    # Failing score (< 75%) does not pass or unlock next lesson
-    fail_res = client.post(
-        f"/api/v1/path/lessons/{ch1['lessons'][0]['slug']}/complete",
-        json={"score": 50},
-        headers=headers,
-    ).json()
-    assert fail_res["passed"] is False
-    assert fail_res["xp_gained"] == 0
-
-    path_after_fail = client.get("/api/v1/path", headers=headers).json()
-    assert path_after_fail["chapters"][0]["lessons"][0]["completed"] is False
-    assert path_after_fail["chapters"][0]["lessons"][1]["status"] == "locked"
-
-    # Passing score (>= 75%) completes 1.1, unlocks 1.2, but keeps Ch. 2 locked
+    # Individual lesson completes without a per-lesson mastery test gate and unlocks 1.2
     pass_res = client.post(
         f"/api/v1/path/lessons/{ch1['lessons'][0]['slug']}/complete",
         json={"score": 100},
@@ -83,7 +70,7 @@ def test_passing_threshold_node_locking_and_replay_preserves_high_score(client):
     assert path_after_pass["chapters"][0]["lessons"][1]["status"] == "current"
     assert path_after_pass["chapters"][1]["status"] == "locked"
 
-    # Replay with lower passing score preserves highest score (100)
+    # Replay with lower score preserves highest score (100)
     replay_res = client.post(
         f"/api/v1/path/lessons/{ch1['lessons'][0]['slug']}/complete",
         json={"score": 75},
@@ -92,6 +79,24 @@ def test_passing_threshold_node_locking_and_replay_preserves_high_score(client):
     assert replay_res["passed"] is True
     path_after_replay = client.get("/api/v1/path", headers=headers).json()
     assert path_after_replay["chapters"][0]["lessons"][0]["score"] == 100
+
+    # Island final assessment enforces the 75% passing threshold
+    chal_slug = ch1["challenge"]["slug"]
+    chal_fail = client.post(
+        f"/api/v1/path/lessons/{chal_slug}/complete",
+        json={"score": 50},
+        headers=headers,
+    ).json()
+    assert chal_fail["passed"] is False
+    assert chal_fail["xp_gained"] == 0
+
+    chal_pass = client.post(
+        f"/api/v1/path/lessons/{chal_slug}/complete",
+        json={"score": 85},
+        headers=headers,
+    ).json()
+    assert chal_pass["passed"] is True
+    assert chal_pass["xp_gained"] > 0
 
 
 def test_grammar_kb_resources_and_vocab_display_preference(client):

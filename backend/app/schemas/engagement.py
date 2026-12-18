@@ -31,18 +31,33 @@ class DailyChallengeOut(BaseModel):
     xp_reward: int
 
 
+FontSizeOption = Literal["small", "default", "large", "xlarge"]
+DashboardWidgetSize = Literal["small", "medium", "large", "full"]
+
+
+class DashboardWidgetConfig(BaseModel):
+    """One customizable dashboard widget entry persisted per user."""
+
+    id: str = Field(..., min_length=1, max_length=48)
+    size: DashboardWidgetSize = "medium"
+
+
 class EngagementSettingsUpdate(BaseModel):
-    """User-controlled daily goal, reminder, and vocabulary display settings."""
+    """User-controlled daily goal, reminder, typography, and dashboard layout settings."""
 
     daily_xp_goal: Literal[10, 20, 30, 50] | None = None
     reminder_enabled: bool | None = None
     reminder_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     timezone: str | None = Field(default=None, max_length=64)
     vocab_display_mode: Literal["kana_first", "standard", "furigana"] | None = None
+    font_size: FontSizeOption | None = None
+    jp_font_size: FontSizeOption | None = None
+    dashboard_layout: list[DashboardWidgetConfig] | None = None
+    reset_dashboard_layout: bool | None = None
 
 
 class EngagementSummaryResponse(BaseModel):
-    """Overview of streaks, daily goals, XP, level, challenges, and reminders."""
+    """Overview of streaks, daily goals, XP, level, challenges, and user preferences."""
 
     total_xp: int
     level: int
@@ -60,6 +75,9 @@ class EngagementSummaryResponse(BaseModel):
     reminder_time: str
     timezone: str
     vocab_display_mode: Literal["kana_first", "standard", "furigana"] = "kana_first"
+    font_size: FontSizeOption = "default"
+    jp_font_size: FontSizeOption = "default"
+    dashboard_layout: list[DashboardWidgetConfig] | None = None
     weekly_calendar: list[WeeklyActivityDay]
     daily_challenges: list[DailyChallengeOut]
 
@@ -118,6 +136,8 @@ class PathQuizQuestion(BaseModel):
     explanation: str
     hint: str = ""
     concept_tag: str = ""
+    lesson_slug: str | None = None
+    lesson_title: str | None = None
 
 
 class PathLessonExample(BaseModel):
@@ -167,10 +187,40 @@ class PathChapterChallengeOut(BaseModel):
     description: str
     xp_reward: int
     passing_score: int = 75
+    estimated_minutes: int = 20
     questions: list[PathQuizQuestion]
     status: Literal["locked", "current", "completed"] = "locked"
     completed: bool = False
     score: int | None = None
+
+
+class IslandAssessmentLessonRef(BaseModel):
+    """Lightweight lesson metadata for island assessment breakdown & review links."""
+
+    slug: str
+    title: str
+
+
+class IslandAssessmentAttemptOut(BaseModel):
+    """One past Island Final Assessment attempt for persistent assessment history."""
+
+    score: int
+    passed: bool
+    created_at: datetime
+
+
+class IslandAssessmentDetailResponse(BaseModel):
+    """Comprehensive ~20-minute final assessment for one Guided Path island."""
+
+    chapter_number: int
+    chapter_title: str
+    chapter_jp_subtitle: str
+    chapter_jlpt_band: str = "N5"
+    challenge: PathChapterChallengeOut
+    lessons: list[IslandAssessmentLessonRef]
+    attempts_history: list[IslandAssessmentAttemptOut] = []
+    next_chapter_number: int | None = None
+    next_chapter_first_lesson_slug: str | None = None
 
 
 class PathChapterOut(BaseModel):

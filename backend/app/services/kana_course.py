@@ -1016,3 +1016,69 @@ def submit_kana_assessment(
         results=results,
         weak_characters=weak_characters,
     )
+
+
+def complete_kana_course_lesson(
+    db: Session,
+    user_id,
+    script: KanaScript,
+    slug: str,
+    practice_score: int = 100,
+) -> KanaAssessmentSubmitResponse:
+    """Mark an individual Kana course lesson complete after Teach -> Practice -> Review
+    without requiring a formal per-lesson mastery test, preserving existing highest scores."""
+    idx, lesson, lessons = _find_lesson(script, slug)
+    progress_by_slug = _load_progress_map(db, user_id, script)
+    st = _lesson_status(idx, lessons, progress_by_slug)
+    if st == "locked":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Complete the previous kana lesson first.",
+        )
+
+    now = datetime.now(timezone.utc)
+    clamped_score = max(0, min(100, int(practice_score)))
+    existing_prog = progress_by_slug.get(slug)
+    xp_reward = int(lesson.get("xp_reward", 30))
+
+    if existing_prog is None:
+        db.add(
+            LearningPathProgress(
+                user_id=user_id,
+                chapter_number=0,
+                lesson_slug=_progress_slug(script, slug),
+                score=clamped_score,
+                completed_at=now,
+            )
+        )
+        best_score = clamped_score
+        xp_gained = xp_reward
+    else:
+        existing_prog.score = max(existing_prog.score, clamped_score)
+        best_score = existing_prog.score
+        xp_gained = max(10, xp_reward // 3)
+
+    record_meaningful_activity(
+        db,
+        user_id,
+        source_type="kana",
+        source_id=f"kana_course:{script}:{slug}",
+        xp_amount=xp_gained,
+        is_lesson=True,
+        now_utc=now,
+    )
+    db.commit()
+
+    unlocked_next_slug = lessons[idx + 1]["slug"] if idx + 1 < len(lessons) else None
+    return KanaAssessmentSubmitResponse(
+        score=clamped_score,
+        passing_score=0,
+        passed=True,
+        correct_count=clamped_score,
+        total_count=100,
+        best_score=best_score,
+        unlocked_next_slug=unlocked_next_slug,
+        xp_gained=xp_gained,
+        results=[],
+        weak_characters=[],
+    )

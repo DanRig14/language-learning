@@ -72,7 +72,13 @@ async function kanaRequest<T>(path: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
-    let message = "Request failed";
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("tulumi:unauthorized"));
+    }
+    let message =
+      response.status === 401
+        ? "Your session has expired. Please sign in again."
+        : "Request failed";
     try {
       const data = (await response.json()) as { detail?: string };
       if (data.detail) message = data.detail;
@@ -318,6 +324,19 @@ export function checkKanaPracticeAnswer(
     {
       method: "POST",
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function completeKanaCourseLesson(
+  script: KanaScript,
+  slug: string,
+  score = 100
+): Promise<KanaAssessmentSubmitResult> {
+  return kanaRequest<KanaAssessmentSubmitResult>(
+    `/kana/course/${script}/lesson/${slug}/complete?score=${encodeURIComponent(String(score))}`,
+    {
+      method: "POST",
     }
   );
 }

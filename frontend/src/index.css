@@ -292,6 +292,47 @@ html.dark {
   transition: background-color 200ms ease, color 200ms ease;
 }
 
+/* Global Accessible Font-Size Scaling (applied across all rem-based UI & typography) */
+html[data-font-size="small"] {
+  font-size: 14.5px;
+}
+html[data-font-size="default"],
+html:not([data-font-size]) {
+  font-size: 16px;
+}
+html[data-font-size="large"] {
+  font-size: 17.5px;
+}
+html[data-font-size="xlarge"] {
+  font-size: 19px;
+}
+
+/* Separate Japanese Text-Size Scaling (enlarges kana/kanji cleanly without blowing up UI) */
+html[data-jp-size="small"] {
+  --tulumi-jp-scale: 0.94;
+}
+html[data-jp-size="default"],
+html:not([data-jp-size]) {
+  --tulumi-jp-scale: 1.04;
+}
+html[data-jp-size="large"] {
+  --tulumi-jp-scale: 1.16;
+}
+html[data-jp-size="xlarge"] {
+  --tulumi-jp-scale: 1.28;
+}
+
+.font-jp {
+  font-size: calc(1em * var(--tulumi-jp-scale, 1.04));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-page-enter,
   .animate-soft-pop,

@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   checkKanaPracticeAnswer,
+  completeKanaCourseLesson,
   fetchKanaCourseLesson,
-  submitKanaAssessment,
   updateKanaPreferences,
-  type KanaAssessmentAnswer,
   type KanaAssessmentSubmitResult,
   type KanaCourseLessonDetail,
   type KanaExercise,
@@ -15,7 +14,7 @@ import {
 import { playTulumiJapanese } from "../utils/tulumiAudio";
 import { Badge, Button, Card, LoadingState } from "../components/ui/Primitives";
 
-type LessonPhase = "teach" | "practice" | "test" | "vocab";
+type LessonPhase = "teach" | "practice" | "vocab" | "review";
 
 export function KanaCourseLessonPage() {
   const { script, slug } = useParams<{ script: string; slug: string }>();
@@ -44,14 +43,9 @@ export function KanaCourseLessonPage() {
   const [practiceCorrectCount, setPracticeCorrectCount] = useState(0);
   const [practiceMissedIds, setPracticeMissedIds] = useState<string[]>([]);
 
-  // Test (Assessment) state
-  const [testIndex, setTestIndex] = useState(0);
-  const [testInput, setTestInput] = useState("");
-  const [testAnswers, setTestAnswers] = useState<
-    Record<string, KanaAssessmentAnswer>
-  >({});
-  const [testSubmitting, setTestSubmitting] = useState(false);
-  const [testResult, setTestResult] =
+  // Completion / Review state
+  const [completing, setCompleting] = useState(false);
+  const [completeResult, setCompleteResult] =
     useState<KanaAssessmentSubmitResult | null>(null);
 
   // Vocab state (Part D: 2-3 words after passing test)
@@ -78,10 +72,7 @@ export function KanaCourseLessonPage() {
       setPracticeFeedback(null);
       setPracticeCorrectCount(0);
       setPracticeMissedIds([]);
-      setTestIndex(0);
-      setTestInput("");
-      setTestAnswers({});
-      setTestResult(null);
+      setCompleteResult(null);
       setVocabStage("cards");
       setVocabDrillIdx(0);
       setVocabFeedback(null);
@@ -122,16 +113,18 @@ export function KanaCourseLessonPage() {
       return [
         { id: "teach", label: "1. Words" },
         { id: "practice", label: "2. Practice" },
-        { id: "test", label: "3. Final Test" },
+        { id: "review", label: "3. Review" },
       ];
     }
     const base: Array<{ id: LessonPhase; label: string }> = [
       { id: "teach", label: "1. Teach" },
       { id: "practice", label: "2. Practice" },
-      { id: "test", label: "3. Mastery Test" },
     ];
     if (lesson.vocab.length > 0) {
-      base.push({ id: "vocab", label: "4. Vocabulary" });
+      base.push({ id: "vocab", label: "3. Vocabulary" });
+      base.push({ id: "review", label: "4. Review" });
+    } else {
+      base.push({ id: "review", label: "3. Review" });
     }
     return base;
   }, [lesson]);
@@ -139,13 +132,9 @@ export function KanaCourseLessonPage() {
   // Auto-play audio for audio-centric exercises
   const currentPractice: KanaExercise | undefined =
     phase === "practice" ? lesson?.practice_exercises[practiceIndex] : undefined;
-  const currentTest: KanaExercise | undefined =
-    phase === "test" && !testResult
-      ? lesson?.assessment_questions[testIndex]
-      : undefined;
 
   useEffect(() => {
-    const ex = currentPractice ?? currentTest;
+    const ex = currentPractice;
     if (!ex) return;
     if (
       ex.kind === "audio_to_kana" ||
@@ -155,7 +144,7 @@ export function KanaCourseLessonPage() {
       speakKana(ex.audio_text, ex.is_vocab);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, practiceIndex, testIndex, testResult]);
+  }, [phase, practiceIndex]);
 
   async function submitPracticeAnswer(answer: string) {
     if (!lesson || !currentPractice || practiceBusy || practiceFeedback) return;
@@ -193,80 +182,44 @@ export function KanaCourseLessonPage() {
     setPracticeInput("");
     if (practiceIndex + 1 < lesson.practice_exercises.length) {
       setPracticeIndex((i) => i + 1);
+    } else if (!lesson.is_vocab_unit && lesson.vocab.length > 0) {
+      setPhase("vocab");
+      setVocabStage("cards");
     } else {
-      setPhase("test");
-      setTestIndex(0);
-      setTestInput("");
-      setTestAnswers({});
-      setTestResult(null);
+      setPhase("review");
     }
   }
 
-  function recordTestAnswer(answer: string) {
-    if (!lesson || !currentTest) return;
-    const trimmed = answer.trim();
-    if (!trimmed) return;
-    const nextAnswers: Record<string, KanaAssessmentAnswer> = {
-      ...testAnswers,
-      [currentTest.id]: {
-        exercise_id: currentTest.id,
-        kind: currentTest.kind,
-        target_kana: currentTest.target_kana,
-        user_answer: trimmed,
-      },
-    };
-    setTestAnswers(nextAnswers);
-    setTestInput("");
-
-    if (testIndex + 1 < lesson.assessment_questions.length) {
-      setTestIndex((i) => i + 1);
-    } else {
-      void finishAssessment(nextAnswers);
-    }
-  }
-
-  async function finishAssessment(
-    finalMap: Record<string, KanaAssessmentAnswer>
-  ) {
-    if (!lesson) return;
-    setTestSubmitting(true);
+  async function handleCompleteLesson() {
+    if (!lesson || completing) return;
+    setCompleting(true);
     setError(null);
     try {
-      const orderedAnswers = lesson.assessment_questions
-        .map((q) => finalMap[q.id])
-        .filter(Boolean);
-      const res = await submitKanaAssessment(
+      const total = Math.max(1, lesson.practice_exercises.length);
+      const score = Math.round((practiceCorrectCount / total) * 100);
+      const res = await completeKanaCourseLesson(
         validScript,
         lesson.slug,
-        orderedAnswers
+        Math.max(score, 60)
       );
-      setTestResult(res);
-      if (res.passed) {
-        setLesson((prev) =>
-          prev
-            ? {
-                ...prev,
-                completed: true,
-                status: "completed",
-                best_score: res.best_score,
-              }
-            : prev
-        );
-      }
+      setCompleteResult(res);
+      setLesson((prev) =>
+        prev
+          ? {
+              ...prev,
+              completed: true,
+              status: "completed",
+              best_score: res.best_score,
+            }
+          : prev
+      );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to submit assessment"
+        err instanceof Error ? err.message : "Failed to complete lesson"
       );
     } finally {
-      setTestSubmitting(false);
+      setCompleting(false);
     }
-  }
-
-  function startRetakeTest() {
-    setTestResult(null);
-    setTestAnswers({});
-    setTestIndex(0);
-    setTestInput("");
   }
 
   async function submitVocabDrillAnswer(answer: string) {
@@ -344,11 +297,7 @@ export function KanaCourseLessonPage() {
           <div className="mx-auto flex max-w-3xl items-center gap-1.5 overflow-x-auto px-4 pb-2.5">
             {phases.map((p) => {
               const isActive = phase === p.id;
-              const canJump =
-                p.id === "teach" ||
-                p.id === "practice" ||
-                p.id === "test" ||
-                (p.id === "vocab" && (lesson.completed || testResult?.passed));
+              const canJump = true;
               return (
                 <button
                   key={p.id}
@@ -716,7 +665,9 @@ export function KanaCourseLessonPage() {
                       <Button onClick={advancePractice}>
                         {practiceIndex + 1 < lesson.practice_exercises.length
                           ? "Next Exercise →"
-                          : "Proceed to Mastery Test →"}
+                          : !lesson.is_vocab_unit && lesson.vocab.length > 0
+                            ? `Continue to Vocabulary (${lesson.vocab.length} words) →`
+                            : "Continue to Lesson Review →"}
                       </Button>
                     </div>
                   </div>
@@ -724,239 +675,127 @@ export function KanaCourseLessonPage() {
 
                 {practiceMissedIds.length > 0 && !practiceFeedback && (
                   <p className="mt-4 text-center text-xs text-ink-muted">
-                    {practiceMissedIds.length} item(s) missed in practice — take
-                    your time before the 85% Mastery Test.
+                    {practiceMissedIds.length} item(s) missed so far — take your time and replay audio anytime.
                   </p>
                 )}
               </Card>
             )}
 
             {/* ============================================================ */}
-            {/* PART C: TEST (>= 85% MASTERY GATE)                           */}
+            {/* PART D: LESSON REVIEW & COMPLETE (NO PER-LESSON MASTERY TEST) */}
             {/* ============================================================ */}
-            {phase === "test" && !testResult && currentTest && (
+            {phase === "review" && (
               <Card tone="ivory" className="p-5 sm:p-7">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <Badge tone="slate">
-                    Mastery Test · Question {testIndex + 1} /{" "}
-                    {lesson.assessment_questions.length}
-                  </Badge>
-                  <Badge tone="champagne">
-                    Pass ≥ {lesson.passing_score}% to unlock next lesson
-                  </Badge>
-                </div>
-
-                <div className="mb-6 h-2 w-full overflow-hidden rounded-full bg-cream">
-                  <div
-                    className="h-full rounded-full bg-slatejp transition-all"
-                    style={{
-                      width: `${Math.round(
-                        (testIndex /
-                          Math.max(1, lesson.assessment_questions.length)) *
-                          100
-                      )}%`,
-                    }}
-                  />
-                </div>
-
-                <p className="text-center text-base font-extrabold text-ink-heading sm:text-lg">
-                  {showRomaji
-                    ? currentTest.prompt
-                    : currentTest.prompt_without_romaji}
+                <Badge tone="sage">Lesson Review</Badge>
+                <h2 className="mt-2 text-xl font-extrabold text-ink-heading">
+                  Review What You Learned in Lesson {lesson.lesson_number}
+                </h2>
+                <p className="mt-1 text-sm text-ink-secondary">
+                  Practice accuracy:{" "}
+                  <strong className="text-ink-heading">
+                    {practiceCorrectCount} / {lesson.practice_exercises.length}
+                  </strong>
+                  . Revisit any character below with audio, then complete this lesson to unlock the next one.
                 </p>
 
-                <div className="my-5 flex flex-col items-center gap-3">
-                  {(currentTest.kind === "kana_to_sound" ||
-                    currentTest.kind === "recall_type" ||
-                    currentTest.kind === "vocab_read") && (
-                    <div className="rounded-2xl border border-bluejp-soft bg-bluejp-pale/60 px-8 py-5 font-jp text-6xl font-extrabold text-ink-heading">
-                      {currentTest.target_kana}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      speakKana(currentTest.audio_text, currentTest.is_vocab)
-                    }
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-dusty-border bg-cream px-5 text-sm font-extrabold text-ink-heading hover:bg-bluejp-pale"
-                  >
-                    🔊 Play Audio
-                  </button>
-                </div>
-
-                {currentTest.kind === "recall_type" ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      recordTestAnswer(testInput);
-                    }}
-                    className="mx-auto max-w-sm space-y-3"
-                  >
-                    <input
-                      type="text"
-                      autoFocus
-                      disabled={testSubmitting}
-                      value={testInput}
-                      onChange={(e) => setTestInput(e.target.value)}
-                      placeholder="Type the reading..."
-                      className="min-h-[48px] w-full rounded-xl border border-warmgray bg-cream px-4 text-center text-lg font-bold text-ink-heading focus:border-slatejp focus:outline-none"
-                    />
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={!testInput.trim() || testSubmitting}
-                    >
-                      {testIndex + 1 === lesson.assessment_questions.length
-                        ? "Submit Mastery Test"
-                        : "Next Question →"}
-                    </Button>
-                  </form>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                    {currentTest.options.map((opt) => (
+                {lesson.characters.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                    {lesson.characters.map((ch) => (
                       <button
-                        key={opt}
+                        key={ch.kana}
                         type="button"
-                        disabled={testSubmitting}
-                        onClick={() => recordTestAnswer(opt)}
-                        className={`min-h-[56px] rounded-2xl border border-warmgray bg-cream px-4 py-3 text-center text-ink-heading transition hover:border-slatejp hover:bg-bluejp-pale ${
-                          currentTest.kind === "audio_to_kana" ||
-                          currentTest.kind === "sound_to_kana" ||
-                          currentTest.kind === "lookalike_pick"
-                            ? "font-jp text-2xl font-extrabold"
-                            : "text-base font-extrabold"
-                        }`}
+                        onClick={() => speakKana(ch.kana, false)}
+                        className="flex flex-col items-center rounded-2xl border border-warmgray bg-cream p-3 text-center hover:border-slatejp hover:bg-bluejp-pale"
                       >
-                        {opt}
+                        <span className="font-jp text-3xl font-extrabold text-ink-heading">
+                          {ch.kana}
+                        </span>
+                        {showRomaji && (
+                          <span className="mt-1 text-xs font-bold text-dusty-deep">
+                            {ch.romaji}
+                          </span>
+                        )}
+                        <span className="mt-1 text-[10px] font-semibold text-ink-muted">
+                          🔊 Tap to hear
+                        </span>
                       </button>
                     ))}
                   </div>
                 )}
-              </Card>
-            )}
 
-            {/* ASSESSMENT RESULTS */}
-            {phase === "test" && testResult && (
-              <Card tone="ivory" className="p-5 sm:p-7">
-                <div
-                  className={`rounded-2xl border p-5 text-center ${
-                    testResult.passed
-                      ? "border-sage bg-sage-soft"
-                      : "border-terracotta bg-terracotta-soft"
-                  }`}
-                >
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-ink-secondary">
-                    {testResult.passed
-                      ? "Mastery Achieved!"
-                      : "Keep Practicing — Mastery Required"}
-                  </p>
-                  <p className="mt-2 text-4xl font-extrabold text-ink-heading">
-                    {testResult.score}%
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-ink-secondary">
-                    {testResult.correct_count} / {testResult.total_count} correct
-                    · Passing threshold: {testResult.passing_score}%
-                    {testResult.xp_gained > 0
-                      ? ` · +${testResult.xp_gained} XP`
-                      : ""}
-                  </p>
-                </div>
-
-                {/* Weak Characters Review when any missed */}
-                {testResult.weak_characters.length > 0 && (
-                  <div className="mt-5">
-                    <h3 className="text-sm font-extrabold text-ink-heading">
-                      Characters to Review ({testResult.weak_characters.length})
-                    </h3>
-                    <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-                      {testResult.weak_characters.map((wc) => (
-                        <div
-                          key={wc.kana}
-                          className="rounded-2xl border border-warmgray bg-cream p-3.5"
+                {completeResult ? (
+                  <div className="mt-6 rounded-2xl border border-sage bg-sage-soft p-5 text-center">
+                    <p className="text-base font-extrabold text-ink-heading">
+                      Lesson {lesson.lesson_number} Complete! +{completeResult.xp_gained} XP
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-3">
+                      <Link to={`/kana/${validScript}`}>
+                        <Button variant="outline">
+                          All {scriptLabel} Lessons
+                        </Button>
+                      </Link>
+                      {lesson.next_lesson_slug ? (
+                        <Button
+                          onClick={() =>
+                            navigate(
+                              `/kana/${validScript}/lesson/${lesson.next_lesson_slug}`
+                            )
+                          }
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-jp text-2xl font-extrabold text-ink-heading">
-                                {wc.kana}
-                              </span>
-                              {showRomaji && (
-                                <span className="rounded-lg bg-bluejp-pale px-2 py-0.5 text-xs font-extrabold text-ink-heading">
-                                  {wc.romaji}
-                                </span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => speakKana(wc.kana, false)}
-                              className="min-h-[36px] rounded-xl border border-warmgray bg-ivory px-2.5 text-xs font-bold text-ink-heading hover:bg-bluejp-pale"
-                            >
-                              🔊 Play
-                            </button>
-                          </div>
-                          <p className="mt-1.5 text-xs text-ink-secondary">
-                            {wc.mnemonic}
-                          </p>
-                        </div>
-                      ))}
+                          Continue to Next Lesson →
+                        </Button>
+                      ) : (
+                        <Link to="/path/island/1/assessment">
+                          <Button>Take Kana Island Final Assessment (~20 min) →</Button>
+                        </Link>
+                      )}
                     </div>
                   </div>
-                )}
-
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-                  <Button variant="outline" onClick={startRetakeTest}>
-                    {testResult.passed
-                      ? "Retake Test for Higher Score"
-                      : "Retake Mastery Test"}
-                  </Button>
-
-                  {testResult.passed ? (
-                    !lesson.is_vocab_unit && lesson.vocab.length > 0 ? (
+                ) : (
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-2">
                       <Button
+                        variant="outline"
                         onClick={() => {
-                          setPhase("vocab");
-                          setVocabStage("cards");
+                          setPhase("teach");
+                          setTeachIndex(0);
                         }}
                       >
-                        Unlock Lesson Vocabulary ({lesson.vocab.length} words) →
+                        Revisit Teach
                       </Button>
-                    ) : lesson.next_lesson_slug ? (
                       <Button
-                        onClick={() =>
-                          navigate(
-                            `/kana/${validScript}/lesson/${lesson.next_lesson_slug}`
-                          )
-                        }
+                        variant="outline"
+                        onClick={() => {
+                          setPhase("practice");
+                          setPracticeIndex(0);
+                          setPracticeFeedback(null);
+                          setPracticeInput("");
+                        }}
                       >
-                        Continue to Next Lesson →
+                        Repeat Practice
                       </Button>
-                    ) : (
-                      <Link to={`/kana/${validScript}`}>
-                        <Button>Back to {scriptLabel} Course →</Button>
-                      </Link>
-                    )
-                  ) : (
+                    </div>
                     <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setPhase("teach");
-                        setTeachIndex(0);
-                      }}
+                      disabled={completing}
+                      onClick={() => void handleCompleteLesson()}
                     >
-                      Review Lesson Characters
+                      {completing
+                        ? "Saving Progress..."
+                        : "Complete Lesson & Continue →"}
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
               </Card>
             )}
 
             {/* ============================================================ */}
-            {/* PART D: 2-3 VOCABULARY WORDS (ONLY ALREADY-TAUGHT KANA)      */}
+            {/* PART C: 2-3 VOCABULARY WORDS (ONLY ALREADY-TAUGHT KANA)      */}
             {/* ============================================================ */}
             {phase === "vocab" && (
               <Card tone="ivory" className="p-5 sm:p-7">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <Badge tone="sage">Part 4 · Real Japanese Words</Badge>
+                    <Badge tone="sage">Part 3 · Real Japanese Words</Badge>
                     <h2 className="mt-2 text-lg font-extrabold text-ink-heading">
                       Read {lesson.vocab.length} Words Using Only Your Learned
                       Kana
@@ -1116,28 +955,15 @@ export function KanaCourseLessonPage() {
                 {vocabStage === "done" && (
                   <div className="rounded-2xl border border-sage bg-sage-soft p-6 text-center">
                     <p className="text-lg font-extrabold text-ink-heading">
-                      Lesson {lesson.lesson_number} Complete!
+                      Vocabulary Practice Complete!
                     </p>
                     <p className="mt-1 text-sm text-ink-secondary">
-                      You mastered the characters and read real Japanese words.
+                      Head to the Lesson Review to save your progress and unlock the next lesson.
                     </p>
                     <div className="mt-5 flex flex-wrap justify-center gap-3">
-                      <Link to={`/kana/${validScript}`}>
-                        <Button variant="outline">
-                          All {scriptLabel} Lessons
-                        </Button>
-                      </Link>
-                      {lesson.next_lesson_slug && (
-                        <Button
-                          onClick={() =>
-                            navigate(
-                              `/kana/${validScript}/lesson/${lesson.next_lesson_slug}`
-                            )
-                          }
-                        >
-                          Start Next Lesson →
-                        </Button>
-                      )}
+                      <Button onClick={() => setPhase("review")}>
+                        Continue to Lesson Review →
+                      </Button>
                     </div>
                   </div>
                 )}

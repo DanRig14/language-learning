@@ -38,11 +38,18 @@ app = FastAPI(
 
 
 @app.exception_handler(Exception)
-async def unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
-    """Prevent leaking internal stack traces or secrets in production responses."""
+async def unhandled_exception_handler(request: Request, _exc: Exception) -> JSONResponse:
+    """Prevent leaking internal stack traces while preserving CORS headers so browsers see JSON errors."""
+    headers: dict[str, str] = {}
+    origin = request.headers.get("origin")
+    if origin and (origin in settings.cors_origin_list or "*" in settings.cors_origin_list):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        headers["Vary"] = "Origin"
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error"},
+        headers=headers,
     )
 
 app.add_middleware(

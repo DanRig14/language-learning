@@ -16,6 +16,7 @@ from app.routers.auth import get_current_user
 from app.services.engagement import record_meaningful_activity
 from app.services.kana_course import (
     check_kana_practice_answer,
+    complete_kana_course_lesson,
     get_kana_course_lesson,
     get_kana_course_overview,
     get_kana_preferences,
@@ -189,6 +190,21 @@ def post_kana_practice_check(
 ) -> KanaPracticeCheckResponse:
     """Server-side validation of one practice or vocabulary exercise."""
     return check_kana_practice_answer(db, current_user.id, script, slug, payload)
+
+
+@router.post(
+    "/course/{script}/lesson/{slug}/complete",
+    response_model=KanaAssessmentSubmitResponse,
+)
+def post_kana_lesson_complete(
+    script: KanaScript,
+    slug: str,
+    score: int = 100,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaAssessmentSubmitResponse:
+    """Complete an individual kana lesson after Teach -> Practice -> Review without a per-lesson mastery gate."""
+    return complete_kana_course_lesson(db, current_user.id, script, slug, practice_score=score)
 
 
 @router.post(

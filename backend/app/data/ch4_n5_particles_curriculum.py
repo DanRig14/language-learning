@@ -298,7 +298,7 @@ CHAPTER_4: dict[str, Any] = {
             ],
             quiz=[
                 q("particle_selection", "だれ（　）　この　ケーキを　つくりましたか。", ["は", "が", "を", "へ"], "が", "Interrogative words like だれ cannot be marked as topic は in a direct subject question—use が."),
-                q("particle_selection", "へやに　いすが　みっつ（　）　あります。Wait—pick the particle before あります: へやに　いす（　）　あります。", ["を", "が", "で", "へ"], "が", "あります marks the existing object with が."),
+                q("particle_selection", "へやに　いす（　）　あります。(There is a chair in the room.)", ["を", "が", "で", "へ"], "が", "あります marks the existing object with が."),
                 q("correct_sentence", "Choose the natural Japanese for 'I like matcha':", ["わたしは　まっちゃを　すきです。", "わたしは　まっちゃが　すきです。", "わたしに　まっちゃが　すきです。", "わたしは　まっちゃで　すきです。"], "わたしは　まっちゃが　すきです。", "Because すき is a な-adjective ('likable'), the object of liking takes が."),
                 q("jp_to_en", "Why is が used in 『あ、バスが　きましたよ！』?", ["To contrast the bus with a train", "To announce a newly noticed event right now", "To mark destination", "To ask a question"], "To announce a newly noticed event right now", "Observing something appearing on the scene uses が."),
             ],
@@ -355,7 +355,7 @@ CHAPTER_4: dict[str, Any] = {
             quiz=[
                 q("particle_selection", "とうきょうは　ひと（　）　おおいです。(Tokyo has many people.)", ["は", "が", "を", "へ"], "が", "Topic is とうきょうは; the attribute inside Tokyo (ひと) takes が."),
                 q("grammar_identification", "Which sentence best answers 『たなかさんは　どのひとですか。』 ('Which one is Tanaka?')", ["たなかさんは　めがねの　ひとです。", "あの　めがねの　ひとが　たなかさんです。", "めがねを　たなかさんです。", "たなかさんへ　あのひとです。"], "あの　めがねの　ひとが　たなかさんです。", "あのめがねのひと is the new identification, so it takes が."),
-                q("particle_selection", "わたしが　きのう（　）　みた　えいがは　おもしろかったです。Wait: pick particle for 『（　）がつくった　りょうり』 -> ともだち（　）　つくった　りょうり。", ["を", "が", "へ", "と"], "が", "Inside a modifying clause ('the dish my friend made'), the doer takes が (not は)."),
+                q("particle_selection", "Choose the subject particle inside this modifying clause: ともだち（　）　つくった　りょうり (the dish my friend made).", ["を", "が", "へ", "と"], "が", "Inside a modifying clause ('the dish my friend made'), the doer takes が (not は)."),
                 q("jp_to_en", "What does 『わたしは　かみは　くろいですが、めは　ちゃいろです』 illustrate?", ["Existence with あります", "Contrastive は highlighting hair vs. eyes", "A past action", "Direction of movement"], "Contrastive は highlighting hair vs. eyes", "Repeating は compares two distinct features."),
             ],
             action_route="/grammar",

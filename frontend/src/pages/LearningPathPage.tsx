@@ -727,8 +727,8 @@ export function LearningPathPage() {
                     onOpenLesson={(lesson) =>
                       navigate(`/path/lesson/${encodeURIComponent(lesson.slug)}`)
                     }
-                    onStartChallenge={(ch, challenge) =>
-                      setActiveChallenge({ chapter: ch, challenge })
+                    onStartChallenge={(ch) =>
+                      navigate(`/path/island/${ch.chapter_number}/assessment`)
                     }
                   />
                 )}
@@ -741,8 +741,8 @@ export function LearningPathPage() {
                     chapter={selectedChapter}
                     totalChapters={data.total_chapters}
                     onSelectChapter={handleSelectIsland}
-                    onOpenBossChallenge={(ch, challenge) =>
-                      setActiveChallenge({ chapter: ch, challenge })
+                    onOpenBossChallenge={(ch) =>
+                      navigate(`/path/island/${ch.chapter_number}/assessment`)
                     }
                   />
                 </div>
@@ -1014,10 +1014,9 @@ export function LearningPathPage() {
                               type="button"
                               disabled={chapter.challenge.status === "locked"}
                               onClick={() =>
-                                setActiveChallenge({
-                                  chapter,
-                                  challenge: chapter.challenge!,
-                                })
+                                navigate(
+                                  `/path/island/${chapter.chapter_number}/assessment`
+                                )
                               }
                               className={`flex w-full items-center justify-between rounded-2xl border-2 p-4 text-left transition duration-150 ${
                                 chapter.challenge.completed

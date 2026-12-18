@@ -146,15 +146,6 @@ function buildLessonSlides(lesson: PathLesson): SlideItem[] {
   }
 
   slides.push({ kind: "mini_review" });
-
-  (lesson.quiz ?? []).forEach((q, qIdx) => {
-    slides.push({
-      kind: "assessment",
-      assessmentIndex: qIdx,
-      question: q,
-    });
-  });
-
   slides.push({ kind: "completion" });
   return slides;
 }
@@ -545,33 +536,27 @@ export function PathLessonPage() {
     setDraftPracticeOption("");
   }
 
-  async function handleFinishAssessment(nextAssessmentAnswers: Record<number, string>) {
+  async function handleCompleteLessonFromReview() {
     if (!detail?.lesson || submitting) return;
-    const quiz = detail.lesson.quiz ?? [];
+    const practiceList = detail.lesson.practice ?? [];
     setSubmitting(true);
     try {
-      let right = 0;
-      quiz.forEach((q, idx) => {
-        if (nextAssessmentAnswers[idx] === q.correct_answer) right += 1;
-      });
-      const score = quiz.length > 0 ? Math.round((right / quiz.length) * 100) : 100;
+      const right = practiceList.filter(
+        (q, idx) => practiceAnswers[idx] === q.correct_answer
+      ).length;
+      const score =
+        practiceList.length > 0
+          ? Math.round((right / practiceList.length) * 100)
+          : 100;
       const res = await completePathLesson(detail.lesson.slug, score);
       setSubmitResult(res);
       goToStep(slides.length - 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not submit assessment.");
+      setError(
+        err instanceof Error ? err.message : "Could not complete lesson."
+      );
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  function handleRetryFailedAssessment() {
-    if (!slides.length) return;
-    const firstAssessIdx = slides.findIndex((s) => s.kind === "assessment");
-    setAssessmentAnswers({});
-    setSubmitResult(null);
-    if (firstAssessIdx >= 0) {
-      goToStep(firstAssessIdx);
     }
   }
 
@@ -674,8 +659,8 @@ export function PathLessonPage() {
           </h1>
           <p className="mt-2 text-sm text-ink-secondary">
             {detail.prerequisite_title
-              ? `Finish "${detail.prerequisite_title}" with 75%+ first to unlock "${lesson.title}".`
-              : `Finish the previous island milestone to unlock "${lesson.title}".`}
+              ? `Finish "${detail.prerequisite_title}" first to unlock "${lesson.title}".`
+              : `Finish the previous island assessment to unlock "${lesson.title}".`}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             {detail.prev_lesson_slug && (
@@ -1129,21 +1114,32 @@ export function PathLessonPage() {
             <Card tone="champagne" className="animate-soft-pop space-y-5 p-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <Badge tone="champagne">Practice Complete · Ready for Assessment</Badge>
+                  <Badge tone="champagne">Part 4 · Lesson Review</Badge>
                   <h2 className="mt-2 text-2xl font-extrabold text-ink-heading">
-                    Quick Review Before the Final Assessment
+                    Review What You Learned
                   </h2>
                   <p className="mt-1 text-sm text-ink-secondary">
-                    You completed {practiceCorrectCount} / {(lesson.practice ?? []).length} practice checks accurately. Next is a {assessmentQuestions.length}-question mastery check—answers stay hidden until you finish all questions.
+                    You completed {practiceCorrectCount} / {(lesson.practice ?? []).length} interactive practice exercises accurately. Review the key takeaways below, then continue to the next step—the formal assessment happens once at the end of Island {detail.chapter_number}.
                   </p>
                 </div>
                 <TulumiMascot mood="happy" stage="growing" size={84} />
               </div>
 
+              {lesson.lesson_summary && (
+                <div className="rounded-2xl border border-champagne-border bg-ivory p-4">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-ink-label">
+                    Lesson Summary
+                  </div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-heading">
+                    {lesson.lesson_summary}
+                  </p>
+                </div>
+              )}
+
               {(lesson.concept_review ?? []).length > 0 && (
                 <div className="rounded-2xl border border-champagne-border bg-ivory p-4">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-ink-label">
-                    Key Concepts Covered
+                    Key Concepts &amp; Takeaways
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {(lesson.concept_review ?? []).map((c, idx) => (
@@ -1158,13 +1154,50 @@ export function PathLessonPage() {
                 </div>
               )}
 
+              {(lesson.vocab_notes ?? []).length > 0 && (
+                <div className="rounded-2xl border border-bluejp-soft bg-ivory p-4">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-ink-label">
+                    Words &amp; Expressions to Remember
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(lesson.vocab_notes ?? []).slice(0, 6).map((note, idx) => (
+                      <span
+                        key={idx}
+                        className="rounded-xl border border-warmgray bg-cream px-3 py-1 font-jp text-xs font-semibold text-ink-heading"
+                      >
+                        {note}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-bluejp-soft bg-bluejp-pale/50 p-4 text-xs font-semibold text-ink-heading">
+                <span className="font-extrabold">Up Next: </span>
+                {detail.next_lesson_slug
+                  ? `Continue to the next lesson in Island ${detail.chapter_number}, or revisit any explanation above anytime.`
+                  : `You have reached the end of Island ${detail.chapter_number}! Complete this lesson to unlock the comprehensive ~20-minute Island ${detail.chapter_number} Final Assessment.`}
+              </div>
+
               <div className="flex flex-wrap justify-between gap-2 pt-2">
-                <Button variant="outline" onClick={() => goToStep(stepIdx - 1)}>
-                  ← Back
-                </Button>
-                <Button variant="primary" size="lg" onClick={() => goToStep(stepIdx + 1)}>
-                  Start Final Assessment ({assessmentQuestions.length}Q · Pass ≥{" "}
-                  {lesson.passing_score}%) →
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => goToStep(0)}>
+                    Revisit Explanations
+                  </Button>
+                  <Button variant="outline" onClick={() => goToStep(stepIdx - 1)}>
+                    ← Back to Practice
+                  </Button>
+                </div>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={submitting}
+                  onClick={() => void handleCompleteLessonFromReview()}
+                >
+                  <CheckIcon size={16} />
+                  <span>
+                    {submitting ? "Saving Progress..." : "Complete Lesson & Continue →"}
+                  </span>
                 </Button>
               </div>
             </Card>
@@ -1279,7 +1312,7 @@ export function PathLessonPage() {
                       variant="champagne"
                       size="lg"
                       disabled={!picked || submitting}
-                      onClick={() => handleFinishAssessment(assessmentAnswers)}
+                      onClick={() => void handleCompleteLessonFromReview()}
                     >
                       <CheckIcon size={16} />
                       <span>
@@ -1343,16 +1376,15 @@ export function PathLessonPage() {
               {submitResult && (
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-2xl border border-bluejp-soft bg-ivory p-4 text-center">
-                    <div className="text-xs font-bold text-ink-label">Assessment Score</div>
+                    <div className="text-xs font-bold text-ink-label">Practice Accuracy</div>
                     <div className="mt-1 text-2xl font-extrabold text-ink-heading">
                       {submitResult.score}%
                     </div>
                   </div>
                   <div className="rounded-2xl border border-bluejp-soft bg-ivory p-4 text-center">
-                    <div className="text-xs font-bold text-ink-label">Correct Answers</div>
+                    <div className="text-xs font-bold text-ink-label">Practice Completed</div>
                     <div className="mt-1 text-2xl font-extrabold text-ink-heading">
-                      {assessmentQuestions.length - missedAssessmentItems.length} /{" "}
-                      {assessmentQuestions.length}
+                      {practiceCorrectCount} / {(lesson.practice ?? []).length}
                     </div>
                   </div>
                   <div className="rounded-2xl border border-bluejp-soft bg-ivory p-4 text-center">
@@ -1414,12 +1446,7 @@ export function PathLessonPage() {
                   <Button variant="outline">← Back to Learning Path</Button>
                 </Link>
                 <div className="flex flex-wrap gap-2">
-                  {submitResult && !submitResult.passed && (
-                    <Button variant="primary" size="lg" onClick={handleRetryFailedAssessment}>
-                      Retry Final Assessment
-                    </Button>
-                  )}
-                  {(!submitResult || submitResult.passed) && detail.next_lesson_slug && (
+                  {detail.next_lesson_slug ? (
                     <Button
                       variant="primary"
                       size="lg"
@@ -1430,6 +1457,16 @@ export function PathLessonPage() {
                       }
                     >
                       Continue to Next Lesson →
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      onClick={() =>
+                        navigate(`/path/island/${detail.chapter_number}/assessment`)
+                      }
+                    >
+                      Take Island {detail.chapter_number} Final Assessment (~20 min) →
                     </Button>
                   )}
                 </div>

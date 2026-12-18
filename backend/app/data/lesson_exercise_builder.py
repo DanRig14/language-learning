@@ -136,17 +136,18 @@ def _build_particle_or_fill_question(
     if chapter_num < 4 or len(jp) < 5:
         return None
     for part in ("は", "を", "に", "で", "が", "へ", "と", "も", "の"):
-        # Look for particle flanked by non-punctuation text
-        m = re.search(rf"([^\s\u3000、。]){re.escape(part)}([^\s\u3000、。])", jp)
+        # Match ONLY standalone particles at the end of a spaced phrase (followed by whitespace),
+        # so we NEVER blank out a kana inside a word like ごはん, まいにち, です, or にもつ!
+        m = re.search(rf"([^\s\u3000、。]){re.escape(part)}(?=[\s\u3000])", jp)
         if m:
             pos = m.start(0) + 1
-            blanked = jp[:pos] + " ＿＿＿ " + jp[pos + 1 :]
+            blanked = jp[:pos] + "（＿＿）" + jp[pos + 1 :]
             distractors = _det_pick(f"{lesson_slug}:fill:{idx}:{part}", PARTICLE_DISTRACTORS, part, 3)
             options = _det_shuffle(f"{lesson_slug}:fillopts:{idx}", [part, *distractors])
             return {
                 "question_type": "particle_selection",
                 "question": f"Choose the missing particle to complete the sentence:\n{blanked}",
-                "reading_hint": ex_item["reading"],
+                "reading_hint": None,
                 "passage": None,
                 "options": options,
                 "tiles": [],
@@ -155,7 +156,7 @@ def _build_particle_or_fill_question(
                 "explanation": (
                     f"「{part}」 fits here: {jp} means \"{ex_item['english']}\". {ex_item.get('explanation', '')}"
                 ),
-                "hint": f"Sentence meaning: {ex_item['english']} ({ex_item['breakdown']}).",
+                "hint": f"Sentence meaning: {ex_item['english']}.",
                 "concept_tag": "Particle Usage",
             }
     return None
@@ -228,8 +229,24 @@ def _make_reading_check(
     reading_pool: list[str],
     seed_tag: str,
 ) -> dict[str, Any] | None:
-    target = ex_item["reading"]
-    if not target or target == ex_item["japanese"]:
+    target = ex_item["reading"].strip()
+    display_jp = ex_item["japanese"].strip()
+    if not target or target == display_jp:
+        return None
+    # Prevent answer leakage! If display_jp is "かれ (彼)" and target is "かれ",
+    # extract ONLY the kanji inside parentheses (e.g. "彼"); if no kanji exists, skip.
+    if target in display_jp:
+        paren_match = re.search(r"[（(]([^）)]+)[）)]", display_jp)
+        if paren_match:
+            candidate_kanji = paren_match.group(1).strip()
+            if candidate_kanji and target not in candidate_kanji:
+                display_jp = candidate_kanji
+            else:
+                return None
+        else:
+            return None
+    # Also ensure the target doesn't appear inside the final prompt text
+    if target in display_jp:
         return None
     distractors = _det_pick(f"{lesson_slug}:{seed_tag}:rd", reading_pool, target, 3)
     if len(distractors) < 3:
@@ -238,7 +255,7 @@ def _make_reading_check(
     qtype = "kana_recognition" if chapter_num == 1 else "kanji_recognition" if chapter_num == 3 else "multiple_choice"
     return {
         "question_type": qtype,
-        "question": f"Select the accurate pronunciation/reading for 「{ex_item['japanese']}」:",
+        "question": f"Select the accurate pronunciation/reading for 「{display_jp}」:",
         "reading_hint": None,
         "passage": None,
         "options": options,
@@ -248,7 +265,7 @@ def _make_reading_check(
         "explanation": (
             f"「{ex_item['japanese']}」 is read 「{target}」 and means \"{ex_item['english']}\"."
         ),
-        "hint": f"Parts: {ex_item['breakdown']}.",
+        "hint": f"Meaning: {ex_item['english']}.",
         "concept_tag": "Reading Accuracy",
     }
 
@@ -475,3 +492,99 @@ def enrich_all_chapters(chapters: list[dict[str, Any]]) -> None:
                     _add_quiz(_make_en_to_jp(slug, e, lesson_jp_pool, f"qz_extra_ej_{i}"))
 
             les["quiz"] = quiz
+
+        # Build comprehensive ~20-minute final assessment covering EVERY lesson in this island
+        _build_comprehensive_island_assessment(ch)
+
+
+def _build_comprehensive_island_assessment(ch: dict[str, Any]) -> None:
+    """Expand each island's capstone challenge into a ~20-minute (30-36 question) final assessment
+    guaranteeing >= 2 distinct questions from EVERY lesson in the island, tagged with lesson_slug & lesson_title."""
+    ch_num = ch["chapter_number"]
+    ch_lessons = ch["lessons"]
+    challenge = ch.get("challenge")
+    if not challenge or not ch_lessons:
+        return
+
+    target_total = max(30, len(ch_lessons) * 3)
+    target_total = min(36, target_total)
+
+    assembled: list[dict[str, Any]] = []
+    seen_prompts: set[str] = set()
+
+    def _clone_tagged(q_item: dict[str, Any], l_slug: str, l_title: str) -> dict[str, Any]:
+        cloned = dict(q_item)
+        cloned["lesson_slug"] = l_slug
+        cloned["lesson_title"] = l_title
+        cloned.setdefault("concept_tag", l_title)
+        return cloned
+
+    # 1) Include at least 2 diverse questions from EVERY SINGLE LESSON (from quiz + practice)
+    # Round 1 & Round 2: pick distinct question types per lesson
+    for round_idx in (0, 1):
+        for les in ch_lessons:
+            l_slug = les["slug"]
+            l_title = les["title"]
+            candidates = list(les.get("quiz", [])) + list(les.get("practice", []))
+            picked = None
+            for cand in candidates:
+                p_text = cand.get("question", "")
+                if not p_text or p_text in seen_prompts:
+                    continue
+                if round_idx == 1 and any(
+                    a.get("lesson_slug") == l_slug
+                    and a.get("question_type") == cand.get("question_type")
+                    for a in assembled
+                ):
+                    continue
+                picked = cand
+                break
+            if picked is None:
+                for cand in candidates:
+                    p_text = cand.get("question", "")
+                    if p_text and p_text not in seen_prompts:
+                        picked = cand
+                        break
+            if picked is not None:
+                seen_prompts.add(picked["question"])
+                assembled.append(_clone_tagged(picked, l_slug, l_title))
+
+    # 2) Include the island's handcrafted capstone challenge questions (mapped to matching lesson)
+    for idx, hq in enumerate(challenge.get("questions", [])):
+        p_text = hq.get("question", "")
+        if not p_text or p_text in seen_prompts:
+            continue
+        mapped_les = ch_lessons[idx % len(ch_lessons)]
+        seen_prompts.add(p_text)
+        assembled.append(_clone_tagged(hq, mapped_les["slug"], mapped_les["title"]))
+
+    # 3) Fill remaining slots up to target_total (30-36 questions ~ 20 minutes) evenly across lessons
+    if len(assembled) < target_total:
+        for les in ch_lessons:
+            if len(assembled) >= target_total:
+                break
+            l_slug = les["slug"]
+            l_title = les["title"]
+            candidates = list(les.get("quiz", [])) + list(les.get("practice", []))
+            for cand in candidates:
+                p_text = cand.get("question", "")
+                if p_text and p_text not in seen_prompts:
+                    seen_prompts.add(p_text)
+                    assembled.append(_clone_tagged(cand, l_slug, l_title))
+                    break
+
+    # Deterministic interleave so questions mix topics across the entire island
+    assembled = sorted(
+        assembled[:target_total],
+        key=lambda item: hashlib.sha256(
+            f"island_assess_ch{ch_num}:{item['question']}".encode("utf-8")
+        ).hexdigest(),
+    )
+
+    challenge["questions"] = assembled
+    challenge["estimated_minutes"] = 20
+    challenge["passing_score"] = int(challenge.get("passing_score", 75))
+    challenge["description"] = (
+        f"Comprehensive ~20-minute final assessment ({len(assembled)} questions) covering every lesson in "
+        f"Island {ch_num}: {ch['title']}. Pass with {challenge['passing_score']}%+ to master this island."
+    )

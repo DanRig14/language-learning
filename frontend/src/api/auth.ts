@@ -23,31 +23,68 @@ export interface LoginPayload {
   password: string;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
+export class AuthApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "AuthApiError";
+    this.status = status;
+  }
+}
 
-  if (!response.ok) {
-    let message = "Something went wrong. Please try again.";
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? "GET").toUpperCase();
+  const maxAttempts = method === "GET" ? 3 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    let response: Response;
     try {
-      const errorData = (await response.json()) as { detail?: unknown };
-      if (typeof errorData.detail === "string") {
-        message = errorData.detail;
-      } else if (Array.isArray(errorData.detail) && errorData.detail[0]?.msg) {
-        message = String(errorData.detail[0].msg);
-      }
+      response = await fetch(`${API_BASE_URL}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...options.headers,
+        },
+      });
     } catch {
-      // Fall back to default error message when response body is not JSON.
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 700));
+        continue;
+      }
+      throw new AuthApiError(
+        "Unable to reach the Tulumi server right now. Please try again in a moment.",
+        0
+      );
     }
-    throw new Error(message);
+
+    if (
+      method === "GET" &&
+      (response.status === 502 || response.status === 503 || response.status === 504) &&
+      attempt < maxAttempts
+    ) {
+      await new Promise((r) => setTimeout(r, attempt * 700));
+      continue;
+    }
+
+    if (!response.ok) {
+      let message = "Something went wrong. Please try again.";
+      try {
+        const errorData = (await response.json()) as { detail?: unknown };
+        if (typeof errorData.detail === "string") {
+          message = errorData.detail;
+        } else if (Array.isArray(errorData.detail) && errorData.detail[0]?.msg) {
+          message = String(errorData.detail[0].msg);
+        }
+      } catch {
+        // Fall back to default error message when response body is not JSON.
+      }
+      throw new AuthApiError(message, response.status);
+    }
+
+    return (await response.json()) as T;
   }
 
-  return (await response.json()) as T;
+  throw new AuthApiError("Unable to reach the Tulumi server right now.", 0);
 }
 
 export function registerUser(payload: RegisterPayload): Promise<AuthResponse> {

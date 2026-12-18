@@ -98,15 +98,7 @@ def test_lesson_route_mid_lesson_persistence_non_duplicate_xp_and_unlocking(clie
     assert r2_locked["lesson"]["status"] == "locked"
     assert r2_locked["prerequisite_title"] == d1["lesson"]["title"]
 
-    # Failing assessment (< 75%) keeps Lesson 2 locked
-    fail_res = client.post(
-        f"/api/v1/path/lessons/{first_slug}/complete",
-        headers=headers,
-        json={"score": 60},
-    ).json()
-    assert fail_res["passed"] is False
-
-    # Passing assessment (>= 75%) completes Lesson 1, resets resume pointer, and unlocks Lesson 2
+    # Completing Lesson 1 (no per-lesson mastery test gate) unlocks Lesson 2
     pass_res = client.post(
         f"/api/v1/path/lessons/{first_slug}/complete",
         headers=headers,
@@ -115,8 +107,27 @@ def test_lesson_route_mid_lesson_persistence_non_duplicate_xp_and_unlocking(clie
     assert pass_res["passed"] is True
     assert pass_res["xp_gained"] > 0
 
-    r2_open = client.get(f"/api/v1/path/lessons/{second_slug}", headers=headers).json()
-    assert r2_open["lesson"]["status"] == "current"
+    r2_open = client.get(f"/api/v1/path/lessons/{second_slug}", headers=headers)
+    assert r2_open.status_code == 200
+    assert r2_open.json()["lesson"]["status"] == "current"
+
+    # Complete Lesson 2 and verify Lesson 3 loads cleanly with full teaching & practice content
+    l2_pass = client.post(
+        f"/api/v1/path/lessons/{second_slug}/complete",
+        headers=headers,
+        json={"score": 85},
+    )
+    assert l2_pass.status_code == 200
+    assert l2_pass.json()["passed"] is True
+
+    third_slug = GUIDED_CHAPTERS[0]["lessons"][2]["slug"]
+    r3_open = client.get(f"/api/v1/path/lessons/{third_slug}", headers=headers)
+    assert r3_open.status_code == 200, f"Lesson 3 failed: {r3_open.text}"
+    d3 = r3_open.json()
+    assert d3["lesson"]["status"] == "current"
+    assert len(d3["lesson"]["explanation_sections"]) >= 2
+    assert len(d3["lesson"]["examples"]) >= 10
+    assert len(d3["lesson"]["practice"]) >= 15
 
 
 def test_every_lesson_endpoint_resolves_directly(client):
@@ -125,3 +136,91 @@ def test_every_lesson_endpoint_resolves_directly(client):
         for les in ch["lessons"]:
             res = client.get(f"/api/v1/path/lessons/{les['slug']}", headers=headers)
             assert res.status_code == 200, f"Failed fetching {les['slug']}"
+
+
+def test_all_12_island_final_assessments_cover_every_lesson_with_no_kana_leaks(client):
+    """Every island (1-12) has a ~20-minute (30-36Q) assessment covering every lesson with zero kana answer leaks."""
+    headers = _auth_headers(client, "island_assess@example.com")
+    for ch in GUIDED_CHAPTERS:
+        ch_num = ch["chapter_number"]
+        res = client.get(f"/api/v1/path/chapters/{ch_num}/assessment", headers=headers)
+        assert res.status_code == 200, f"Island {ch_num} assessment failed: {res.text}"
+        data = res.json()
+        chal = data["challenge"]
+        qs = chal["questions"]
+        assert chal["estimated_minutes"] == 20
+        assert 30 <= len(qs) <= 36, f"Island {ch_num} has {len(qs)} questions (expected 30-36)"
+
+        # Every single lesson in the island must contribute at least 1 question
+        covered_slugs = {q["lesson_slug"] for q in qs if q.get("lesson_slug")}
+        for les in ch["lessons"]:
+            assert les["slug"] in covered_slugs, (
+                f"Island {ch_num} assessment missing questions from {les['slug']}"
+            )
+
+        # Verify zero kana_recognition answer leaks (e.g. 'Which character is う (u)?')
+        for q in qs:
+            if q["question_type"] == "kana_recognition":
+                ans = q["correct_answer"].strip()
+                if ans and not ans.isascii():
+                    assert ans not in q["question"], (
+                        f"Kana answer leak in Island {ch_num}: {q['question']} (answer={ans})"
+                    )
+
+
+def test_typography_dashboard_layout_and_assessment_history_persistence(client):
+    """Verify font_size, jp_font_size, dashboard_layout, reset, and island assessment history persist."""
+    headers = _auth_headers(client, "prefs_dash@example.com")
+
+    # 1. All four font sizes + separate Japanese size persist
+    for sz in ("small", "default", "large", "xlarge"):
+        r = client.patch(
+            "/api/v1/engagement/settings",
+            json={"font_size": sz, "jp_font_size": "xlarge"},
+            headers=headers,
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["font_size"] == sz
+        assert body["jp_font_size"] == "xlarge"
+
+    # 2. Custom dashboard layout persists and restores default cleanly
+    custom_layout = [
+        {"id": "streak_card", "size": "small"},
+        {"id": "srs_reminders", "size": "medium"},
+        {"id": "weekly_progress", "size": "large"},
+        {"id": "welcome_continue", "size": "full"},
+    ]
+    r_lay = client.patch(
+        "/api/v1/engagement/settings",
+        json={"dashboard_layout": custom_layout},
+        headers=headers,
+    )
+    assert r_lay.status_code == 200
+    assert r_lay.json()["dashboard_layout"] == custom_layout
+
+    r_get = client.get("/api/v1/engagement/summary", headers=headers)
+    assert r_get.status_code == 200
+    assert r_get.json()["dashboard_layout"] == custom_layout
+    assert r_get.json()["font_size"] == "xlarge"
+    assert r_get.json()["jp_font_size"] == "xlarge"
+
+    r_reset = client.patch(
+        "/api/v1/engagement/settings",
+        json={"reset_dashboard_layout": True},
+        headers=headers,
+    )
+    assert r_reset.status_code == 200
+    assert r_reset.json()["dashboard_layout"] is None
+
+    # 3. Island assessment history records both failed and passed attempts
+    chal_slug = GUIDED_CHAPTERS[0]["challenge"]["slug"]
+    client.post(f"/api/v1/path/lessons/{chal_slug}/complete", json={"score": 55}, headers=headers)
+    client.post(f"/api/v1/path/lessons/{chal_slug}/complete", json={"score": 88}, headers=headers)
+
+    assess = client.get("/api/v1/path/chapters/1/assessment", headers=headers)
+    assert assess.status_code == 200
+    hist = assess.json()["attempts_history"]
+    assert len(hist) >= 2
+    assert hist[0]["score"] == 88 and hist[0]["passed"] is True
+    assert hist[1]["score"] == 55 and hist[1]["passed"] is False

@@ -12,6 +12,8 @@ import { TulumiMascot } from "../components/brand/TulumiBrand";
 import { AppShell } from "../components/ui/AppShell";
 import { ThemeSwitcher } from "../components/ui/ThemeSwitcher";
 import { useTheme } from "../context/ThemeContext";
+import { useTypography } from "../context/TypographyContext";
+import { type FontSizeOption } from "../api/engagement";
 import {
   CheckIcon,
   FlameIcon,
@@ -32,6 +34,12 @@ import { computeGrowthStage } from "../utils/tulumiGrowth";
 import { type VocabDisplayMode } from "../utils/vocabDisplay";
 
 const XP_GOALS: Array<10 | 20 | 30 | 50> = [10, 20, 30, 50];
+const FONT_SIZE_OPTIONS: Array<{ value: FontSizeOption; label: string }> = [
+  { value: "small", label: "Small" },
+  { value: "default", label: "Default" },
+  { value: "large", label: "Large" },
+  { value: "xlarge", label: "Extra Large" },
+];
 
 export function AchievementsPage() {
   const [stats, setStats] = useState<PersonalStatsResponse | null>(null);
@@ -46,6 +54,7 @@ export function AchievementsPage() {
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const { theme, resolvedTheme } = useTheme();
+  const { fontSize, jpFontSize, setFontSize, setJpFontSize } = useTypography();
 
   useEffect(() => {
     Promise.all([fetchPersonalStats(), fetchEngagementSummary()])
@@ -235,6 +244,69 @@ export function AchievementsPage() {
                         ? `Following your device appearance (currently ${resolvedTheme} mode).`
                         : `Using ${theme} mode across all Tulumi study screens.`}
                     </p>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                      Global Font Size
+                    </label>
+                    <div
+                      role="group"
+                      aria-label="Global Font Size"
+                      className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                    >
+                      {FONT_SIZE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => void setFontSize(opt.value)}
+                          className={`min-h-[42px] rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                            fontSize === opt.value
+                              ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
+                              : "border-warmgray bg-cream text-ink-secondary hover:bg-bluejp-pale hover:text-ink-heading"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                      Japanese Character Size (Kana &amp; Kanji)
+                    </label>
+                    <div
+                      role="group"
+                      aria-label="Japanese Character Size"
+                      className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                    >
+                      {FONT_SIZE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => void setJpFontSize(opt.value)}
+                          className={`min-h-[42px] rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                            jpFontSize === opt.value
+                              ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
+                              : "border-warmgray bg-cream text-ink-secondary hover:bg-bluejp-pale hover:text-ink-heading"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2.5 rounded-2xl border border-bluejp-soft bg-cream p-3.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-ink-label">
+                        Live Preview
+                      </p>
+                      <p className="mt-1 font-jp text-2xl font-extrabold text-ink-heading">
+                        こんにちは ・ 食べる ・ 日本語
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        Enlarge Japanese characters independently while keeping English labels clean and readable.
+                      </p>
+                    </div>
                   </div>
                 </div>
 

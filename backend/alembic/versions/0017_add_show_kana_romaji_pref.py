@@ -17,16 +17,24 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "user_learning_profiles",
-        sa.Column(
-            "show_kana_romaji",
-            sa.Boolean(),
-            nullable=False,
-            server_default=sa.text("true"),
-        ),
-    )
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    existing_cols = {c["name"] for c in insp.get_columns("user_learning_profiles")}
+    if "show_kana_romaji" not in existing_cols:
+        op.add_column(
+            "user_learning_profiles",
+            sa.Column(
+                "show_kana_romaji",
+                sa.Boolean(),
+                nullable=False,
+                server_default=sa.text("true"),
+            ),
+        )
 
 
 def downgrade() -> None:
-    op.drop_column("user_learning_profiles", "show_kana_romaji")
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    existing_cols = {c["name"] for c in insp.get_columns("user_learning_profiles")}
+    if "show_kana_romaji" in existing_cols:
+        op.drop_column("user_learning_profiles", "show_kana_romaji")

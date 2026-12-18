@@ -116,6 +116,9 @@ def _build_summary(db: Session, user: User) -> EngagementSummaryResponse:
         reminder_time=profile.reminder_time.strftime("%H:%M"),
         timezone=profile.timezone,
         vocab_display_mode=profile.vocab_display_mode,  # type: ignore[arg-type]
+        font_size=profile.font_size,  # type: ignore[arg-type]
+        jp_font_size=profile.jp_font_size,  # type: ignore[arg-type]
+        dashboard_layout=profile.dashboard_layout,  # type: ignore[arg-type]
         weekly_calendar=weekly_calendar,
         daily_challenges=challenge_outs,
     )
@@ -163,6 +166,14 @@ def update_engagement_settings(
         profile.timezone = payload.timezone
     if payload.vocab_display_mode is not None:
         profile.vocab_display_mode = payload.vocab_display_mode
+    if payload.font_size is not None:
+        profile.font_size = payload.font_size
+    if payload.jp_font_size is not None:
+        profile.jp_font_size = payload.jp_font_size
+    if payload.reset_dashboard_layout:
+        profile.dashboard_layout = None
+    elif payload.dashboard_layout is not None:
+        profile.dashboard_layout = [w.model_dump() for w in payload.dashboard_layout]
 
     db.commit()
     return _build_summary(db, current_user)

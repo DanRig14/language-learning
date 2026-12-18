@@ -162,10 +162,10 @@ export function KanaDeckPage() {
                     </Badge>
                   </div>
                   <h2 className="mt-2 text-base font-extrabold text-ink-heading sm:text-lg">
-                    {title} Step-by-Step Lessons (Teach → Practice → 85% Test → Words)
+                    {title} Step-by-Step Lessons (Teach → Practice → Words → Review)
                   </h2>
                   <p className="mt-0.5 text-xs text-ink-secondary">
-                    Pass each lesson&apos;s mastery test with 85%+ to unlock the next unit and read real Japanese words.
+                    Complete each lesson&apos;s teaching, practice, and 2–3 real words to unlock the next unit.
                   </p>
                 </div>
                 {(() => {
@@ -237,7 +237,7 @@ export function KanaDeckPage() {
                         </span>
                         {isLocked ? (
                           <span className="text-[11px] font-bold text-ink-muted">
-                            Pass L{lesson.lesson_number - 1} ≥85%
+                            Complete L{lesson.lesson_number - 1}
                           </span>
                         ) : (
                           <Link

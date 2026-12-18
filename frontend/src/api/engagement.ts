@@ -2,27 +2,69 @@ import { API_BASE } from "./base";
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem("learning_app_token");
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  });
+  const method = (options.method ?? "GET").toUpperCase();
+  const maxAttempts = method === "GET" ? 3 : 1;
 
-  if (!response.ok) {
-    let message = "Request failed";
+  let lastNetworkError: unknown = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    let response: Response;
     try {
-      const data = (await response.json()) as { detail?: string };
-      if (data.detail) message = data.detail;
-    } catch {
-      // Ignore parse failure
+      response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...options.headers,
+        },
+      });
+    } catch (err) {
+      lastNetworkError = err;
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 700));
+        continue;
+      }
+      throw new Error(
+        "Could not reach the Tulumi server right now (the backend may be waking up or your connection was interrupted). Please tap Retry."
+      );
     }
-    throw new Error(message);
+
+    if (
+      method === "GET" &&
+      (response.status === 502 || response.status === 503 || response.status === 504) &&
+      attempt < maxAttempts
+    ) {
+      await new Promise((r) => setTimeout(r, attempt * 700));
+      continue;
+    }
+
+    if (!response.ok) {
+      let message = `Server error (HTTP ${response.status})`;
+      if (response.status === 401) {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("tulumi:unauthorized"));
+        }
+        message = "Your session has expired. Please sign in again.";
+      } else if (response.status === 404) {
+        message = "The requested lesson or resource could not be found.";
+      }
+      try {
+        const data = (await response.json()) as { detail?: string };
+        if (data.detail) message = data.detail;
+      } catch {
+        // Keep status-aware fallback message
+      }
+      throw new Error(message);
+    }
+
+    return (await response.json()) as T;
   }
 
-  return (await response.json()) as T;
+  throw new Error(
+    lastNetworkError instanceof Error
+      ? `Connection interrupted (${lastNetworkError.message}). Please tap Retry.`
+      : "Could not reach the Tulumi server. Please tap Retry."
+  );
 }
 
 export interface WeeklyActivityDay {
@@ -46,6 +88,14 @@ export interface DailyChallengeOut {
   xp_reward: number;
 }
 
+export type FontSizeOption = "small" | "default" | "large" | "xlarge";
+export type DashboardWidgetSize = "small" | "medium" | "large" | "full";
+
+export interface DashboardWidgetConfig {
+  id: string;
+  size: DashboardWidgetSize;
+}
+
 export interface EngagementSummary {
   total_xp: number;
   level: number;
@@ -63,6 +113,9 @@ export interface EngagementSummary {
   reminder_time: string;
   timezone: string;
   vocab_display_mode: "kana_first" | "standard" | "furigana";
+  font_size: FontSizeOption;
+  jp_font_size: FontSizeOption;
+  dashboard_layout: DashboardWidgetConfig[] | null;
   weekly_calendar: WeeklyActivityDay[];
   daily_challenges: DailyChallengeOut[];
 }
@@ -113,6 +166,8 @@ export interface PathQuizQuestion {
   explanation: string;
   hint?: string;
   concept_tag?: string;
+  lesson_slug?: string | null;
+  lesson_title?: string | null;
 }
 
 export interface PathLessonExample {
@@ -162,6 +217,7 @@ export interface PathChapterChallenge {
   description: string;
   xp_reward: number;
   passing_score: number;
+  estimated_minutes?: number;
   questions: PathQuizQuestion[];
   status: "locked" | "current" | "completed";
   completed: boolean;
@@ -223,6 +279,10 @@ export function updateEngagementSettings(payload: {
   reminder_time?: string;
   timezone?: string;
   vocab_display_mode?: "kana_first" | "standard" | "furigana";
+  font_size?: FontSizeOption;
+  jp_font_size?: FontSizeOption;
+  dashboard_layout?: DashboardWidgetConfig[];
+  reset_dashboard_layout?: boolean;
 }): Promise<EngagementSummary> {
   return apiRequest<EngagementSummary>("/engagement/settings", {
     method: "PATCH",
@@ -260,8 +320,39 @@ export interface PathLessonDetailResponse {
   session_state?: LessonSessionState | null;
 }
 
+export interface IslandAssessmentLessonRef {
+  slug: string;
+  title: string;
+}
+
+export interface IslandAssessmentAttemptOut {
+  score: number;
+  passed: boolean;
+  created_at: string;
+}
+
+export interface IslandAssessmentDetailResponse {
+  chapter_number: number;
+  chapter_title: string;
+  chapter_jp_subtitle: string;
+  chapter_jlpt_band: string;
+  challenge: PathChapterChallenge;
+  lessons: IslandAssessmentLessonRef[];
+  attempts_history?: IslandAssessmentAttemptOut[];
+  next_chapter_number: number | null;
+  next_chapter_first_lesson_slug: string | null;
+}
+
 export function fetchGuidedPath(): Promise<GuidedPathResponse> {
   return apiRequest<GuidedPathResponse>("/path");
+}
+
+export function fetchIslandAssessment(
+  chapterNumber: number
+): Promise<IslandAssessmentDetailResponse> {
+  return apiRequest<IslandAssessmentDetailResponse>(
+    `/path/chapters/${chapterNumber}/assessment`
+  );
 }
 
 export function fetchPathLesson(slug: string): Promise<PathLessonDetailResponse> {

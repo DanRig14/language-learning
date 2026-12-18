@@ -4,12 +4,14 @@ import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { TypographyProvider } from "./context/TypographyContext";
 import { AchievementsPage } from "./pages/AchievementsPage";
 import { BookReaderPage } from "./pages/BookReaderPage";
 import { DictionaryPage } from "./pages/DictionaryPage";
 import { GrammarPage } from "./pages/GrammarPage";
 import { ImmersionScenarioPage } from "./pages/ImmersionScenarioPage";
 import { ImmersionWorldPage } from "./pages/ImmersionWorldPage";
+import { IslandAssessmentPage } from "./pages/IslandAssessmentPage";
 import { JlptCenterPage } from "./pages/JlptCenterPage";
 import { JlptExamSimulatorPage } from "./pages/JlptExamSimulatorPage";
 import { KanaCourseLessonPage } from "./pages/KanaCourseLessonPage";
@@ -40,6 +42,7 @@ export function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <TypographyProvider>
         <BrowserRouter>
         <ErrorBoundary>
           <Routes>
@@ -168,6 +171,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <PathLessonPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/path/island/:chapterNumber/assessment"
+            element={
+              <ProtectedRoute>
+                <IslandAssessmentPage />
               </ProtectedRoute>
             }
           />
@@ -319,6 +330,7 @@ export function App() {
         </Routes>
         </ErrorBoundary>
       </BrowserRouter>
+        </TypographyProvider>
     </AuthProvider>
     </ThemeProvider>
   );

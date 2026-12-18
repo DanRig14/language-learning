@@ -54,6 +54,15 @@ class UserLearningProfile(Base):
     show_kana_romaji: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
     )
+    font_size: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="default"
+    )
+    jp_font_size: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="default"
+    )
+    dashboard_layout: Mapped[list[dict] | None] = mapped_column(
+        JSONB, nullable=True, default=None
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
@@ -209,4 +218,24 @@ class LessonSessionState(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class IslandAssessmentAttempt(Base):
+    """Persistent history of comprehensive Island Final Assessment attempts per user."""
+
+    __tablename__ = "island_assessment_attempts"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    chapter_number: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    challenge_slug: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
