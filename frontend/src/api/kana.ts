@@ -135,3 +135,203 @@ export function submitKanaReview(params: {
     }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Structured Kana Course (Teach -> Practice -> Test >=85% -> 2-3 Vocab)
+// ---------------------------------------------------------------------------
+
+export type KanaExerciseKind =
+  | "kana_to_sound"
+  | "audio_to_kana"
+  | "sound_to_kana"
+  | "lookalike_pick"
+  | "recall_type"
+  | "vocab_read";
+
+export type KanaLessonStatus = "locked" | "current" | "completed";
+
+export interface KanaPreference {
+  show_kana_romaji: boolean;
+}
+
+export interface KanaCourseCharacter {
+  kana: string;
+  romaji: string;
+  sound_tip: string;
+  mnemonic: string;
+  lookalikes: string[];
+  attempts: number;
+  correct: number;
+  accuracy_pct: number;
+  is_mastered: boolean;
+}
+
+export interface KanaCourseVocab {
+  word: string;
+  romaji: string;
+  meaning: string;
+  breakdown: string;
+}
+
+export interface KanaExercise {
+  id: string;
+  kind: KanaExerciseKind;
+  prompt: string;
+  prompt_without_romaji: string;
+  target_kana: string;
+  audio_text: string;
+  options: string[];
+  is_cumulative: boolean;
+  is_vocab: boolean;
+}
+
+export interface KanaCourseLessonSummary {
+  lesson_number: number;
+  slug: string;
+  title: string;
+  subtitle: string;
+  is_vocab_unit: boolean;
+  passing_score: number;
+  xp_reward: number;
+  status: KanaLessonStatus;
+  completed: boolean;
+  best_score: number | null;
+  character_count: number;
+  vocab_count: number;
+}
+
+export interface KanaCourseOverview {
+  script: KanaScript;
+  show_kana_romaji: boolean;
+  completed_lessons: number;
+  total_lessons: number;
+  mastered_characters: number;
+  total_characters: number;
+  lessons: KanaCourseLessonSummary[];
+}
+
+export interface KanaCourseLessonDetail {
+  script: KanaScript;
+  lesson_number: number;
+  slug: string;
+  title: string;
+  subtitle: string;
+  is_vocab_unit: boolean;
+  passing_score: number;
+  xp_reward: number;
+  status: KanaLessonStatus;
+  completed: boolean;
+  best_score: number | null;
+  show_kana_romaji: boolean;
+  characters: KanaCourseCharacter[];
+  practice_exercises: KanaExercise[];
+  assessment_questions: KanaExercise[];
+  vocab: KanaCourseVocab[];
+  vocab_exercises: KanaExercise[];
+  next_lesson_slug: string | null;
+}
+
+export interface KanaPracticeCheckResult {
+  is_correct: boolean;
+  expected_answer: string;
+  target_kana: string;
+  romaji: string;
+  explanation: string;
+}
+
+export interface KanaAssessmentAnswer {
+  exercise_id: string;
+  kind: KanaExerciseKind;
+  target_kana: string;
+  user_answer: string;
+}
+
+export interface KanaAssessmentResultItem {
+  exercise_id: string;
+  target_kana: string;
+  user_answer: string;
+  expected_answer: string;
+  romaji: string;
+  is_correct: boolean;
+}
+
+export interface KanaWeakCharacter {
+  kana: string;
+  romaji: string;
+  sound_tip: string;
+  mnemonic: string;
+}
+
+export interface KanaAssessmentSubmitResult {
+  score: number;
+  passing_score: number;
+  passed: boolean;
+  correct_count: number;
+  total_count: number;
+  best_score: number | null;
+  unlocked_next_slug: string | null;
+  xp_gained: number;
+  results: KanaAssessmentResultItem[];
+  weak_characters: KanaWeakCharacter[];
+}
+
+export function fetchKanaPreferences(): Promise<KanaPreference> {
+  return kanaRequest<KanaPreference>("/kana/preferences");
+}
+
+export function updateKanaPreferences(
+  showKanaRomaji: boolean
+): Promise<KanaPreference> {
+  return kanaRequest<KanaPreference>("/kana/preferences", {
+    method: "PUT",
+    body: JSON.stringify({ show_kana_romaji: showKanaRomaji }),
+  });
+}
+
+export function fetchKanaCourse(
+  script: KanaScript
+): Promise<KanaCourseOverview> {
+  return kanaRequest<KanaCourseOverview>(`/kana/course/${script}`);
+}
+
+export function fetchKanaCourseLesson(
+  script: KanaScript,
+  slug: string
+): Promise<KanaCourseLessonDetail> {
+  return kanaRequest<KanaCourseLessonDetail>(
+    `/kana/course/${script}/lesson/${slug}`
+  );
+}
+
+export function checkKanaPracticeAnswer(
+  script: KanaScript,
+  slug: string,
+  payload: {
+    exercise_id: string;
+    kind: KanaExerciseKind;
+    target_kana: string;
+    user_answer: string;
+  }
+): Promise<KanaPracticeCheckResult> {
+  return kanaRequest<KanaPracticeCheckResult>(
+    `/kana/course/${script}/lesson/${slug}/check-practice`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function submitKanaAssessment(
+  script: KanaScript,
+  slug: string,
+  answers: KanaAssessmentAnswer[]
+): Promise<KanaAssessmentSubmitResult> {
+  return kanaRequest<KanaAssessmentSubmitResult>(
+    `/kana/course/${script}/lesson/${slug}/submit-assessment`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }
+  );
+}

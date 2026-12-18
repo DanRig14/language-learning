@@ -14,11 +14,27 @@ from app.models.kana import KanaCharacter, KanaReviewLog, KanaSrsCard
 from app.models.user import User
 from app.routers.auth import get_current_user
 from app.services.engagement import record_meaningful_activity
+from app.services.kana_course import (
+    check_kana_practice_answer,
+    get_kana_course_lesson,
+    get_kana_course_overview,
+    get_kana_preferences,
+    submit_kana_assessment,
+    update_kana_preferences,
+)
 from app.services.srs_mistakes import record_mistake_outcome
 from app.schemas.kana import (
+    KanaAssessmentSubmitRequest,
+    KanaAssessmentSubmitResponse,
     KanaCharacterWithProgress,
+    KanaCourseLessonDetailResponse,
+    KanaCourseOverviewResponse,
     KanaDeckResponse,
     KanaDeckSummary,
+    KanaPracticeCheckRequest,
+    KanaPracticeCheckResponse,
+    KanaPreferenceOut,
+    KanaPreferenceUpdate,
     KanaQuizQuestion,
     KanaReviewRequest,
     KanaReviewResponse,
@@ -117,6 +133,77 @@ def get_all_deck_summaries(
             )
         )
     return summaries
+
+
+@router.get("/preferences", response_model=KanaPreferenceOut)
+def read_kana_preferences(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaPreferenceOut:
+    """Read the user's persisted kana display preferences (e.g. show_kana_romaji)."""
+    return KanaPreferenceOut(show_kana_romaji=get_kana_preferences(db, current_user.id))
+
+
+@router.put("/preferences", response_model=KanaPreferenceOut)
+def write_kana_preferences(
+    payload: KanaPreferenceUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaPreferenceOut:
+    """Persist the user's kana display preferences."""
+    val = update_kana_preferences(db, current_user.id, payload.show_kana_romaji)
+    return KanaPreferenceOut(show_kana_romaji=val)
+
+
+@router.get("/course/{script}", response_model=KanaCourseOverviewResponse)
+def read_kana_course_overview(
+    script: KanaScript,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaCourseOverviewResponse:
+    """Return the 14-unit structured Kana course with lock/current/completed states."""
+    return get_kana_course_overview(db, current_user.id, script)
+
+
+@router.get("/course/{script}/lesson/{slug}", response_model=KanaCourseLessonDetailResponse)
+def read_kana_course_lesson(
+    script: KanaScript,
+    slug: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaCourseLessonDetailResponse:
+    """Return full Teach -> Practice -> Test -> Vocab payload for an unlocked Kana lesson."""
+    return get_kana_course_lesson(db, current_user.id, script, slug)
+
+
+@router.post(
+    "/course/{script}/lesson/{slug}/check-practice",
+    response_model=KanaPracticeCheckResponse,
+)
+def post_kana_practice_check(
+    script: KanaScript,
+    slug: str,
+    payload: KanaPracticeCheckRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaPracticeCheckResponse:
+    """Server-side validation of one practice or vocabulary exercise."""
+    return check_kana_practice_answer(db, current_user.id, script, slug, payload)
+
+
+@router.post(
+    "/course/{script}/lesson/{slug}/submit-assessment",
+    response_model=KanaAssessmentSubmitResponse,
+)
+def post_kana_assessment_submit(
+    script: KanaScript,
+    slug: str,
+    payload: KanaAssessmentSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> KanaAssessmentSubmitResponse:
+    """Grade the lesson mastery assessment (>= 85% unlocks next lesson)."""
+    return submit_kana_assessment(db, current_user.id, script, slug, payload)
 
 
 @router.get("/{script}", response_model=KanaDeckResponse)

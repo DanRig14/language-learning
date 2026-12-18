@@ -12,6 +12,7 @@ import { ImmersionScenarioPage } from "./pages/ImmersionScenarioPage";
 import { ImmersionWorldPage } from "./pages/ImmersionWorldPage";
 import { JlptCenterPage } from "./pages/JlptCenterPage";
 import { JlptExamSimulatorPage } from "./pages/JlptExamSimulatorPage";
+import { KanaCourseLessonPage } from "./pages/KanaCourseLessonPage";
 import { KanaDeckPage } from "./pages/KanaDeckPage";
 import { KanaQuizPage } from "./pages/KanaQuizPage";
 import { KanjiDeckPage } from "./pages/KanjiDeckPage";
@@ -55,6 +56,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <KanaDeckPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/kana/:script/lesson/:slug"
+            element={
+              <ProtectedRoute>
+                <KanaCourseLessonPage />
               </ProtectedRoute>
             }
           />

@@ -51,6 +51,9 @@ class UserLearningProfile(Base):
     vocab_display_mode: Mapped[str] = mapped_column(
         String(24), nullable=False, default="kana_first"
     )
+    show_kana_romaji: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )

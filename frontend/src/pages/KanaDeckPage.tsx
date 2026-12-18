@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  fetchKanaCourse,
   fetchKanaDeck,
+  updateKanaPreferences,
   type KanaCharacterWithProgress,
+  type KanaCourseOverview,
   type KanaDeckResponse,
   type KanaScript,
 } from "../api/kana";
@@ -45,18 +48,33 @@ export function KanaDeckPage() {
   const title = validScript === "hiragana" ? "Hiragana" : "Katakana";
 
   const [deck, setDeck] = useState<KanaDeckResponse | null>(null);
+  const [course, setCourse] = useState<KanaCourseOverview | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [hideRomaji, setHideRomaji] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedIds([]);
-    fetchKanaDeck(validScript)
-      .then(setDeck)
+    Promise.all([fetchKanaDeck(validScript), fetchKanaCourse(validScript)])
+      .then(([deckData, courseData]) => {
+        setDeck(deckData);
+        setCourse(courseData);
+        setHideRomaji(!courseData.show_kana_romaji);
+      })
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to load deck")
       );
   }, [validScript]);
+
+  async function handleToggleRomaji() {
+    const nextHide = !hideRomaji;
+    setHideRomaji(nextHide);
+    try {
+      await updateKanaPreferences(!nextHide);
+    } catch {
+      // Keep UI responsive
+    }
+  }
 
   function toggleCharacter(id: number) {
     setSelectedIds((prev) =>
@@ -132,6 +150,111 @@ export function KanaDeckPage() {
         <LoadingState message={`Loading ${title} chart...`} />
       ) : (
         <>
+          {/* Structured 14-Unit Kana Course (Teach -> Practice -> Test >=85% -> Vocab) */}
+          {course && (
+            <Card tone="ivory" className="mb-6 p-4 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="dusty">Structured Mastery Course</Badge>
+                    <Badge tone="sage">
+                      {course.completed_lessons} / {course.total_lessons} Lessons
+                    </Badge>
+                  </div>
+                  <h2 className="mt-2 text-base font-extrabold text-ink-heading sm:text-lg">
+                    {title} Step-by-Step Lessons (Teach → Practice → 85% Test → Words)
+                  </h2>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    Pass each lesson&apos;s mastery test with 85%+ to unlock the next unit and read real Japanese words.
+                  </p>
+                </div>
+                {(() => {
+                  const activeLesson =
+                    course.lessons.find((l) => l.status === "current") ??
+                    course.lessons[0];
+                  if (!activeLesson) return null;
+                  return (
+                    <Link to={`/kana/${validScript}/lesson/${activeLesson.slug}`}>
+                      <Button size="sm">
+                        {activeLesson.completed
+                          ? `Replay Lesson ${activeLesson.lesson_number}`
+                          : `Continue Lesson ${activeLesson.lesson_number} →`}
+                      </Button>
+                    </Link>
+                  );
+                })()}
+              </div>
+
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {course.lessons.map((lesson) => {
+                  const isLocked = lesson.status === "locked";
+                  const isCurrent = lesson.status === "current";
+                  const isCompleted = lesson.status === "completed";
+                  return (
+                    <div
+                      key={lesson.slug}
+                      className={`flex flex-col justify-between rounded-2xl border p-3.5 transition ${
+                        isCurrent
+                          ? "border-slatejp bg-bluejp-pale/60 shadow-sm"
+                          : isCompleted
+                            ? "border-sage/70 bg-sage-soft/50"
+                            : "border-warmgray bg-cream/70 opacity-80"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-dusty-deep">
+                            Lesson {lesson.lesson_number}
+                            {lesson.is_vocab_unit ? " · Final Vocab" : ""}
+                          </span>
+                          {isCompleted ? (
+                            <Badge tone="sage">
+                              ✓ {lesson.best_score ?? 100}%
+                            </Badge>
+                          ) : isCurrent ? (
+                            <Badge tone="dusty">Current</Badge>
+                          ) : (
+                            <Badge>Locked</Badge>
+                          )}
+                        </div>
+                        <p className="mt-1 text-sm font-extrabold text-ink-heading">
+                          {lesson.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-secondary">
+                          {lesson.subtitle}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-ink-muted">
+                          {lesson.is_vocab_unit
+                            ? `${lesson.vocab_count} words`
+                            : `${lesson.character_count} kana${
+                                lesson.vocab_count > 0
+                                  ? ` · ${lesson.vocab_count} words`
+                                  : ""
+                              }`}
+                        </span>
+                        {isLocked ? (
+                          <span className="text-[11px] font-bold text-ink-muted">
+                            Pass L{lesson.lesson_number - 1} ≥85%
+                          </span>
+                        ) : (
+                          <Link
+                            to={`/kana/${validScript}/lesson/${lesson.slug}`}
+                            className="inline-flex min-h-[36px] items-center rounded-xl border border-dusty-border bg-ivory px-3 text-xs font-extrabold text-ink-heading hover:bg-dusty"
+                          >
+                            {isCompleted ? "Replay" : "Start →"}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {batches.map((batchNum) => {
@@ -163,7 +286,7 @@ export function KanaDeckPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setHideRomaji((v) => !v)}
+                onClick={() => void handleToggleRomaji()}
                 className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
                   hideRomaji
                     ? "border-slatejp bg-bluejp-pale text-ink-heading"
@@ -224,7 +347,7 @@ export function KanaDeckPage() {
                                 })
                               }
                               className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-bluejp-soft bg-ivory px-2.5 py-1 font-jp text-lg font-extrabold text-ink-heading hover:bg-bluejp-pale"
-                              title={`Play ${mc.character} (${mc.romaji})`}
+                              title={hideRomaji ? `Play ${mc.character}` : `Play ${mc.character} (${mc.romaji})`}
                             >
                               <span>{mc.character}</span>
                               {!hideRomaji && (
