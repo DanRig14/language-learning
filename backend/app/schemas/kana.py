@@ -197,7 +197,10 @@ class KanaCourseLessonDetailResponse(BaseModel):
     completed: bool
     best_score: int | None = None
     show_kana_romaji: bool
+    vowel_review: list[KanaCourseCharacterOut] = []
     characters: list[KanaCourseCharacterOut]
+    group1_practice: list[KanaExerciseOut] = []
+    group2_practice: list[KanaExerciseOut] = []
     practice_exercises: list[KanaExerciseOut]
     assessment_questions: list[KanaExerciseOut]
     vocab: list[KanaCourseVocabOut]

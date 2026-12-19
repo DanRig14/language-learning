@@ -70,7 +70,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _v("あお", "ao", "blue", ["あ (a)", "お (o)"]),
             _v("いえ", "ie", "house", ["い (i)", "え (e)"]),
             _v("うえ", "ue", "above / up", ["う (u)", "え (e)"]),
-            _v("あい", "ai", "love", ["あ (a)", "い (i)"]),
         ],
     },
     {
@@ -98,7 +97,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _v("かお", "kao", "face", ["か (ka)", "お (o)"]),
             _v("えき", "eki", "train station", ["え (e)", "き (ki)"]),
             _v("すし", "sushi", "sushi", ["す (su)", "し (shi)"]),
-            _v("いす", "isu", "chair", ["い (i)", "す (su)"]),
         ],
     },
     {
@@ -123,10 +121,9 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _c("の", "no", "Clean 'no' as in 'note' (e.g., きのう 'kinō').", "Single smooth spiral sweeping clockwise.", ["め", "ぬ", "あ"]),
         ],
         "vocab": [
-            _v("つき", "tsuki", "moon", ["つ (tsu)", "き (ki)"]),
             _v("いぬ", "inu", "dog", ["い (i)", "ぬ (nu)"]),
             _v("ねこ", "neko", "cat", ["ね (ne)", "こ (ko)"]),
-            _v("なつ", "natsu", "summer", ["な (na)", "つ (tsu)"]),
+            _v("たこ", "tako", "octopus", ["た (ta)", "こ (ko)"]),
         ],
     },
     {
@@ -154,7 +151,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _v("はな", "hana", "flower / nose", ["は (ha)", "な (na)"]),
             _v("みみ", "mimi", "ear", ["み (mi)", "み (mi)"]),
             _v("ほし", "hoshi", "star", ["ほ (ho)", "し (shi)"]),
-            _v("あめ", "ame", "rain / candy", ["あ (a)", "め (me)"]),
         ],
     },
     {
@@ -182,7 +178,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
         "vocab": [
             _v("やま", "yama", "mountain", ["や (ya)", "ま (ma)"]),
             _v("そら", "sora", "sky", ["そ (so)", "ら (ra)"]),
-            _v("かわ", "kawa", "river", ["か (ka)", "わ (wa)"]),
             _v("ほん", "hon", "book", ["ほ (ho)", "ん (n)"]),
         ],
     },
@@ -211,7 +206,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _v("みず", "mizu", "water", ["み (mi)", "ず (zu)"]),
             _v("かぜ", "kaze", "wind / cold", ["か (ka)", "ぜ (ze)"]),
             _v("かぞく", "kazoku", "family", ["か (ka)", "ぞ (zo)", "く (ku)"]),
-            _v("じかん", "jikan", "time", ["じ (ji)", "か (ka)", "ん (n)"]),
         ],
     },
     {
@@ -239,7 +233,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _v("まど", "mado", "window", ["ま (ma)", "ど (do)"]),
             _v("かばん", "kaban", "bag", ["か (ka)", "ば (ba)", "ん (n)"]),
             _v("たべる", "taberu", "to eat", ["た (ta)", "べ (be)", "る (ru)"]),
-            _v("でんわ", "denwa", "telephone", ["で (de)", "ん (n)", "わ (wa)"]),
         ],
     },
     {
@@ -289,7 +282,6 @@ HIRAGANA_COURSE: list[dict[str, Any]] = [
             _v("おちゃ", "ocha", "tea", ["お (o)", "ちゃ (cha)"]),
             _v("しゃしん", "shashin", "photo", ["しゃ (sha)", "し (shi)", "ん (n)"]),
             _v("きって", "kitte", "postage stamp", ["き (ki)", "っ (pause)", "て (te)"]),
-            _v("きょう", "kyō", "today", ["きょ (kyo)", "う (long o)"]),
         ],
     },
     {
@@ -366,7 +358,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("アイス", "aisu", "ice cream", ["ア (a)", "イ (i)", "ス (su)"]),
             _v("スイカ", "suika", "watermelon", ["ス (su)", "イ (i)", "カ (ka)"]),
             _v("キウイ", "kiui", "kiwi", ["キ (ki)", "ウ (u)", "イ (i)"]),
-            _v("カカオ", "kakao", "cacao", ["カ (ka)", "カ (ka)", "オ (o)"]),
         ],
     },
     {
@@ -394,7 +385,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("テニス", "tenisu", "tennis", ["テ (te)", "ニ (ni)", "ス (su)"]),
             _v("テスト", "tesuto", "test", ["テ (te)", "ス (su)", "ト (to)"]),
             _v("ネクタイ", "nekutai", "necktie", ["ネ (ne)", "ク (ku)", "タ (ta)", "イ (i)"]),
-            _v("タコス", "takosu", "tacos", ["タ (ta)", "コ (ko)", "ス (su)"]),
         ],
     },
     {
@@ -422,7 +412,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("メモ", "memo", "memo / note", ["メ (me)", "モ (mo)"]),
             _v("トマト", "tomato", "tomato", ["ト (to)", "マ (ma)", "ト (to)"]),
             _v("ナイフ", "naifu", "knife", ["ナ (na)", "イ (i)", "フ (fu)"]),
-            _v("スマホ", "sumaho", "smartphone", ["ス (su)", "マ (ma)", "ホ (ho)"]),
         ],
     },
     {
@@ -451,7 +440,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("カメラ", "kamera", "camera", ["カ (ka)", "メ (me)", "ラ (ra)"]),
             _v("ホテル", "hoteru", "hotel", ["ホ (ho)", "テ (te)", "ル (ru)"]),
             _v("クラス", "kurasu", "class", ["ク (ku)", "ラ (ra)", "ス (su)"]),
-            _v("レストラン", "resutoran", "restaurant", ["レ (re)", "ス (su)", "ト (to)", "ラ (ra)", "ン (n)"]),
         ],
     },
     {
@@ -479,7 +467,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("ガラス", "garasu", "glass", ["ガ (ga)", "ラ (ra)", "ス (su)"]),
             _v("グラス", "gurasu", "drinking glass", ["グ (gu)", "ラ (ra)", "ス (su)"]),
             _v("ゼロ", "zero", "zero", ["ゼ (ze)", "ロ (ro)"]),
-            _v("ゴミ", "gomi", "trash / garbage", ["ゴ (go)", "ミ (mi)"]),
         ],
     },
     {
@@ -507,7 +494,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("ドア", "doa", "door", ["ド (do)", "ア (a)"]),
             _v("バス", "basu", "bus", ["バ (ba)", "ス (su)"]),
             _v("テレビ", "terebi", "television", ["テ (te)", "レ (re)", "ビ (bi)"]),
-            _v("サラダ", "sarada", "salad", ["サ (sa)", "ラ (ra)", "ダ (da)"]),
         ],
     },
     {
@@ -530,7 +516,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("パン", "pan", "bread", ["パ (pa)", "ン (n)"]),
             _v("ペン", "pen", "pen", ["ペ (pe)", "ン (n)"]),
             _v("ピアノ", "piano", "piano", ["ピ (pi)", "ア (a)", "ノ (no)"]),
-            _v("ポスト", "posuto", "mailbox", ["ポ (po)", "ス (su)", "ト (to)"]),
         ],
     },
     {
@@ -558,7 +543,6 @@ KATAKANA_COURSE: list[dict[str, Any]] = [
             _v("コーヒー", "kōhī", "coffee", ["コ (ko)", "ー", "ヒ (hi)", "ー"]),
             _v("カップ", "kappu", "cup", ["カ (ka)", "ッ (pause)", "プ (pu)"]),
             _v("シャツ", "shatsu", "shirt", ["シャ (sha)", "ツ (tsu)"]),
-            _v("チョコ", "choko", "chocolate", ["チョ (cho)", "コ (ko)"]),
         ],
     },
     {

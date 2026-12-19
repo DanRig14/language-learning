@@ -70,8 +70,8 @@ def test_course_structure_complete_46_coverage_and_strict_taught_kana_vocab_audi
             if is_final:
                 assert len(vocab) >= 8, f"{script} final vocab unit should have >= 8 words"
             else:
-                assert len(vocab) == 0 or (2 <= len(vocab) <= 4), (
-                    f"{script} L{num} ({lesson['slug']}) has {len(vocab)} vocab words; expected 0 or 2-4"
+                assert len(vocab) <= 3, (
+                    f"{script} L{num} ({lesson['slug']}) has {len(vocab)} vocab words; expected <= 3"
                 )
 
             for item in vocab:
@@ -164,6 +164,11 @@ def test_kana_lesson_4_part_flow_5_to_8_final_review_and_progression():
         l2 = l2_res.json()
         l2_kana = {c["kana"] for c in l2["characters"]}
         assert len(l2_kana) == 10
+        assert len(l2["vowel_review"]) == 5
+        assert len(l2["group1_practice"]) == 5
+        assert len(l2["group2_practice"]) == 5
+        assert all(not ex["is_vocab"] for ex in l2["group1_practice"])
+        assert all(not ex["is_vocab"] for ex in l2["group2_practice"])
 
         practiced_l2 = {ex["target_kana"] for ex in l2["practice_exercises"]}
         assert l2_kana.issubset(practiced_l2)

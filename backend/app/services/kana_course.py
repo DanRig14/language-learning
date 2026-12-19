@@ -456,7 +456,29 @@ def get_kana_course_lesson(
         for v in lesson.get("vocab", [])
     ]
 
+    # Build Step 1: Quick Vowel Review (あ い う え お or ア イ ウ エ オ)
+    vowel_review_outs: list[KanaCourseCharacterOut] = []
+    for vc in lessons[0].get("characters", []):
+        vm = mastery_by_kana.get(vc["kana"])
+        v_att = vm.attempts if vm else 0
+        v_cor = vm.correct if vm else 0
+        vowel_review_outs.append(
+            KanaCourseCharacterOut(
+                kana=vc["kana"],
+                romaji=vc["romaji"],
+                sound_tip=vc["sound_tip"],
+                mnemonic=vc["mnemonic"],
+                lookalikes=list(vc.get("lookalikes", [])),
+                attempts=v_att,
+                correct=v_cor,
+                accuracy_pct=round((v_cor / v_att) * 100) if v_att > 0 else 0,
+                is_mastered=bool(vm and (vm.is_mastered or vm.correct >= 2)),
+            )
+        )
+
     practice_exercises: list[KanaExerciseOut] = []
+    group1_practice: list[KanaExerciseOut] = []
+    group2_practice: list[KanaExerciseOut] = []
     assessment_questions: list[KanaExerciseOut] = []
     vocab_exercises: list[KanaExerciseOut] = []
 
@@ -554,6 +576,41 @@ def get_kana_course_lesson(
         # Mix practice order so learners don't rely on presentation sequence!
         random.shuffle(practice_exercises)
 
+        # Dedicated short recognition practice for Step 2 (first 5 kana) and Step 3 (next 5+ kana)
+        group1_chars = current_chars[:5]
+        group2_chars = current_chars[5:]
+        g1_pool = prior_chars + group1_chars
+        for i, c in enumerate(group1_chars):
+            g_kind = kinds_cycle[i % len(kinds_cycle)]
+            if g_kind == "lookalike_pick" and not c.get("lookalikes"):
+                g_kind = "sound_to_kana"
+            group1_practice.append(
+                _build_char_exercise(
+                    f"g1-{i + 1}",
+                    g_kind,
+                    c,
+                    g1_pool,
+                    is_cumulative=False,
+                )
+            )
+        random.shuffle(group1_practice)
+
+        if group2_chars:
+            for i, c in enumerate(group2_chars):
+                g_kind = kinds_cycle[(i + 1) % len(kinds_cycle)]
+                if g_kind == "lookalike_pick" and not c.get("lookalikes"):
+                    g_kind = "audio_to_kana"
+                group2_practice.append(
+                    _build_char_exercise(
+                        f"g2-{i + 1}",
+                        g_kind,
+                        c,
+                        all_available_chars,
+                        is_cumulative=False,
+                    )
+                )
+            random.shuffle(group2_practice)
+
         # Part 4: Final Kana Review — 5 to 8 randomized questions strictly from current lesson's group
         # (no repeated characters within the short review; prior kana used only as distractors)
         review_count = min(8, max(5, len(current_chars)))
@@ -600,7 +657,10 @@ def get_kana_course_lesson(
         completed=prog is not None,
         best_score=prog.score if prog else None,
         show_kana_romaji=show_romaji,
+        vowel_review=vowel_review_outs,
         characters=char_outs,
+        group1_practice=group1_practice,
+        group2_practice=group2_practice,
         practice_exercises=practice_exercises,
         assessment_questions=assessment_questions,
         vocab=vocab_items,

@@ -229,7 +229,10 @@ export interface KanaCourseLessonDetail {
   completed: boolean;
   best_score: number | null;
   show_kana_romaji: boolean;
+  vowel_review?: KanaCourseCharacter[];
   characters: KanaCourseCharacter[];
+  group1_practice?: KanaExercise[];
+  group2_practice?: KanaExercise[];
   practice_exercises: KanaExercise[];
   assessment_questions: KanaExercise[];
   vocab: KanaCourseVocab[];
