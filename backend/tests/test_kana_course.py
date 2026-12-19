@@ -64,6 +64,9 @@ def test_course_structure_complete_46_coverage_and_strict_taught_kana_vocab_audi
             vocab = lesson.get("vocab", [])
 
             for ch in lesson.get("characters", []):
+                assert len(ch.get("mnemonic", "").strip()) >= 12, (
+                    f"Missing/short mnemonic for {script} {ch['kana']}"
+                )
                 for c in ch["kana"]:
                     allowed_chars.add(c)
 
@@ -109,11 +112,13 @@ def test_persisted_romaji_preference_and_course_overview():
     assert data["lessons"][1]["status"] == "locked"
 
 
-def test_kana_lesson_4_part_flow_5_to_8_final_review_and_progression():
+def test_kana_lesson_alternating_teach_questions_and_6q_final_review():
     """Verify both Hiragana and Katakana:
-    - Lesson 1 teaches 5 kana, practices all 5, and ends with 5 randomized non-repeating review questions
-    - Completing Lesson 1 unlocks Lesson 2 (10 kana), which practices all 10 and ends with 8 randomized
-      non-repeating review questions drawn strictly from Lesson 2's 10 kana
+    - Lesson 1 teaches 5 kana with immediate per-character questions (char_steps), 5-vowel warm-up,
+      <= 3 vocab words + 1 vocab check (when available), and exactly 6 randomized final review questions
+    - Completing Lesson 1 unlocks Lesson 2 (10 kana), which starts with 3 randomized prev_review_questions
+      from Lesson 1, alternates Teach -> 2 immediate questions for all 10 kana, 3 vocab + 1 vocab check,
+      and finishes with exactly 6 randomized distinct kana questions from Lesson 2
     - Retakes never erase highest score
     """
     headers = _register_and_auth()
@@ -125,21 +130,30 @@ def test_kana_lesson_4_part_flow_5_to_8_final_review_and_progression():
         # Lesson 2 is locked before completing Lesson 1
         assert client.get(f"/api/v1/kana/course/{script}/lesson/{l2_slug}", headers=headers).status_code == 403
 
-        # Lesson 1: 5 kana taught, all 5 practiced, 5 randomized review questions (all from L1, no repeats)
+        # Lesson 1: 5 kana taught, vowel warm-up, alternating char_steps, 6 final questions
         l1_res = client.get(f"/api/v1/kana/course/{script}/lesson/{l1_slug}", headers=headers)
         assert l1_res.status_code == 200
         l1 = l1_res.json()
         l1_kana = {c["kana"] for c in l1["characters"]}
         assert len(l1_kana) == 5
+        assert len(l1["prev_review_questions"]) == 0
+        assert len(l1["vowel_review"]) == 5
 
-        practiced_l1 = {ex["target_kana"] for ex in l1["practice_exercises"]}
-        assert l1_kana.issubset(practiced_l1)
+        assert len(l1["char_steps"]) == 5
+        for step in l1["char_steps"]:
+            assert 1 <= len(step["questions"]) <= 2
+            for q in step["questions"]:
+                assert q["target_kana"] == step["character"]["kana"]
+                assert not q["is_vocab"]
+
+        if l1["vocab"]:
+            assert len(l1["vocab"]) <= 3
+            assert len(l1["vocab_exercises"]) == 1
 
         review_l1 = l1["assessment_questions"]
-        assert 5 <= len(review_l1) <= 8
+        assert len(review_l1) == 6
         review_targets_l1 = [q["target_kana"] for q in review_l1]
-        assert len(review_targets_l1) == len(set(review_targets_l1)), "Repeated kana in short L1 review"
-        assert set(review_targets_l1).issubset(l1_kana)
+        assert set(review_targets_l1) == l1_kana, "L1 final 6Q review should cover all 5 L1 kana"
 
         # Complete Lesson 1 -> unlocks Lesson 2
         comp1 = client.post(
@@ -158,26 +172,33 @@ def test_kana_lesson_4_part_flow_5_to_8_final_review_and_progression():
         assert comp1_replay.status_code == 200
         assert comp1_replay.json()["best_score"] == 100
 
-        # Lesson 2: 10 kana taught, all 10 practiced, 8 randomized non-repeating review questions from L2
+        # Lesson 2: 3 prev_review_questions from L1, 10 alternating char_steps, 1 vocab Q, 6 distinct final Qs
         l2_res = client.get(f"/api/v1/kana/course/{script}/lesson/{l2_slug}", headers=headers)
         assert l2_res.status_code == 200
         l2 = l2_res.json()
         l2_kana = {c["kana"] for c in l2["characters"]}
         assert len(l2_kana) == 10
-        assert len(l2["vowel_review"]) == 5
-        assert len(l2["group1_practice"]) == 5
-        assert len(l2["group2_practice"]) == 5
-        assert all(not ex["is_vocab"] for ex in l2["group1_practice"])
-        assert all(not ex["is_vocab"] for ex in l2["group2_practice"])
 
-        practiced_l2 = {ex["target_kana"] for ex in l2["practice_exercises"]}
-        assert l2_kana.issubset(practiced_l2)
-        assert any(ex["is_cumulative"] for ex in l2["practice_exercises"])
+        prev_qs = l2["prev_review_questions"]
+        assert len(prev_qs) == 3
+        prev_targets = [q["target_kana"] for q in prev_qs]
+        assert len(prev_targets) == len(set(prev_targets)), "Repeated kana in 3Q previous-lesson review"
+        assert set(prev_targets).issubset(l1_kana), "prev_review_questions must draw from Lesson 1"
+
+        assert len(l2["char_steps"]) == 10
+        for step in l2["char_steps"]:
+            assert len(step["questions"]) == 2
+            for q in step["questions"]:
+                assert q["target_kana"] == step["character"]["kana"]
+                assert not q["is_vocab"]
+
+        assert len(l2["vocab"]) <= 3
+        assert len(l2["vocab_exercises"]) == 1
 
         review_l2 = l2["assessment_questions"]
-        assert 5 <= len(review_l2) <= 8
+        assert len(review_l2) == 6
         review_targets_l2 = [q["target_kana"] for q in review_l2]
-        assert len(review_targets_l2) == len(set(review_targets_l2)), "Repeated kana in short L2 review"
+        assert len(review_targets_l2) == len(set(review_targets_l2)), "Repeated kana in L2 6Q review"
         assert set(review_targets_l2).issubset(l2_kana)
 
 

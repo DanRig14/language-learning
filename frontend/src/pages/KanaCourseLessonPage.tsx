@@ -12,12 +12,78 @@ import {
   type KanaPracticeCheckResult,
   type KanaScript,
 } from "../api/kana";
+import { KanaMnemonicIllustration } from "../components/kana/KanaMnemonicIllustration";
 import { playTulumiJapanese } from "../utils/tulumiAudio";
 import { useTulumiAudioState } from "../utils/useTulumiAudioState";
 import { Badge, Button, Card, LoadingState } from "../components/ui/Primitives";
 
-type LessonStepId = "vowels" | "group1" | "group2" | "vocab" | "quiz";
-type GroupSubStage = "teach" | "practice";
+type LessonSlide =
+  | {
+      key: string;
+      phase: "review";
+      phaseLabel: string;
+      type: "vowel_warmup";
+      vowels: KanaCourseCharacter[];
+    }
+  | {
+      key: string;
+      phase: "review";
+      phaseLabel: string;
+      type: "prev_review_quiz";
+      exercise: KanaExercise;
+      qNum: number;
+      qTotal: number;
+    }
+  | {
+      key: string;
+      phase: "teach";
+      phaseLabel: string;
+      type: "char_teach";
+      character: KanaCourseCharacter;
+      charIndex: number;
+      charTotal: number;
+      groupLabel: string;
+    }
+  | {
+      key: string;
+      phase: "teach";
+      phaseLabel: string;
+      type: "char_quiz";
+      character: KanaCourseCharacter;
+      exercise: KanaExercise;
+      qNum: number;
+      qTotal: number;
+      charIndex: number;
+      charTotal: number;
+    }
+  | {
+      key: string;
+      phase: "vocab";
+      phaseLabel: string;
+      type: "vocab_teach";
+    }
+  | {
+      key: string;
+      phase: "vocab";
+      phaseLabel: string;
+      type: "vocab_quiz";
+      exercise: KanaExercise;
+    }
+  | {
+      key: string;
+      phase: "final";
+      phaseLabel: string;
+      type: "final_quiz";
+      exercise: KanaExercise;
+      qNum: number;
+      qTotal: number;
+    }
+  | {
+      key: string;
+      phase: "complete";
+      phaseLabel: string;
+      type: "complete";
+    };
 
 export function KanaCourseLessonPage() {
   const { script, slug } = useParams<{ script: string; slug: string }>();
@@ -33,32 +99,19 @@ export function KanaCourseLessonPage() {
   const [showRomaji, setShowRomaji] = useState(true);
   const audioState = useTulumiAudioState();
 
-  const [step, setStep] = useState<LessonStepId>("vowels");
+  // Linear step-by-step slide state
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [feedback, setFeedback] = useState<KanaPracticeCheckResult | null>(null);
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showHintMnemonic, setShowHintMnemonic] = useState(false);
 
-  // Group 1 (first 5 kana) teach & short recognition practice state
-  const [g1Sub, setG1Sub] = useState<GroupSubStage>("teach");
-  const [g1CharIdx, setG1CharIdx] = useState(0);
-  const [g1Viewed, setG1Viewed] = useState<number[]>([0]);
-  const [g1PracIdx, setG1PracIdx] = useState(0);
-  const [g1Feedback, setG1Feedback] = useState<KanaPracticeCheckResult | null>(null);
-  const [g1Busy, setG1Busy] = useState(false);
-
-  // Group 2 (next 5+ kana) teach & short recognition practice state
-  const [g2Sub, setG2Sub] = useState<GroupSubStage>("teach");
-  const [g2CharIdx, setG2CharIdx] = useState(0);
-  const [g2Viewed, setG2Viewed] = useState<number[]>([0]);
-  const [g2PracIdx, setG2PracIdx] = useState(0);
-  const [g2Feedback, setG2Feedback] = useState<KanaPracticeCheckResult | null>(null);
-  const [g2Busy, setG2Busy] = useState(false);
-
-  // Step 5: Final Kana Quiz (5-8 randomized recognition questions)
-  const [quizIdx, setQuizIdx] = useState(0);
-  const [quizFeedback, setQuizFeedback] = useState<KanaPracticeCheckResult | null>(null);
-  const [quizBusy, setQuizBusy] = useState(false);
-  const [quizCorrect, setQuizCorrect] = useState(0);
-  const [quizFinished, setQuizFinished] = useState(false);
+  // Final 6-question review score & completion state
+  const [finalCorrect, setFinalCorrect] = useState(0);
   const [completing, setCompleting] = useState(false);
-  const [completeResult, setCompleteResult] = useState<KanaAssessmentSubmitResult | null>(null);
+  const [completeResult, setCompleteResult] =
+    useState<KanaAssessmentSubmitResult | null>(null);
+  const [reviewChar, setReviewChar] = useState<KanaCourseCharacter | null>(null);
 
   async function loadLesson() {
     if (!slug) return;
@@ -68,22 +121,13 @@ export function KanaCourseLessonPage() {
       const data = await fetchKanaCourseLesson(validScript, slug);
       setLesson(data);
       setShowRomaji(data.show_kana_romaji);
-      setStep(data.is_vocab_unit ? "vocab" : "vowels");
-      setG1Sub("teach");
-      setG1CharIdx(0);
-      setG1Viewed([0]);
-      setG1PracIdx(0);
-      setG1Feedback(null);
-      setG2Sub("teach");
-      setG2CharIdx(0);
-      setG2Viewed([0]);
-      setG2PracIdx(0);
-      setG2Feedback(null);
-      setQuizIdx(0);
-      setQuizFeedback(null);
-      setQuizCorrect(0);
-      setQuizFinished(false);
+      setSlideIdx(0);
+      setFeedback(null);
+      setSelectedOption(null);
+      setShowHintMnemonic(false);
+      setFinalCorrect(0);
       setCompleteResult(null);
+      setReviewChar(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load lesson");
     } finally {
@@ -115,164 +159,181 @@ export function KanaCourseLessonPage() {
     });
   }
 
-  const group1Chars: KanaCourseCharacter[] = useMemo(
-    () => (lesson ? lesson.characters.slice(0, 5) : []),
-    [lesson]
-  );
-  const group2Chars: KanaCourseCharacter[] = useMemo(
-    () => (lesson ? lesson.characters.slice(5) : []),
-    [lesson]
-  );
-  const group1Practice: KanaExercise[] = useMemo(
-    () => lesson?.group1_practice ?? lesson?.practice_exercises.slice(0, 5) ?? [],
-    [lesson]
-  );
-  const group2Practice: KanaExercise[] = useMemo(
-    () => lesson?.group2_practice ?? [],
-    [lesson]
-  );
-  const vowelReview: KanaCourseCharacter[] = useMemo(
-    () => lesson?.vowel_review ?? [],
-    [lesson]
-  );
+  // Lookup map for revisiting mnemonics during feedback or completion
+  const charLookup = useMemo(() => {
+    const map = new Map<string, KanaCourseCharacter>();
+    if (!lesson) return map;
+    for (const c of lesson.characters) map.set(c.kana, c);
+    for (const c of lesson.vowel_review ?? []) {
+      if (!map.has(c.kana)) map.set(c.kana, c);
+    }
+    return map;
+  }, [lesson]);
 
-  const steps = useMemo(() => {
+  // Build the exact alternating Teach -> Questions -> Teach -> Questions slide deck
+  const slides: LessonSlide[] = useMemo(() => {
     if (!lesson) return [];
+    const list: LessonSlide[] = [];
+
     if (lesson.is_vocab_unit) {
-      return [
-        { id: "vocab" as LessonStepId, label: "1. Words" },
-        { id: "quiz" as LessonStepId, label: "2. Final Review" },
-      ];
+      list.push({
+        key: "vocab-unit-teach",
+        phase: "vocab",
+        phaseLabel: "Vocabulary Unit",
+        type: "vocab_teach",
+      });
+      lesson.assessment_questions.forEach((ex, i) => {
+        list.push({
+          key: `final-${ex.id}-${i}`,
+          phase: "final",
+          phaseLabel: `Final Review (${i + 1}/${lesson.assessment_questions.length})`,
+          type: "final_quiz",
+          exercise: ex,
+          qNum: i + 1,
+          qTotal: lesson.assessment_questions.length,
+        });
+      });
+      list.push({
+        key: "complete",
+        phase: "complete",
+        phaseLabel: "Lesson Complete",
+        type: "complete",
+      });
+      return list;
     }
-    const list: Array<{ id: LessonStepId; label: string }> = [
-      { id: "vowels", label: "1. Vowels" },
-      { id: "group1", label: `2. First ${group1Chars.length}` },
-    ];
-    if (group2Chars.length > 0) {
-      list.push({ id: "group2", label: `3. Next ${group2Chars.length}` });
+
+    // Step 1: Previous-lesson review (3Q for Lesson 2+) OR 5-vowel warm-up (Lesson 1)
+    const prevQs = lesson.prev_review_questions ?? [];
+    if (prevQs.length > 0) {
+      prevQs.forEach((ex, i) => {
+        list.push({
+          key: `prev-${ex.id}-${i}`,
+          phase: "review",
+          phaseLabel: `Warm-Up Review (${i + 1}/${prevQs.length})`,
+          type: "prev_review_quiz",
+          exercise: ex,
+          qNum: i + 1,
+          qTotal: prevQs.length,
+        });
+      });
+    } else if ((lesson.vowel_review ?? []).length > 0) {
+      list.push({
+        key: "vowel-warmup",
+        phase: "review",
+        phaseLabel: "Vowel Warm-Up",
+        type: "vowel_warmup",
+        vowels: lesson.vowel_review ?? [],
+      });
     }
+
+    // Steps 2..N: Teach 1 kana -> 1-2 immediate questions -> Teach next kana -> ...
+    const charSteps =
+      lesson.char_steps && lesson.char_steps.length > 0
+        ? lesson.char_steps
+        : lesson.characters.map((character) => ({ character, questions: [] }));
+
+    const totalChars = charSteps.length;
+    charSteps.forEach((stepItem, idx) => {
+      const groupLabel =
+        totalChars <= 5
+          ? `New Kana ${idx + 1} of ${totalChars}`
+          : idx < 5
+            ? `Group 1 · Kana ${idx + 1} of ${totalChars}`
+            : `Group 2 · Kana ${idx + 1} of ${totalChars}`;
+
+      list.push({
+        key: `teach-${stepItem.character.kana}-${idx}`,
+        phase: "teach",
+        phaseLabel: `Learn ${stepItem.character.kana} (${idx + 1}/${totalChars})`,
+        type: "char_teach",
+        character: stepItem.character,
+        charIndex: idx,
+        charTotal: totalChars,
+        groupLabel,
+      });
+
+      stepItem.questions.forEach((ex, qi) => {
+        list.push({
+          key: `charq-${stepItem.character.kana}-${ex.id}-${qi}`,
+          phase: "teach",
+          phaseLabel: `Practice ${stepItem.character.kana} (${qi + 1}/${stepItem.questions.length})`,
+          type: "char_quiz",
+          character: stepItem.character,
+          exercise: ex,
+          qNum: qi + 1,
+          qTotal: stepItem.questions.length,
+          charIndex: idx,
+          charTotal: totalChars,
+        });
+      });
+    });
+
+    // Step: 3 Simple Vocabulary Words + 1 Vocabulary Recognition Question
     if (lesson.vocab.length > 0) {
       list.push({
-        id: "vocab",
-        label: `${list.length + 1}. Vocab (${lesson.vocab.length})`,
+        key: "vocab-teach",
+        phase: "vocab",
+        phaseLabel: `Vocabulary (${lesson.vocab.length} words)`,
+        type: "vocab_teach",
       });
+      const vq = lesson.vocab_exercises[0];
+      if (vq) {
+        list.push({
+          key: `vocab-quiz-${vq.id}`,
+          phase: "vocab",
+          phaseLabel: "Vocabulary Check",
+          type: "vocab_quiz",
+          exercise: vq,
+        });
+      }
     }
-    list.push({ id: "quiz", label: `${list.length + 1}. Final Quiz` });
+
+    // Final 6 Randomized Kana Questions
+    const finalQs = lesson.assessment_questions;
+    finalQs.forEach((ex, i) => {
+      list.push({
+        key: `final-${ex.id}-${i}`,
+        phase: "final",
+        phaseLabel: `Final Review (${i + 1}/${finalQs.length})`,
+        type: "final_quiz",
+        exercise: ex,
+        qNum: i + 1,
+        qTotal: finalQs.length,
+      });
+    });
+
+    list.push({
+      key: "complete",
+      phase: "complete",
+      phaseLabel: "Lesson Complete",
+      type: "complete",
+    });
+
     return list;
-  }, [lesson, group1Chars.length, group2Chars.length]);
+  }, [lesson]);
 
-  const g1AllViewed =
-    Boolean(lesson?.completed) || g1Viewed.length >= Math.max(1, group1Chars.length);
-  const g2AllViewed =
-    group2Chars.length === 0 ||
-    Boolean(lesson?.completed) ||
-    g2Viewed.length >= group2Chars.length;
+  const currentSlide = slides[slideIdx];
+  const progressPct =
+    slides.length > 1
+      ? Math.min(100, Math.round((slideIdx / (slides.length - 1)) * 100))
+      : 0;
 
-  function selectG1Char(idx: number) {
-    setG1CharIdx(idx);
-    setG1Viewed((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
-  }
-
-  function selectG2Char(idx: number) {
-    setG2CharIdx(idx);
-    setG2Viewed((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
-  }
-
-  async function handleCheckGroupPractice(
-    group: 1 | 2,
-    ex: KanaExercise,
-    answer: string
-  ) {
+  async function saveLessonCompletion(correctCount: number) {
     if (!lesson) return;
-    const isBusy = group === 1 ? g1Busy : g2Busy;
-    const hasFb = group === 1 ? g1Feedback : g2Feedback;
-    if (isBusy || hasFb) return;
-    if (group === 1) setG1Busy(true);
-    else setG2Busy(true);
-    try {
-      const res = await checkKanaPracticeAnswer(validScript, lesson.slug, {
-        exercise_id: ex.id,
-        kind: ex.kind,
-        target_kana: ex.target_kana,
-        user_answer: answer,
-      });
-      if (group === 1) setG1Feedback(res);
-      else setG2Feedback(res);
-      speakKana(ex.audio_text, ex.is_vocab);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not check answer");
-    } finally {
-      if (group === 1) setG1Busy(false);
-      else setG2Busy(false);
-    }
-  }
-
-  function advanceGroupPractice(group: 1 | 2) {
-    if (!lesson) return;
-    if (group === 1) {
-      setG1Feedback(null);
-      if (g1PracIdx + 1 < group1Practice.length) {
-        setG1PracIdx((i) => i + 1);
-      } else if (group2Chars.length > 0) {
-        setStep("group2");
-        setG2Sub("teach");
-        setG2CharIdx(0);
-      } else if (lesson.vocab.length > 0) {
-        setStep("vocab");
-      } else {
-        setStep("quiz");
-      }
-    } else {
-      setG2Feedback(null);
-      if (g2PracIdx + 1 < group2Practice.length) {
-        setG2PracIdx((i) => i + 1);
-      } else if (lesson.vocab.length > 0) {
-        setStep("vocab");
-      } else {
-        setStep("quiz");
-      }
-    }
-  }
-
-  async function handleQuizAnswer(answer: string) {
-    if (!lesson || quizBusy || quizFeedback) return;
-    const q = lesson.assessment_questions[quizIdx];
-    if (!q) return;
-    setQuizBusy(true);
-    try {
-      const res = await checkKanaPracticeAnswer(validScript, lesson.slug, {
-        exercise_id: q.id,
-        kind: q.kind,
-        target_kana: q.target_kana,
-        user_answer: answer,
-      });
-      setQuizFeedback(res);
-      if (res.is_correct) setQuizCorrect((c) => c + 1);
-      speakKana(q.audio_text, q.is_vocab);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not check answer");
-    } finally {
-      setQuizBusy(false);
-    }
-  }
-
-  async function advanceQuiz() {
-    if (!lesson) return;
-    setQuizFeedback(null);
-    const total = lesson.assessment_questions.length;
-    if (quizIdx + 1 < total) {
-      setQuizIdx((i) => i + 1);
-      return;
-    }
-    setQuizFinished(true);
     setCompleting(true);
     try {
-      const score = total > 0 ? Math.round((quizCorrect / total) * 100) : 100;
+      const total = lesson.assessment_questions.length;
+      const score = total > 0 ? Math.round((correctCount / total) * 100) : 100;
       const res = await completeKanaCourseLesson(validScript, lesson.slug, score);
       setCompleteResult(res);
       setLesson((prev) =>
         prev
-          ? { ...prev, completed: true, status: "completed", best_score: res.best_score }
+          ? {
+              ...prev,
+              completed: true,
+              status: "completed",
+              best_score: res.best_score,
+            }
           : prev
       );
     } catch (err) {
@@ -282,224 +343,162 @@ export function KanaCourseLessonPage() {
     }
   }
 
-  function renderTeachGroup(
-    groupNum: 1 | 2,
-    chars: KanaCourseCharacter[],
-    activeIdx: number,
-    viewed: number[],
-    onSelect: (idx: number) => void,
-    allViewed: boolean,
-    onStartPractice: () => void
-  ) {
-    const ch = chars[activeIdx];
-    if (!ch) return null;
-    const stepLabel =
-      groupNum === 1
-        ? `Step 2 · First ${chars.length} New Kana`
-        : `Step 3 · Next ${chars.length} New Kana`;
-    return (
-      <Card tone="ivory" className="p-4 sm:p-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Badge tone="dusty">{stepLabel}</Badge>
-          <span className="text-[11px] font-bold text-ink-muted">
-            {viewed.length} / {chars.length} viewed
-          </span>
-        </div>
-
-        {/* Character Pills */}
-        <div className="mb-4 flex flex-wrap gap-1.5">
-          {chars.map((item, idx) => {
-            const isSeen = viewed.includes(idx);
-            return (
-              <button
-                key={item.kana}
-                type="button"
-                onClick={() => onSelect(idx)}
-                className={`min-h-[42px] min-w-[44px] rounded-xl border px-3 font-jp text-lg font-extrabold transition ${
-                  idx === activeIdx
-                    ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
-                    : isSeen
-                      ? "border-sage/70 bg-sage-soft/60 text-ink-heading"
-                      : "border-warmgray bg-cream text-ink-secondary hover:bg-bluejp-pale"
-                }`}
-              >
-                {item.kana}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Prominent Character + Audio */}
-        <div className="flex flex-col items-center rounded-2xl border border-bluejp-soft bg-bluejp-pale/50 px-4 py-4 text-center sm:py-6">
-          <span className="font-jp text-6xl font-extrabold leading-none text-ink-heading sm:text-8xl">
-            {ch.kana}
-          </span>
-          {showRomaji && (
-            <span className="mt-2.5 rounded-full border border-dusty-border bg-ivory px-4 py-0.5 text-base font-extrabold text-ink-heading sm:text-lg">
-              {ch.romaji}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => speakKana(ch.kana, false)}
-            className={`mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 text-sm font-extrabold text-ink-heading shadow-sm transition ${
-              audioState.isPlaying && audioState.activeText === ch.kana
-                ? "border-slatejp bg-dusty"
-                : "border-slatejp/40 bg-ivory hover:bg-cream"
-            }`}
-          >
-            {audioState.isLoading && audioState.activeText === ch.kana
-              ? "🔊 Loading..."
-              : audioState.isPlaying && audioState.activeText === ch.kana
-                ? "🔊 Playing..."
-                : "🔊 Listen"}
-          </button>
-          {audioState.error && (
-            <p className="mt-2 text-xs font-semibold text-ink-secondary">
-              {audioState.error}
-            </p>
-          )}
-        </div>
-
-        {/* Concise Pronunciation & Visual Recognition Tip */}
-        <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
-          <div className="rounded-2xl border border-warmgray bg-cream p-3">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-dusty-deep">
-              Pronunciation
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-heading sm:text-sm">
-              {ch.sound_tip}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-warmgray bg-cream p-3">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-dusty-deep">
-              Visual Shape Tip
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-heading sm:text-sm">
-              {ch.mnemonic}
-            </p>
-          </div>
-        </div>
-
-        {ch.lookalikes.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-warmgray bg-cream px-3 py-2.5">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-dusty-deep">
-              Compare:
-            </span>
-            <span className="rounded-lg border border-slatejp bg-bluejp-pale px-2.5 py-0.5 font-jp text-lg font-extrabold text-ink-heading">
-              {ch.kana}
-            </span>
-            <span className="text-xs font-bold text-ink-muted">vs</span>
-            {ch.lookalikes.map((la) => (
-              <button
-                key={la}
-                type="button"
-                onClick={() => speakKana(la, false)}
-                className="min-h-[36px] rounded-lg border border-warmgray bg-ivory px-2.5 py-0.5 font-jp text-lg font-bold text-ink-heading hover:bg-bluejp-pale"
-              >
-                {la} 🔊
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <Button
-            variant="outline"
-            disabled={activeIdx === 0}
-            onClick={() => onSelect(Math.max(0, activeIdx - 1))}
-          >
-            ← Prev
-          </Button>
-          {activeIdx + 1 < chars.length ? (
-            <Button onClick={() => onSelect(activeIdx + 1)}>
-              Next Kana →
-            </Button>
-          ) : (
-            <Button disabled={!allViewed} onClick={onStartPractice}>
-              {allViewed
-                ? `Practice These ${chars.length} Kana →`
-                : `View All ${chars.length} First`}
-            </Button>
-          )}
-        </div>
-      </Card>
-    );
+  function goToSlide(nextIdx: number, updatedFinalCorrect?: number) {
+    setFeedback(null);
+    setSelectedOption(null);
+    setShowHintMnemonic(false);
+    const bounded = Math.max(0, Math.min(slides.length - 1, nextIdx));
+    setSlideIdx(bounded);
+    const target = slides[bounded];
+    if (target?.type === "complete") {
+      void saveLessonCompletion(updatedFinalCorrect ?? finalCorrect);
+    }
   }
 
-  function renderPracticeExercise(
-    badgeLabel: string,
+  async function handleAnswer(ex: KanaExercise, option: string) {
+    if (!lesson || busy || feedback) return;
+    setBusy(true);
+    setSelectedOption(option);
+    try {
+      const res = await checkKanaPracticeAnswer(validScript, lesson.slug, {
+        exercise_id: ex.id,
+        kind: ex.kind,
+        target_kana: ex.target_kana,
+        user_answer: option,
+      });
+      setFeedback(res);
+      if (currentSlide?.type === "final_quiz" && res.is_correct) {
+        setFinalCorrect((c) => c + 1);
+      }
+      speakKana(ex.audio_text, ex.is_vocab);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not check answer");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function jumpToFinalReview() {
+    const firstFinalIdx = slides.findIndex((s) => s.type === "final_quiz");
+    if (firstFinalIdx >= 0) {
+      setFinalCorrect(0);
+      setCompleteResult(null);
+      goToSlide(firstFinalIdx, 0);
+    }
+  }
+
+  function renderQuizCard(
+    badgeText: string,
+    subLabel: string,
     ex: KanaExercise,
-    idx: number,
-    total: number,
-    feedback: KanaPracticeCheckResult | null,
-    busy: boolean,
-    onAnswer: (opt: string) => void,
-    onNext: () => void,
-    nextLabel: string
+    options: {
+      allowPreAnswerMnemonic?: KanaCourseCharacter;
+      allowPostAnswerMnemonic?: KanaCourseCharacter | undefined;
+      nextLabel: string;
+    }
   ) {
+    const isKanaOptions =
+      ex.kind === "audio_to_kana" ||
+      ex.kind === "sound_to_kana" ||
+      ex.kind === "lookalike_pick";
+
+    const hintChar =
+      options.allowPreAnswerMnemonic ??
+      (feedback ? options.allowPostAnswerMnemonic : undefined);
+
     return (
       <Card tone="ivory" className="space-y-4 p-4 sm:p-6">
         <div className="flex items-center justify-between gap-2">
-          <Badge tone="dusty">
-            {badgeLabel} · {idx + 1} / {total}
-          </Badge>
-          <span className="text-xs font-bold text-ink-secondary">
-            Kana Recognition
-          </span>
+          <Badge tone="dusty">{badgeText}</Badge>
+          <span className="text-xs font-bold text-ink-secondary">{subLabel}</span>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full bg-cream">
-          <div
-            className="h-full rounded-full bg-dusty transition-all"
-            style={{
-              width: `${Math.round(((idx + (feedback ? 1 : 0)) / Math.max(1, total)) * 100)}%`,
-            }}
-          />
-        </div>
-
-        <p className="text-center text-base font-extrabold text-ink-heading">
+        <p className="text-center text-base font-extrabold text-ink-heading sm:text-lg">
           {showRomaji ? ex.prompt : ex.prompt_without_romaji}
         </p>
 
+        {/* Prompt Display + Audio */}
         <div className="flex flex-col items-center gap-2.5">
           {(ex.kind === "kana_to_sound" || ex.kind === "vocab_read") && (
             <div className="rounded-2xl border border-bluejp-soft bg-bluejp-pale/60 px-7 py-3.5 font-jp text-6xl font-extrabold text-ink-heading">
               {ex.target_kana}
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => speakKana(ex.audio_text, ex.is_vocab)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-dusty-border bg-cream px-5 text-sm font-extrabold text-ink-heading hover:bg-bluejp-pale"
-          >
-            {audioState.isLoading && audioState.activeText === ex.audio_text
-              ? "🔊 Loading..."
-              : audioState.isPlaying && audioState.activeText === ex.audio_text
-                ? "🔊 Playing..."
-                : "🔊 Listen"}
-          </button>
+
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => speakKana(ex.audio_text, ex.is_vocab)}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 text-sm font-extrabold text-ink-heading shadow-sm transition ${
+                audioState.isPlaying && audioState.activeText === ex.audio_text
+                  ? "border-slatejp bg-dusty"
+                  : "border-dusty-border bg-cream hover:bg-bluejp-pale"
+              }`}
+            >
+              {audioState.isLoading && audioState.activeText === ex.audio_text
+                ? "🔊 Loading..."
+                : audioState.isPlaying && audioState.activeText === ex.audio_text
+                  ? "🔊 Playing..."
+                  : "🔊 Listen"}
+            </button>
+
+            {/* Optional mnemonic hint toggle:
+                - Available during immediate char_quiz practice (pre-answer)
+                - Hidden by default during prev_review & final_quiz (only available after answering) */}
+            {hintChar && (
+              <button
+                type="button"
+                onClick={() => setShowHintMnemonic((v) => !v)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-warmgray bg-cream px-3.5 text-xs font-extrabold text-ink-secondary transition hover:border-slatejp hover:text-ink-heading"
+              >
+                {showHintMnemonic ? "Hide Mnemonic" : "💡 Mnemonic Hint"}
+              </button>
+            )}
+          </div>
         </div>
 
+        {/* Collapsible Mnemonic Reminder Card */}
+        {hintChar && showHintMnemonic && (
+          <div className="flex items-center gap-3 rounded-2xl border border-bluejp-soft bg-cream p-3">
+            <KanaMnemonicIllustration kana={hintChar.kana} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-dusty-deep">
+                Memory Cue · {hintChar.kana}
+                {showRomaji ? ` (${hintChar.romaji})` : ""}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-ink-heading">
+                {hintChar.mnemonic}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Answer Options Grid */}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
           {ex.options.map((opt) => {
             const isCorrectOpt = feedback && opt === feedback.expected_answer;
+            const isWrongPicked =
+              feedback &&
+              !feedback.is_correct &&
+              selectedOption === opt &&
+              opt !== feedback.expected_answer;
+
             return (
               <button
                 key={opt}
                 type="button"
                 disabled={Boolean(feedback) || busy}
-                onClick={() => onAnswer(opt)}
-                className={`min-h-[54px] rounded-2xl border px-3 py-2.5 text-center transition ${
-                  ex.kind === "audio_to_kana" ||
-                  ex.kind === "sound_to_kana" ||
-                  ex.kind === "lookalike_pick"
-                    ? "font-jp text-2xl font-extrabold"
+                onClick={() => void handleAnswer(ex, opt)}
+                className={`min-h-[56px] rounded-2xl border px-3 py-2.5 text-center transition ${
+                  isKanaOptions
+                    ? "font-jp text-2xl font-extrabold sm:text-3xl"
                     : "text-base font-extrabold"
                 } ${
                   isCorrectOpt
                     ? "border-sage bg-sage-soft text-ink-heading"
-                    : "border-warmgray bg-cream text-ink-heading hover:border-slatejp hover:bg-bluejp-pale"
+                    : isWrongPicked
+                      ? "border-terracotta bg-terracotta-soft text-ink-heading"
+                      : "border-warmgray bg-cream text-ink-heading hover:border-slatejp hover:bg-bluejp-pale"
                 }`}
               >
                 {opt}
@@ -508,6 +507,7 @@ export function KanaCourseLessonPage() {
           })}
         </div>
 
+        {/* Immediate Feedback Banner */}
         {feedback && (
           <div
             className={`rounded-2xl border p-3.5 ${
@@ -519,13 +519,15 @@ export function KanaCourseLessonPage() {
             <p className="text-sm font-extrabold text-ink-heading">
               {feedback.is_correct
                 ? "Correct!"
-                : `Answer: ${feedback.expected_answer}`}
+                : `Not quite — Answer: ${feedback.expected_answer}`}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
               {feedback.explanation}
             </p>
             <div className="mt-3 flex justify-end">
-              <Button onClick={onNext}>{nextLabel}</Button>
+              <Button onClick={() => goToSlide(slideIdx + 1)}>
+                {options.nextLabel}
+              </Button>
             </div>
           </div>
         )}
@@ -535,6 +537,7 @@ export function KanaCourseLessonPage() {
 
   return (
     <div className="min-h-dvh-safe bg-cream pb-safe text-ink">
+      {/* Compact Sticky Header with Single Lesson Progress Bar */}
       <header className="sticky top-0 z-20 border-b border-warmgray bg-ivory/95 pt-safe backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
           <Link
@@ -545,7 +548,9 @@ export function KanaCourseLessonPage() {
           </Link>
 
           <p className="min-w-0 flex-1 truncate text-center text-xs font-extrabold text-ink-heading sm:text-sm">
-            {lesson ? `Lesson ${lesson.lesson_number}: ${lesson.title}` : `${scriptLabel} Lesson`}
+            {lesson
+              ? `Lesson ${lesson.lesson_number}: ${lesson.title}`
+              : `${scriptLabel} Lesson`}
           </p>
 
           <button
@@ -561,25 +566,18 @@ export function KanaCourseLessonPage() {
           </button>
         </div>
 
-        {lesson && (
-          <div className="mx-auto flex max-w-3xl items-center gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4">
-            {steps.map((s) => {
-              const isActive = step === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setStep(s.id)}
-                  className={`min-h-[32px] shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                    isActive
-                      ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
-                      : "border-warmgray bg-cream text-ink-secondary hover:bg-bluejp-pale"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              );
-            })}
+        {lesson && currentSlide && (
+          <div className="mx-auto max-w-3xl px-3 pb-2.5 sm:px-4">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-ink-secondary">
+              <span>{currentSlide.phaseLabel}</span>
+              <span>{progressPct}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-cream">
+              <div
+                className="h-full rounded-full bg-dusty transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
         )}
       </header>
@@ -604,30 +602,30 @@ export function KanaCourseLessonPage() {
           </Card>
         )}
 
-        {loading || !lesson ? (
+        {loading || !lesson || !currentSlide ? (
           <LoadingState message={`Loading ${scriptLabel} lesson...`} />
         ) : (
           <>
-            {/* STEP 1: QUICK VOWEL REVIEW */}
-            {step === "vowels" && (
+            {/* LESSON 1: QUICK 5-VOWEL WARM-UP */}
+            {currentSlide.type === "vowel_warmup" && (
               <Card tone="ivory" className="space-y-4 p-4 sm:p-6">
                 <div>
-                  <Badge tone="sage">Step 1 · Quick Vowel Review</Badge>
+                  <Badge tone="sage">Step 1 · Quick Vowel Warm-Up</Badge>
                   <h2 className="mt-2 text-lg font-extrabold text-ink-heading sm:text-xl">
-                    Warm Up: {scriptLabel} Vowels
+                    Meet the 5 {scriptLabel} Vowels
                   </h2>
                   <p className="mt-0.5 text-xs text-ink-secondary sm:text-sm">
-                    Tap each vowel to hear its crisp Japanese sound before learning today&apos;s new kana.
+                    Every Japanese syllable builds on these 5 pure vowel sounds. Tap each one to hear it, then we&apos;ll learn and practice them one by one.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-5 gap-2 sm:gap-3">
-                  {vowelReview.map((v) => (
+                  {currentSlide.vowels.map((v) => (
                     <button
                       key={v.kana}
                       type="button"
                       onClick={() => speakKana(v.kana, false)}
-                      className={`flex min-h-[88px] flex-col items-center justify-center rounded-2xl border p-2 text-center transition ${
+                      className={`flex min-h-[86px] flex-col items-center justify-center rounded-2xl border p-2 text-center transition ${
                         audioState.isPlaying && audioState.activeText === v.kana
                           ? "border-slatejp bg-dusty shadow-sm"
                           : "border-bluejp-soft bg-cream hover:border-slatejp hover:bg-bluejp-pale"
@@ -647,103 +645,184 @@ export function KanaCourseLessonPage() {
                 </div>
 
                 <div className="flex justify-end pt-1">
-                  <Button
-                    onClick={() => {
-                      setStep("group1");
-                      setG1Sub("teach");
-                      setG1CharIdx(0);
-                    }}
-                  >
-                    Start Step 2: Learn First {group1Chars.length} Kana →
+                  <Button onClick={() => goToSlide(slideIdx + 1)}>
+                    Start Learning Kana →
                   </Button>
                 </div>
               </Card>
             )}
 
-            {/* STEP 2: FIRST 5 NEW KANA + SHORT RECOGNITION PRACTICE */}
-            {step === "group1" &&
-              (g1Sub === "teach"
-                ? renderTeachGroup(
-                    1,
-                    group1Chars,
-                    g1CharIdx,
-                    g1Viewed,
-                    selectG1Char,
-                    g1AllViewed,
-                    () => {
-                      setG1Sub("practice");
-                      setG1PracIdx(0);
-                      setG1Feedback(null);
-                    }
-                  )
-                : group1Practice[g1PracIdx] &&
-                  renderPracticeExercise(
-                    "Step 2 Practice",
-                    group1Practice[g1PracIdx],
-                    g1PracIdx,
-                    group1Practice.length,
-                    g1Feedback,
-                    g1Busy,
-                    (opt) =>
-                      void handleCheckGroupPractice(1, group1Practice[g1PracIdx], opt),
-                    () => advanceGroupPractice(1),
-                    g1PracIdx + 1 < group1Practice.length
+            {/* LESSON 2+: 3 RANDOMIZED PREVIOUS-LESSON REVIEW QUESTIONS (MNEMONICS HIDDEN) */}
+            {currentSlide.type === "prev_review_quiz" &&
+              renderQuizCard(
+                `Warm-Up Review · ${currentSlide.qNum} / ${currentSlide.qTotal}`,
+                "Previous Lesson Recall",
+                currentSlide.exercise,
+                {
+                  allowPostAnswerMnemonic: charLookup.get(
+                    currentSlide.exercise.target_kana
+                  ),
+                  nextLabel:
+                    currentSlide.qNum < currentSlide.qTotal
+                      ? "Next Review Question →"
+                      : "Start New Kana →",
+                }
+              )}
+
+            {/* TEACH SINGLE CHARACTER (WITH COLORFUL MNEMONIC ILLUSTRATION) */}
+            {currentSlide.type === "char_teach" && (
+              <Card tone="ivory" className="space-y-4 p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="dusty">{currentSlide.groupLabel}</Badge>
+                  <span className="text-xs font-bold text-ink-muted">
+                    Learn, then practice immediately
+                  </span>
+                </div>
+
+                {/* Prominent Kana + Colorful Mnemonic Illustration Side by Side */}
+                <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-bluejp-soft bg-bluejp-pale/45 px-4 py-4 sm:flex-row sm:gap-8 sm:py-6">
+                  <div className="flex flex-col items-center text-center">
+                    <span className="font-jp text-7xl font-extrabold leading-none text-ink-heading sm:text-8xl">
+                      {currentSlide.character.kana}
+                    </span>
+                    {showRomaji && (
+                      <span className="mt-2.5 rounded-full border border-dusty-border bg-ivory px-4 py-0.5 text-base font-extrabold text-ink-heading sm:text-lg">
+                        {currentSlide.character.romaji}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => speakKana(currentSlide.character.kana, false)}
+                      className={`mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-5 text-sm font-extrabold text-ink-heading shadow-sm transition ${
+                        audioState.isPlaying &&
+                        audioState.activeText === currentSlide.character.kana
+                          ? "border-slatejp bg-dusty"
+                          : "border-slatejp/40 bg-ivory hover:bg-cream"
+                      }`}
+                    >
+                      {audioState.isLoading &&
+                      audioState.activeText === currentSlide.character.kana
+                        ? "🔊 Loading..."
+                        : audioState.isPlaying &&
+                            audioState.activeText === currentSlide.character.kana
+                          ? "🔊 Playing..."
+                          : "🔊 Listen"}
+                    </button>
+                  </div>
+
+                  {/* Original Colorful Mnemonic Illustration */}
+                  <div className="flex flex-col items-center">
+                    <KanaMnemonicIllustration
+                      kana={currentSlide.character.kana}
+                      size="md"
+                    />
+                  </div>
+                </div>
+
+                {audioState.error && (
+                  <p className="text-center text-xs font-semibold text-ink-secondary">
+                    {audioState.error}
+                  </p>
+                )}
+
+                {/* Mnemonic & Pronunciation Cards */}
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-warmgray bg-cream p-3.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-dusty-deep">
+                      Visual Mnemonic
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-heading sm:text-sm">
+                      {currentSlide.character.mnemonic}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-warmgray bg-cream p-3.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-dusty-deep">
+                      Pronunciation
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-heading sm:text-sm">
+                      {currentSlide.character.sound_tip}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Lookalikes Comparison */}
+                {currentSlide.character.lookalikes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-warmgray bg-cream px-3 py-2.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-dusty-deep">
+                      Watch out:
+                    </span>
+                    <span className="rounded-lg border border-slatejp bg-bluejp-pale px-2.5 py-0.5 font-jp text-lg font-extrabold text-ink-heading">
+                      {currentSlide.character.kana}
+                    </span>
+                    <span className="text-xs font-bold text-ink-muted">vs</span>
+                    {currentSlide.character.lookalikes.map((la) => (
+                      <button
+                        key={la}
+                        type="button"
+                        onClick={() => speakKana(la, false)}
+                        className="min-h-[36px] rounded-lg border border-warmgray bg-ivory px-2.5 py-0.5 font-jp text-lg font-bold text-ink-heading hover:bg-bluejp-pale"
+                      >
+                        {la} 🔊
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  {slideIdx > 0 ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => goToSlide(slideIdx - 1)}
+                    >
+                      ← Back
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <Button onClick={() => goToSlide(slideIdx + 1)}>
+                    Practice {currentSlide.character.kana} →
+                  </Button>
+                </div>
+              </Card>
+            )}
+
+            {/* IMMEDIATE 1-2 QUESTIONS FOR THE JUST-TAUGHT CHARACTER */}
+            {currentSlide.type === "char_quiz" &&
+              renderQuizCard(
+                `Quick Check · ${currentSlide.character.kana} (${currentSlide.qNum}/${currentSlide.qTotal})`,
+                `Kana ${currentSlide.charIndex + 1} of ${currentSlide.charTotal}`,
+                currentSlide.exercise,
+                {
+                  allowPreAnswerMnemonic: currentSlide.character,
+                  allowPostAnswerMnemonic: currentSlide.character,
+                  nextLabel:
+                    currentSlide.qNum < currentSlide.qTotal
                       ? "Next Question →"
-                      : group2Chars.length > 0
-                        ? `Continue to Step 3: Next ${group2Chars.length} Kana →`
+                      : currentSlide.charIndex + 1 < currentSlide.charTotal
+                        ? "Next New Kana →"
                         : lesson.vocab.length > 0
-                          ? "Continue to Step 4: Vocabulary →"
-                          : "Continue to Final Kana Quiz →"
-                  ))}
+                          ? "Continue to Vocabulary →"
+                          : "Start Final 6Q Review →",
+                }
+              )}
 
-            {/* STEP 3: NEXT 5 NEW KANA + SHORT RECOGNITION PRACTICE */}
-            {step === "group2" &&
-              (g2Sub === "teach"
-                ? renderTeachGroup(
-                    2,
-                    group2Chars,
-                    g2CharIdx,
-                    g2Viewed,
-                    selectG2Char,
-                    g2AllViewed,
-                    () => {
-                      setG2Sub("practice");
-                      setG2PracIdx(0);
-                      setG2Feedback(null);
-                    }
-                  )
-                : group2Practice[g2PracIdx] &&
-                  renderPracticeExercise(
-                    "Step 3 Practice",
-                    group2Practice[g2PracIdx],
-                    g2PracIdx,
-                    group2Practice.length,
-                    g2Feedback,
-                    g2Busy,
-                    (opt) =>
-                      void handleCheckGroupPractice(2, group2Practice[g2PracIdx], opt),
-                    () => advanceGroupPractice(2),
-                    g2PracIdx + 1 < group2Practice.length
-                      ? "Next Question →"
-                      : lesson.vocab.length > 0
-                        ? "Continue to Step 4: Vocabulary →"
-                        : "Continue to Final Kana Quiz →"
-                  ))}
-
-            {/* STEP 4: VOCABULARY PRACTICE (MAX 3 TAUGHT-KANA WORDS) */}
-            {step === "vocab" && (
+            {/* VOCABULARY TEACH (3 SIMPLE WORDS USING ONLY LEARNED KANA) */}
+            {currentSlide.type === "vocab_teach" && (
               <Card tone="ivory" className="space-y-4 p-4 sm:p-6">
                 <div>
                   <Badge tone="sage">
                     {lesson.is_vocab_unit
                       ? "Final Vocabulary Unit"
-                      : "Step 4 · Vocabulary Practice"}
+                      : "Quick Vocabulary"}
                   </Badge>
                   <h2 className="mt-2 text-lg font-extrabold text-ink-heading sm:text-xl">
                     {lesson.is_vocab_unit
                       ? `Read ${lesson.vocab.length} Everyday ${scriptLabel} Words`
-                      : `${lesson.vocab.length} Simple Words Using Only Your Learned Kana`}
+                      : `${lesson.vocab.length} Simple Words Using Your Learned Kana`}
                   </h2>
+                  <p className="mt-0.5 text-xs text-ink-secondary sm:text-sm">
+                    Tap the speaker to hear each word read naturally.
+                  </p>
                 </div>
 
                 <div className="grid gap-2.5 sm:grid-cols-3">
@@ -785,63 +864,86 @@ export function KanaCourseLessonPage() {
                 </div>
 
                 <div className="flex justify-end pt-1">
-                  <Button
-                    onClick={() => {
-                      setStep("quiz");
-                      setQuizIdx(0);
-                      setQuizFeedback(null);
-                      setQuizCorrect(0);
-                      setQuizFinished(false);
-                    }}
-                  >
-                    Start Step 5: Final Kana Quiz ({lesson.assessment_questions.length}Q) →
+                  <Button onClick={() => goToSlide(slideIdx + 1)}>
+                    {lesson.is_vocab_unit
+                      ? `Start Final Review (${lesson.assessment_questions.length}Q) →`
+                      : lesson.vocab_exercises.length > 0
+                        ? "Quick Vocabulary Question →"
+                        : `Start Final Review (${lesson.assessment_questions.length}Q) →`}
                   </Button>
                 </div>
               </Card>
             )}
 
-            {/* STEP 5: FINAL KANA QUIZ (5-8 RANDOMIZED QUESTIONS) */}
-            {step === "quiz" && (
-              <>
-                {!quizFinished && lesson.assessment_questions[quizIdx] ? (
-                  renderPracticeExercise(
-                    "Step 5 · Final Kana Quiz",
-                    lesson.assessment_questions[quizIdx],
-                    quizIdx,
-                    lesson.assessment_questions.length,
-                    quizFeedback,
-                    quizBusy,
-                    (opt) => void handleQuizAnswer(opt),
-                    () => void advanceQuiz(),
-                    quizIdx + 1 < lesson.assessment_questions.length
+            {/* 1 SHORT VOCABULARY RECOGNITION QUESTION */}
+            {currentSlide.type === "vocab_quiz" &&
+              renderQuizCard(
+                "Vocabulary Check",
+                "1 Quick Question",
+                currentSlide.exercise,
+                {
+                  nextLabel: `Start Final Review (${lesson.assessment_questions.length}Q) →`,
+                }
+              )}
+
+            {/* FINAL 6 RANDOMIZED KANA QUESTIONS (MNEMONICS HIDDEN BY DEFAULT) */}
+            {currentSlide.type === "final_quiz" &&
+              renderQuizCard(
+                `Final Review · ${currentSlide.qNum} / ${currentSlide.qTotal}`,
+                "Independent Recall",
+                currentSlide.exercise,
+                {
+                  allowPostAnswerMnemonic: charLookup.get(
+                    currentSlide.exercise.target_kana
+                  ),
+                  nextLabel:
+                    currentSlide.qNum < currentSlide.qTotal
                       ? "Next Question →"
                       : completing
                         ? "Saving Progress..."
-                        : "Finish Lesson →"
-                  )
-                ) : (
-                  <Card tone="ivory" className="space-y-4 p-4 sm:p-6">
-                    <div className="rounded-2xl border border-sage bg-sage-soft p-5 text-center">
-                      <Badge tone="sage">Lesson {lesson.lesson_number} Complete!</Badge>
-                      <h2 className="mt-2 text-2xl font-extrabold text-ink-heading">
-                        Final Kana Quiz: {quizCorrect} /{" "}
-                        {lesson.assessment_questions.length} Correct
-                      </h2>
-                      {completeResult && completeResult.xp_gained > 0 && (
-                        <p className="mt-1 text-sm font-bold text-ink-secondary">
-                          +{completeResult.xp_gained} XP earned · Progress saved
-                        </p>
-                      )}
-                    </div>
+                        : "Finish Lesson →",
+                }
+              )}
 
-                    {lesson.characters.length > 0 && (
-                      <div className="grid grid-cols-5 gap-2">
-                        {lesson.characters.map((ch) => (
+            {/* COMPLETION SCREEN + MNEMONIC REVISIT GRID */}
+            {currentSlide.type === "complete" && (
+              <Card tone="ivory" className="space-y-4 p-4 sm:p-6">
+                <div className="rounded-2xl border border-sage bg-sage-soft p-5 text-center">
+                  <Badge tone="sage">
+                    Lesson {lesson.lesson_number} Complete!
+                  </Badge>
+                  <h2 className="mt-2 text-2xl font-extrabold text-ink-heading">
+                    Final Review: {finalCorrect} /{" "}
+                    {lesson.assessment_questions.length} Correct
+                  </h2>
+                  {completeResult && completeResult.xp_gained > 0 && (
+                    <p className="mt-1 text-sm font-bold text-ink-secondary">
+                      +{completeResult.xp_gained} XP earned · Progress saved
+                    </p>
+                  )}
+                </div>
+
+                {lesson.characters.length > 0 && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold text-ink-secondary">
+                      Tap any character to hear it and revisit its mnemonic:
+                    </p>
+                    <div className="grid grid-cols-5 gap-2">
+                      {lesson.characters.map((ch) => {
+                        const isSelected = reviewChar?.kana === ch.kana;
+                        return (
                           <button
                             key={ch.kana}
                             type="button"
-                            onClick={() => speakKana(ch.kana, false)}
-                            className="flex flex-col items-center rounded-xl border border-warmgray bg-cream p-2 text-center hover:border-slatejp hover:bg-bluejp-pale"
+                            onClick={() => {
+                              setReviewChar(ch);
+                              speakKana(ch.kana, false);
+                            }}
+                            className={`flex flex-col items-center rounded-xl border p-2 text-center transition ${
+                              isSelected
+                                ? "border-slatejp bg-bluejp-pale shadow-sm"
+                                : "border-warmgray bg-cream hover:border-slatejp hover:bg-bluejp-pale"
+                            }`}
                           >
                             <span className="font-jp text-2xl font-extrabold text-ink-heading">
                               {ch.kana}
@@ -852,46 +954,53 @@ export function KanaCourseLessonPage() {
                               </span>
                             )}
                           </button>
-                        ))}
+                        );
+                      })}
+                    </div>
+
+                    {reviewChar && (
+                      <div className="flex items-center gap-3 rounded-2xl border border-bluejp-soft bg-cream p-3.5">
+                        <KanaMnemonicIllustration kana={reviewChar.kana} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-extrabold text-ink-heading">
+                            {reviewChar.kana}
+                            {showRomaji ? ` · ${reviewChar.romaji}` : ""}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+                            {reviewChar.mnemonic}
+                          </p>
+                        </div>
                       </div>
                     )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap gap-2">
-                        <Link to={`/kana/${validScript}`}>
-                          <Button variant="outline">All {scriptLabel} Lessons</Button>
-                        </Link>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            setQuizIdx(0);
-                            setQuizFeedback(null);
-                            setQuizCorrect(0);
-                            setQuizFinished(false);
-                          }}
-                        >
-                          Retake Final Quiz
-                        </Button>
-                      </div>
-                      {lesson.next_lesson_slug ? (
-                        <Button
-                          onClick={() =>
-                            navigate(
-                              `/kana/${validScript}/lesson/${lesson.next_lesson_slug}`
-                            )
-                          }
-                        >
-                          Next Lesson →
-                        </Button>
-                      ) : (
-                        <Link to="/path/island/1/assessment">
-                          <Button>Take Kana Island Final Assessment →</Button>
-                        </Link>
-                      )}
-                    </div>
-                  </Card>
+                  </div>
                 )}
-              </>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap gap-2">
+                    <Link to={`/kana/${validScript}`}>
+                      <Button variant="outline">All {scriptLabel} Lessons</Button>
+                    </Link>
+                    <Button variant="outline" onClick={jumpToFinalReview}>
+                      Retake Final Review
+                    </Button>
+                  </div>
+                  {lesson.next_lesson_slug ? (
+                    <Button
+                      onClick={() =>
+                        navigate(
+                          `/kana/${validScript}/lesson/${lesson.next_lesson_slug}`
+                        )
+                      }
+                    >
+                      Next Lesson →
+                    </Button>
+                  ) : (
+                    <Link to="/path/island/1/assessment">
+                      <Button>Take Kana Island Final Assessment →</Button>
+                    </Link>
+                  )}
+                </div>
+              </Card>
             )}
           </>
         )}

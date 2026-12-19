@@ -182,8 +182,15 @@ class KanaCourseOverviewResponse(BaseModel):
     lessons: list[KanaCourseLessonSummaryOut]
 
 
+class KanaCharacterStepOut(BaseModel):
+    """One alternating Teach -> Immediate Questions step for a single kana character."""
+
+    character: KanaCourseCharacterOut
+    questions: list[KanaExerciseOut]
+
+
 class KanaCourseLessonDetailResponse(BaseModel):
-    """Full payload for a structured Kana lesson (Teach -> Practice -> Test -> Vocab)."""
+    """Full payload for a structured Kana lesson (Review -> Teach/Q per kana -> 3 Vocab -> 1 Vocab Q -> 6Q Final Review)."""
 
     script: KanaScript
     lesson_number: int
@@ -198,6 +205,8 @@ class KanaCourseLessonDetailResponse(BaseModel):
     best_score: int | None = None
     show_kana_romaji: bool
     vowel_review: list[KanaCourseCharacterOut] = []
+    prev_review_questions: list[KanaExerciseOut] = []
+    char_steps: list[KanaCharacterStepOut] = []
     characters: list[KanaCourseCharacterOut]
     group1_practice: list[KanaExerciseOut] = []
     group2_practice: list[KanaExerciseOut] = []

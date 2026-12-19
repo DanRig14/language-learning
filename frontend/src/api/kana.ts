@@ -216,6 +216,11 @@ export interface KanaCourseOverview {
   lessons: KanaCourseLessonSummary[];
 }
 
+export interface KanaCharacterStep {
+  character: KanaCourseCharacter;
+  questions: KanaExercise[];
+}
+
 export interface KanaCourseLessonDetail {
   script: KanaScript;
   lesson_number: number;
@@ -230,6 +235,8 @@ export interface KanaCourseLessonDetail {
   best_score: number | null;
   show_kana_romaji: boolean;
   vowel_review?: KanaCourseCharacter[];
+  prev_review_questions?: KanaExercise[];
+  char_steps?: KanaCharacterStep[];
   characters: KanaCourseCharacter[];
   group1_practice?: KanaExercise[];
   group2_practice?: KanaExercise[];

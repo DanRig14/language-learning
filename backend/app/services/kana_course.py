@@ -21,6 +21,7 @@ from app.schemas.kana import (
     KanaAssessmentResultItem,
     KanaAssessmentSubmitRequest,
     KanaAssessmentSubmitResponse,
+    KanaCharacterStepOut,
     KanaCourseCharacterOut,
     KanaCourseLessonDetailResponse,
     KanaCourseLessonSummaryOut,
@@ -479,6 +480,8 @@ def get_kana_course_lesson(
     practice_exercises: list[KanaExerciseOut] = []
     group1_practice: list[KanaExerciseOut] = []
     group2_practice: list[KanaExerciseOut] = []
+    prev_review_questions: list[KanaExerciseOut] = []
+    char_steps: list[KanaCharacterStepOut] = []
     assessment_questions: list[KanaExerciseOut] = []
     vocab_exercises: list[KanaExerciseOut] = []
 
@@ -611,20 +614,75 @@ def get_kana_course_lesson(
                 )
             random.shuffle(group2_practice)
 
-        # Part 4: Final Kana Review — 5 to 8 randomized questions strictly from current lesson's group
-        # (no repeated characters within the short review; prior kana used only as distractors)
-        review_count = min(8, max(5, len(current_chars)))
-        review_count = min(review_count, len(current_chars))
-        selected_review_chars = random.sample(current_chars, k=review_count)
+        # Step 1: Review 3 randomly selected kana from the PREVIOUS lesson (for Lesson 2+)
+        if idx > 0:
+            prev_lesson_chars = lessons[idx - 1].get("characters", [])
+            if prev_lesson_chars:
+                rev_sample = random.sample(
+                    prev_lesson_chars, k=min(3, len(prev_lesson_chars))
+                )
+                for r_i, rc in enumerate(rev_sample):
+                    r_kind: KanaExerciseKind = (
+                        "kana_to_sound"
+                        if r_i % 3 == 0
+                        else ("audio_to_kana" if r_i % 3 == 1 else "sound_to_kana")
+                    )
+                    prev_review_questions.append(
+                        _build_char_exercise(
+                            f"prev-rev-{r_i + 1}",
+                            r_kind,
+                            rc,
+                            prior_chars,
+                            is_cumulative=True,
+                        )
+                    )
+
+        # Alternating per-character Teach -> 2 Immediate Questions (zero vocabulary during teaching!)
+        for c_idx, (c_raw, c_out) in enumerate(zip(current_chars, char_outs)):
+            # Distractor pool uses only already-taught kana + current lesson kana
+            q1_kind: KanaExerciseKind = (
+                "sound_to_kana" if c_idx % 2 == 0 else "audio_to_kana"
+            )
+            q2_kind: KanaExerciseKind = "kana_to_sound"
+            step_qs = [
+                _build_char_exercise(
+                    f"step-{c_idx + 1}-q1",
+                    q1_kind,
+                    c_raw,
+                    all_available_chars,
+                    is_cumulative=False,
+                ),
+                _build_char_exercise(
+                    f"step-{c_idx + 1}-q2",
+                    q2_kind,
+                    c_raw,
+                    all_available_chars,
+                    is_cumulative=False,
+                ),
+            ]
+            char_steps.append(
+                KanaCharacterStepOut(character=c_out, questions=step_qs)
+            )
+
+        # Final Kana Review: EXACTLY 6 randomized questions strictly from current lesson's group
         review_kinds: list[KanaExerciseKind] = [
             "kana_to_sound",
             "audio_to_kana",
             "sound_to_kana",
             "lookalike_pick",
         ]
+        if len(current_chars) >= 6:
+            selected_review_chars = random.sample(current_chars, k=6)
+        else:
+            # 5-kana lessons (L1 & L8): all 5 distinct kana + 1 contrasting-format bonus question = 6
+            shuffled_5 = random.sample(current_chars, k=len(current_chars))
+            selected_review_chars = shuffled_5 + [shuffled_5[0]]
+
         for i, c in enumerate(selected_review_chars):
             r_kind = review_kinds[i % len(review_kinds)]
-            if r_kind == "lookalike_pick" and not c.get("lookalikes"):
+            if i == 5 and len(current_chars) < 6:
+                r_kind = "audio_to_kana"
+            elif r_kind == "lookalike_pick" and not c.get("lookalikes"):
                 r_kind = "audio_to_kana"
             assessment_questions.append(
                 _build_char_exercise(
@@ -640,7 +698,7 @@ def get_kana_course_lesson(
         if lesson.get("vocab"):
             vocab_exercises = _build_vocab_exercises(
                 lesson["vocab"], all_vocab_pool, "vocab"
-            )
+            )[:1]
 
     next_slug = lessons[idx + 1]["slug"] if idx + 1 < len(lessons) else None
 
@@ -658,6 +716,8 @@ def get_kana_course_lesson(
         best_score=prog.score if prog else None,
         show_kana_romaji=show_romaji,
         vowel_review=vowel_review_outs,
+        prev_review_questions=prev_review_questions,
+        char_steps=char_steps,
         characters=char_outs,
         group1_practice=group1_practice,
         group2_practice=group2_practice,
