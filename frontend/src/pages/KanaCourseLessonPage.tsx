@@ -33,8 +33,9 @@ export function KanaCourseLessonPage() {
 
   const [phase, setPhase] = useState<LessonPhase>("teach");
 
-  // Teach state
+  // Teach state — track viewed indices so learners cannot accidentally skip characters
   const [teachIndex, setTeachIndex] = useState(0);
+  const [viewedCharIndices, setViewedCharIndices] = useState<number[]>([0]);
 
   // Practice state
   const [practiceIndex, setPracticeIndex] = useState(0);
@@ -45,7 +46,13 @@ export function KanaCourseLessonPage() {
   const [practiceCorrectCount, setPracticeCorrectCount] = useState(0);
   const [practiceMissedIds, setPracticeMissedIds] = useState<string[]>([]);
 
-  // Completion / Review state
+  // Part 4: Final Kana Review (5-8 randomized questions) + Completion state
+  const [reviewIdx, setReviewIdx] = useState(0);
+  const [reviewFeedback, setReviewFeedback] =
+    useState<KanaPracticeCheckResult | null>(null);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewCorrectCount, setReviewCorrectCount] = useState(0);
+  const [reviewFinished, setReviewFinished] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [completeResult, setCompleteResult] =
     useState<KanaAssessmentSubmitResult | null>(null);
@@ -69,11 +76,16 @@ export function KanaCourseLessonPage() {
       setShowRomaji(data.show_kana_romaji);
       setPhase("teach");
       setTeachIndex(0);
+      setViewedCharIndices([0]);
       setPracticeIndex(0);
       setPracticeInput("");
       setPracticeFeedback(null);
       setPracticeCorrectCount(0);
       setPracticeMissedIds([]);
+      setReviewIdx(0);
+      setReviewFeedback(null);
+      setReviewCorrectCount(0);
+      setReviewFinished(false);
       setCompleteResult(null);
       setVocabStage("cards");
       setVocabDrillIdx(0);
@@ -192,17 +204,66 @@ export function KanaCourseLessonPage() {
     }
   }
 
-  async function handleCompleteLesson() {
+  function goToTeachChar(idx: number) {
+    setTeachIndex(idx);
+    setViewedCharIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+  }
+
+  const allTeachCharsViewed =
+    !lesson ||
+    lesson.is_vocab_unit ||
+    lesson.completed ||
+    viewedCharIndices.length >= lesson.characters.length;
+
+  async function submitReviewAnswer(answer: string) {
+    if (!lesson || reviewBusy || reviewFeedback) return;
+    const rq = lesson.assessment_questions[reviewIdx];
+    if (!rq) return;
+    setReviewBusy(true);
+    try {
+      const res = await checkKanaPracticeAnswer(validScript, lesson.slug, {
+        exercise_id: rq.id,
+        kind: rq.kind,
+        target_kana: rq.target_kana,
+        user_answer: answer,
+      });
+      setReviewFeedback(res);
+      if (res.is_correct) {
+        setReviewCorrectCount((c) => c + 1);
+      }
+      speakKana(rq.audio_text, rq.is_vocab);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not check answer");
+    } finally {
+      setReviewBusy(false);
+    }
+  }
+
+  async function advanceReviewQuestion() {
+    if (!lesson) return;
+    setReviewFeedback(null);
+    const total = lesson.assessment_questions.length;
+    if (reviewIdx + 1 < total) {
+      setReviewIdx((i) => i + 1);
+    } else {
+      setReviewFinished(true);
+      const score = total > 0 ? Math.round((reviewCorrectCount / total) * 100) : 100;
+      await handleCompleteLesson(score);
+    }
+  }
+
+  async function handleCompleteLesson(overrideScore?: number) {
     if (!lesson || completing) return;
     setCompleting(true);
     setError(null);
     try {
       const total = Math.max(1, lesson.practice_exercises.length);
-      const score = Math.round((practiceCorrectCount / total) * 100);
+      const fallbackScore = Math.round((practiceCorrectCount / total) * 100);
+      const finalScore = overrideScore ?? Math.max(fallbackScore, 60);
       const res = await completeKanaCourseLesson(
         validScript,
         lesson.slug,
-        Math.max(score, 60)
+        finalScore
       );
       setCompleteResult(res);
       setLesson((prev) =>
@@ -299,7 +360,7 @@ export function KanaCourseLessonPage() {
           <div className="mx-auto flex max-w-3xl items-center gap-1.5 overflow-x-auto px-4 pb-2.5">
             {phases.map((p) => {
               const isActive = phase === p.id;
-              const canJump = true;
+              const canJump = p.id === "teach" || allTeachCharsViewed;
               return (
                 <button
                   key={p.id}
@@ -415,22 +476,32 @@ export function KanaCourseLessonPage() {
                     if (!ch) return null;
                     return (
                       <Card tone="ivory" className="p-5 sm:p-7">
-                        {/* Character Pills Navigation */}
-                        <div className="mb-5 flex flex-wrap gap-2">
-                          {lesson.characters.map((item, idx) => (
-                            <button
-                              key={item.kana}
-                              type="button"
-                              onClick={() => setTeachIndex(idx)}
-                              className={`min-h-[42px] min-w-[44px] rounded-xl border px-3 font-jp text-lg font-extrabold transition ${
-                                idx === teachIndex
-                                  ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
-                                  : "border-warmgray bg-cream text-ink-secondary hover:bg-bluejp-pale"
-                              }`}
-                            >
-                              {item.kana}
-                            </button>
-                          ))}
+                        {/* Character Pills Navigation (tracks viewed characters) */}
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {lesson.characters.map((item, idx) => {
+                              const viewed = viewedCharIndices.includes(idx);
+                              return (
+                                <button
+                                  key={item.kana}
+                                  type="button"
+                                  onClick={() => goToTeachChar(idx)}
+                                  className={`min-h-[40px] min-w-[42px] rounded-xl border px-2.5 font-jp text-lg font-extrabold transition ${
+                                    idx === teachIndex
+                                      ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
+                                      : viewed
+                                        ? "border-sage/70 bg-sage-soft/60 text-ink-heading"
+                                        : "border-warmgray bg-cream text-ink-secondary hover:bg-bluejp-pale"
+                                  }`}
+                                >
+                                  {item.kana}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <span className="text-[11px] font-bold text-ink-muted">
+                            {viewedCharIndices.length} / {lesson.characters.length} viewed
+                          </span>
                         </div>
 
                         <div className="flex flex-col items-center rounded-2xl border border-bluejp-soft bg-bluejp-pale/50 px-4 py-4 text-center sm:py-7">
@@ -514,20 +585,25 @@ export function KanaCourseLessonPage() {
                             variant="outline"
                             disabled={teachIndex === 0}
                             onClick={() =>
-                              setTeachIndex((i) => Math.max(0, i - 1))
+                              goToTeachChar(Math.max(0, teachIndex - 1))
                             }
                           >
                             ← Previous
                           </Button>
                           {teachIndex + 1 < lesson.characters.length ? (
                             <Button
-                              onClick={() => setTeachIndex((i) => i + 1)}
+                              onClick={() => goToTeachChar(teachIndex + 1)}
                             >
                               Next Character →
                             </Button>
                           ) : (
-                            <Button onClick={() => setPhase("practice")}>
-                              Start Guided Practice →
+                            <Button
+                              disabled={!allTeachCharsViewed}
+                              onClick={() => setPhase("practice")}
+                            >
+                              {allTeachCharsViewed
+                                ? "Start Guided Practice →"
+                                : `View All ${lesson.characters.length} Kana First`}
                             </Button>
                           )}
                         </div>
@@ -697,58 +773,179 @@ export function KanaCourseLessonPage() {
             )}
 
             {/* ============================================================ */}
-            {/* PART D: LESSON REVIEW & COMPLETE (NO PER-LESSON MASTERY TEST) */}
+            {/* PART 4: FINAL KANA REVIEW (5-8 RANDOMIZED QUESTIONS)         */}
             {/* ============================================================ */}
             {phase === "review" && (
-              <Card tone="ivory" className="p-5 sm:p-7">
-                <Badge tone="sage">Lesson Review</Badge>
-                <h2 className="mt-2 text-xl font-extrabold text-ink-heading">
-                  Review What You Learned in Lesson {lesson.lesson_number}
-                </h2>
-                <p className="mt-1 text-sm text-ink-secondary">
-                  Practice accuracy:{" "}
-                  <strong className="text-ink-heading">
-                    {practiceCorrectCount} / {lesson.practice_exercises.length}
-                  </strong>
-                  . Revisit any character below with audio, then complete this lesson to unlock the next one.
-                </p>
-
-                {lesson.characters.length > 0 && (
-                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                    {lesson.characters.map((ch) => (
-                      <button
-                        key={ch.kana}
-                        type="button"
-                        onClick={() => speakKana(ch.kana, false)}
-                        className="flex flex-col items-center rounded-2xl border border-warmgray bg-cream p-3 text-center hover:border-slatejp hover:bg-bluejp-pale"
-                      >
-                        <span className="font-jp text-3xl font-extrabold text-ink-heading">
-                          {ch.kana}
-                        </span>
-                        {showRomaji && (
-                          <span className="mt-1 text-xs font-bold text-dusty-deep">
-                            {ch.romaji}
+              <Card tone="ivory" className="p-4 sm:p-7">
+                {!reviewFinished && lesson.assessment_questions[reviewIdx] ? (
+                  (() => {
+                    const rq = lesson.assessment_questions[reviewIdx];
+                    const totalR = lesson.assessment_questions.length;
+                    return (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Badge tone="champagne">
+                            Final Kana Review · {reviewIdx + 1} / {totalR}
+                          </Badge>
+                          <span className="text-xs font-bold text-ink-secondary">
+                            {reviewCorrectCount} correct
                           </span>
-                        )}
-                        <span className="mt-1 text-[10px] font-semibold text-ink-muted">
-                          🔊 Tap to hear
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                        </div>
 
-                {completeResult ? (
-                  <div className="mt-6 rounded-2xl border border-sage bg-sage-soft p-5 text-center">
-                    <p className="text-base font-extrabold text-ink-heading">
-                      Lesson {lesson.lesson_number} Complete! +{completeResult.xp_gained} XP
-                    </p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-3">
-                      <Link to={`/kana/${validScript}`}>
-                        <Button variant="outline">
-                          All {scriptLabel} Lessons
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-cream">
+                          <div
+                            className="h-full rounded-full bg-slatejp transition-all"
+                            style={{
+                              width: `${Math.round(
+                                ((reviewIdx + (reviewFeedback ? 1 : 0)) /
+                                  Math.max(1, totalR)) *
+                                  100
+                              )}%`,
+                            }}
+                          />
+                        </div>
+
+                        <p className="text-center text-base font-extrabold text-ink-heading sm:text-lg">
+                          {showRomaji ? rq.prompt : rq.prompt_without_romaji}
+                        </p>
+
+                        <div className="my-4 flex flex-col items-center gap-3">
+                          {(rq.kind === "kana_to_sound" ||
+                            rq.kind === "vocab_read") && (
+                            <div className="rounded-2xl border border-bluejp-soft bg-bluejp-pale/60 px-7 py-4 font-jp text-6xl font-extrabold text-ink-heading">
+                              {rq.target_kana}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => speakKana(rq.audio_text, rq.is_vocab)}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-dusty-border bg-cream px-5 text-sm font-extrabold text-ink-heading hover:bg-bluejp-pale"
+                          >
+                            {audioState.isLoading && audioState.activeText === rq.audio_text
+                              ? "🔊 Loading..."
+                              : audioState.isPlaying && audioState.activeText === rq.audio_text
+                                ? "🔊 Playing..."
+                                : "🔊 Play Audio"}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                          {rq.options.map((opt) => {
+                            const isCorrectOpt =
+                              reviewFeedback && opt === reviewFeedback.expected_answer;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                disabled={Boolean(reviewFeedback) || reviewBusy}
+                                onClick={() => void submitReviewAnswer(opt)}
+                                className={`min-h-[54px] rounded-2xl border px-3 py-2.5 text-center transition ${
+                                  rq.kind === "audio_to_kana" ||
+                                  rq.kind === "sound_to_kana" ||
+                                  rq.kind === "lookalike_pick"
+                                    ? "font-jp text-2xl font-extrabold"
+                                    : "text-base font-extrabold"
+                                } ${
+                                  isCorrectOpt
+                                    ? "border-sage bg-sage-soft text-ink-heading"
+                                    : "border-warmgray bg-cream text-ink-heading hover:border-slatejp hover:bg-bluejp-pale"
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {reviewFeedback && (
+                          <div
+                            className={`rounded-2xl border p-4 ${
+                              reviewFeedback.is_correct
+                                ? "border-sage bg-sage-soft"
+                                : "border-terracotta bg-terracotta-soft"
+                            }`}
+                          >
+                            <p className="text-sm font-extrabold text-ink-heading">
+                              {reviewFeedback.is_correct
+                                ? "Correct!"
+                                : `Answer: ${reviewFeedback.expected_answer}`}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                              {reviewFeedback.explanation}
+                            </p>
+                            <div className="mt-3 flex justify-end">
+                              <Button
+                                disabled={completing}
+                                onClick={() => void advanceReviewQuestion()}
+                              >
+                                {reviewIdx + 1 < totalR
+                                  ? "Next Review Question →"
+                                  : completing
+                                    ? "Saving Progress..."
+                                    : "Finish Lesson →"}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="space-y-5">
+                    <div className="rounded-2xl border border-sage bg-sage-soft p-5 text-center">
+                      <Badge tone="sage">Lesson {lesson.lesson_number} Complete!</Badge>
+                      <h2 className="mt-2 text-2xl font-extrabold text-ink-heading">
+                        Final Review: {reviewCorrectCount} /{" "}
+                        {lesson.assessment_questions.length} Correct
+                      </h2>
+                      {completeResult && completeResult.xp_gained > 0 && (
+                        <p className="mt-1 text-sm font-bold text-ink-secondary">
+                          +{completeResult.xp_gained} XP earned · Progress saved
+                        </p>
+                      )}
+                    </div>
+
+                    {lesson.characters.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                        {lesson.characters.map((ch) => (
+                          <button
+                            key={ch.kana}
+                            type="button"
+                            onClick={() => speakKana(ch.kana, false)}
+                            className="flex flex-col items-center rounded-2xl border border-warmgray bg-cream p-2.5 text-center hover:border-slatejp hover:bg-bluejp-pale"
+                          >
+                            <span className="font-jp text-2xl font-extrabold text-ink-heading">
+                              {ch.kana}
+                            </span>
+                            {showRomaji && (
+                              <span className="mt-0.5 text-xs font-bold text-dusty-deep">
+                                {ch.romaji}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        <Link to={`/kana/${validScript}`}>
+                          <Button variant="outline">
+                            All {scriptLabel} Lessons
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setReviewIdx(0);
+                            setReviewFeedback(null);
+                            setReviewCorrectCount(0);
+                            setReviewFinished(false);
+                          }}
+                        >
+                          Retake Final Review
                         </Button>
-                      </Link>
+                      </div>
                       {lesson.next_lesson_slug ? (
                         <Button
                           onClick={() =>
@@ -761,43 +958,10 @@ export function KanaCourseLessonPage() {
                         </Button>
                       ) : (
                         <Link to="/path/island/1/assessment">
-                          <Button>Take Kana Island Final Assessment (~20 min) →</Button>
+                          <Button>Take Kana Island Final Assessment →</Button>
                         </Link>
                       )}
                     </div>
-                  </div>
-                ) : (
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setPhase("teach");
-                          setTeachIndex(0);
-                        }}
-                      >
-                        Revisit Teach
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setPhase("practice");
-                          setPracticeIndex(0);
-                          setPracticeFeedback(null);
-                          setPracticeInput("");
-                        }}
-                      >
-                        Repeat Practice
-                      </Button>
-                    </div>
-                    <Button
-                      disabled={completing}
-                      onClick={() => void handleCompleteLesson()}
-                    >
-                      {completing
-                        ? "Saving Progress..."
-                        : "Complete Lesson & Continue →"}
-                    </Button>
                   </div>
                 )}
               </Card>

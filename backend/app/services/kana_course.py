@@ -123,7 +123,7 @@ def _get_course_lessons(script: KanaScript) -> list[dict[str, Any]]:
 def _find_lesson(script: KanaScript, slug: str) -> tuple[int, dict[str, Any], list[dict[str, Any]]]:
     lessons = _get_course_lessons(script)
     for idx, lesson in enumerate(lessons):
-        if lesson["slug"] == slug:
+        if lesson["slug"] == slug or slug in lesson.get("legacy_slugs", []):
             return idx, lesson, lessons
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
@@ -163,18 +163,26 @@ def _load_mastery_map(db: Session, user_id, script: KanaScript) -> dict[str, Ite
     return by_kana
 
 
+def _progress_for_lesson(
+    lesson: dict[str, Any], progress_by_slug: dict[str, LearningPathProgress]
+) -> LearningPathProgress | None:
+    candidates = [lesson["slug"], *lesson.get("legacy_slugs", [])]
+    matches = [progress_by_slug[s] for s in candidates if s in progress_by_slug]
+    if not matches:
+        return None
+    return max(matches, key=lambda r: r.score)
+
+
 def _lesson_status(
     idx: int,
     lessons: list[dict[str, Any]],
     progress_by_slug: dict[str, LearningPathProgress],
 ) -> KanaLessonStatus:
-    slug = lessons[idx]["slug"]
-    if slug in progress_by_slug:
+    if _progress_for_lesson(lessons[idx], progress_by_slug) is not None:
         return "completed"
     if idx == 0:
         return "current"
-    prev_slug = lessons[idx - 1]["slug"]
-    if prev_slug in progress_by_slug:
+    if _progress_for_lesson(lessons[idx - 1], progress_by_slug) is not None:
         return "current"
     return "locked"
 
@@ -205,7 +213,7 @@ def get_kana_course_overview(
 
     for idx, lesson in enumerate(lessons):
         slug = lesson["slug"]
-        prog = progress_by_slug.get(slug)
+        prog = _progress_for_lesson(lesson, progress_by_slug)
         st = _lesson_status(idx, lessons, progress_by_slug)
         if st == "completed":
             completed_lessons += 1
@@ -405,7 +413,7 @@ def get_kana_course_lesson(
             detail="Complete the previous kana lesson with at least 85% to unlock this lesson.",
         )
 
-    prog = progress_by_slug.get(slug)
+    prog = _progress_for_lesson(lesson, progress_by_slug)
     current_chars: list[dict[str, Any]] = lesson.get("characters", [])
     prior_chars: list[dict[str, Any]] = []
     for prev in lessons[:idx]:
@@ -453,10 +461,9 @@ def get_kana_course_lesson(
     vocab_exercises: list[KanaExerciseOut] = []
 
     if is_vocab_unit:
-        # Final Vocabulary Unit: practice & assess reading real Japanese words!
+        # Final Vocabulary Unit: practice & 8-question randomized review of real Japanese words
         raw_vocab = lesson.get("vocab", [])
         practice_exercises = _build_vocab_exercises(raw_vocab[:6], all_vocab_pool, "prac")
-        # Also add audio recognition of words
         for i, v in enumerate(raw_vocab[6:]):
             word = v["word"]
             other_words = [x["word"] for x in raw_vocab if x["word"] != word]
@@ -475,38 +482,27 @@ def get_kana_course_lesson(
                     is_vocab=True,
                 )
             )
-        assessment_questions = _build_vocab_exercises(raw_vocab, all_vocab_pool, "assess")
+        review_sample = random.sample(raw_vocab, k=min(8, len(raw_vocab)))
+        assessment_questions = _build_vocab_exercises(review_sample, all_vocab_pool, "review")
         random.shuffle(assessment_questions)
     else:
-        # Practice: mix of kana_to_sound, audio_to_kana, sound_to_kana, lookalike_pick, recall_type
-        # Cover every new character at least twice across different modes + cumulative prior chars
+        # Part 2: Guided recognition practice covering EVERY character in the lesson in mixed order!
         kinds_cycle: list[KanaExerciseKind] = [
             "kana_to_sound",
             "audio_to_kana",
             "sound_to_kana",
             "lookalike_pick",
-            "recall_type",
         ]
         ex_counter = 1
+        # Give every character in the group direct recognition practice
         for i, c in enumerate(current_chars):
-            first_kind = kinds_cycle[i % 3]
+            kind = kinds_cycle[i % len(kinds_cycle)]
+            if kind == "lookalike_pick" and not c.get("lookalikes"):
+                kind = "sound_to_kana"
             practice_exercises.append(
                 _build_char_exercise(
                     f"prac-{ex_counter}",
-                    first_kind,
-                    c,
-                    all_available_chars,
-                    is_cumulative=False,
-                )
-            )
-            ex_counter += 1
-            second_kind: KanaExerciseKind = (
-                "lookalike_pick" if c.get("lookalikes") and i % 2 == 0 else "recall_type"
-            )
-            practice_exercises.append(
-                _build_char_exercise(
-                    f"prac-{ex_counter}",
-                    second_kind,
+                    kind,
                     c,
                     all_available_chars,
                     is_cumulative=False,
@@ -514,7 +510,23 @@ def get_kana_course_lesson(
             )
             ex_counter += 1
 
-        # Cumulative review from prior lessons (prioritizing weaker characters)
+        # Second pass on half the group with a contrasting format (e.g. audio or lookalike)
+        for i, c in enumerate(current_chars[: min(5, len(current_chars))]):
+            alt_kind: KanaExerciseKind = (
+                "audio_to_kana" if i % 2 == 0 else "kana_to_sound"
+            )
+            practice_exercises.append(
+                _build_char_exercise(
+                    f"prac-{ex_counter}",
+                    alt_kind,
+                    c,
+                    all_available_chars,
+                    is_cumulative=False,
+                )
+            )
+            ex_counter += 1
+
+        # Occasional cumulative review of earlier kana (2 items when prior lessons exist)
         if prior_chars:
             prior_sorted = sorted(
                 prior_chars,
@@ -524,7 +536,7 @@ def get_kana_course_lesson(
                     else 0.0
                 ),
             )
-            cum_sample = prior_sorted[: min(3, len(prior_sorted))]
+            cum_sample = prior_sorted[: min(2, len(prior_sorted))]
             for i, c in enumerate(cum_sample):
                 k_choice: KanaExerciseKind = (
                     "audio_to_kana" if i % 2 == 0 else "kana_to_sound"
@@ -539,50 +551,33 @@ def get_kana_course_lesson(
                     )
                 )
 
-        # Assessment: test EVERY newly introduced character + cumulative prior characters
-        assess_counter = 1
-        for i, c in enumerate(current_chars):
-            # Round 1: recognition or audio
-            a_kind_1: KanaExerciseKind = (
-                "audio_to_kana"
-                if i % 3 == 0
-                else ("lookalike_pick" if i % 3 == 1 else "kana_to_sound")
-            )
-            assessment_questions.append(
-                _build_char_exercise(
-                    f"assess-{assess_counter}",
-                    a_kind_1,
-                    c,
-                    all_available_chars,
-                    is_cumulative=False,
-                )
-            )
-            assess_counter += 1
-            # Round 2: active recall or reverse recognition so learners truly know it
-            a_kind_2: KanaExerciseKind = "recall_type" if i % 2 == 0 else "sound_to_kana"
-            assessment_questions.append(
-                _build_char_exercise(
-                    f"assess-{assess_counter}",
-                    a_kind_2,
-                    c,
-                    all_available_chars,
-                    is_cumulative=False,
-                )
-            )
-            assess_counter += 1
+        # Mix practice order so learners don't rely on presentation sequence!
+        random.shuffle(practice_exercises)
 
-        if prior_chars:
-            cum_assess = random.sample(prior_chars, k=min(2, len(prior_chars)))
-            for i, c in enumerate(cum_assess):
-                assessment_questions.append(
-                    _build_char_exercise(
-                        f"assess-cum-{i + 1}",
-                        "kana_to_sound" if i == 0 else "audio_to_kana",
-                        c,
-                        all_available_chars,
-                        is_cumulative=True,
-                    )
+        # Part 4: Final Kana Review — 5 to 8 randomized questions strictly from current lesson's group
+        # (no repeated characters within the short review; prior kana used only as distractors)
+        review_count = min(8, max(5, len(current_chars)))
+        review_count = min(review_count, len(current_chars))
+        selected_review_chars = random.sample(current_chars, k=review_count)
+        review_kinds: list[KanaExerciseKind] = [
+            "kana_to_sound",
+            "audio_to_kana",
+            "sound_to_kana",
+            "lookalike_pick",
+        ]
+        for i, c in enumerate(selected_review_chars):
+            r_kind = review_kinds[i % len(review_kinds)]
+            if r_kind == "lookalike_pick" and not c.get("lookalikes"):
+                r_kind = "audio_to_kana"
+            assessment_questions.append(
+                _build_char_exercise(
+                    f"review-{i + 1}",
+                    r_kind,
+                    c,
+                    all_available_chars,
+                    is_cumulative=False,
                 )
+            )
 
         random.shuffle(assessment_questions)
         if lesson.get("vocab"):
@@ -954,7 +949,7 @@ def submit_kana_assessment(
                 )
             )
 
-    existing_prog = progress_by_slug.get(slug)
+    existing_prog = _progress_for_lesson(lesson, progress_by_slug)
     best_score: int | None = existing_prog.score if existing_prog else None
     xp_gained = 0
     unlocked_next_slug: str | None = None
@@ -1038,7 +1033,7 @@ def complete_kana_course_lesson(
 
     now = datetime.now(timezone.utc)
     clamped_score = max(0, min(100, int(practice_score)))
-    existing_prog = progress_by_slug.get(slug)
+    existing_prog = _progress_for_lesson(lesson, progress_by_slug)
     xp_reward = int(lesson.get("xp_reward", 30))
 
     if existing_prog is None:

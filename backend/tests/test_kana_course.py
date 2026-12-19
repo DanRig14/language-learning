@@ -1,4 +1,4 @@
-"""Tests for the revamped Hiragana & Katakana structured course, 85% gate, and vocab rules."""
+"""Tests for the restructured Hiragana & Katakana courses (5-10-10-10 groups, 4-part flow, 5-8Q final review)."""
 
 from __future__ import annotations
 
@@ -7,17 +7,10 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.data.kana_course_data import HIRAGANA_COURSE, KANA_COURSES, KATAKANA_COURSE
+from app.data.kana_seed import HIRAGANA_46, KATAKANA_46
 from app.main import app
 
 client = TestClient(app)
-
-# Dakuten / handakuten expansions unlocked by Lesson 11
-HIRAGANA_DAKUTEN_SET = set("がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ")
-KATAKANA_DAKUTEN_SET = set("ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ")
-HIRAGANA_YOON_SMALL = set("ゃゅょ")
-KATAKANA_YOON_SMALL = set("ャュョァィゥェォ")
-HIRAGANA_SOKUON_LONG = set("っー")
-KATAKANA_SOKUON_LONG = set("ッー")
 
 
 def _register_and_auth() -> dict[str, str]:
@@ -36,17 +29,35 @@ def _register_and_auth() -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_course_structure_and_strict_taught_kana_vocab_audit():
-    """Verify all 28 units: 0 or 2-3 vocab per regular lesson, final vocab units, and ZERO untaught kana."""
-    assert len(HIRAGANA_COURSE) == 14
-    assert len(KATAKANA_COURSE) == 14
+def test_course_structure_complete_46_coverage_and_strict_taught_kana_vocab_audit():
+    """Verify:
+    - 10 Hiragana & 10 Katakana lessons (5, 10, 10, 10, 11 core + 10, 10, 5 dakuten/handakuten + 10 combos + final vocab)
+    - Every single one of the 46 core Hiragana & 46 core Katakana is assigned with 0 skipped & 0 duplicated
+    - Every regular lesson has 0 or 2-4 vocab words using strictly already-taught kana
+    - Final Vocabulary Unit at the end of each course has >= 8 words using strictly taught kana
+    """
+    assert len(HIRAGANA_COURSE) == 10
+    assert len(KATAKANA_COURSE) == 10
+
+    expected_group_sizes = [5, 10, 10, 10, 11, 10, 10, 5, 10, 0]
 
     for script, course in KANA_COURSES.items():
-        allowed_chars: set[str] = set()
-        dakuten_set = HIRAGANA_DAKUTEN_SET if script == "hiragana" else KATAKANA_DAKUTEN_SET
-        yoon_small = HIRAGANA_YOON_SMALL if script == "hiragana" else KATAKANA_YOON_SMALL
-        sokuon_long = HIRAGANA_SOKUON_LONG if script == "hiragana" else KATAKANA_SOKUON_LONG
+        actual_sizes = [len(l["characters"]) for l in course]
+        assert actual_sizes == expected_group_sizes, f"{script} group sizes mismatch: {actual_sizes}"
 
+        # Confirm all 46 core gojuon kana are covered in Lessons 1-5 with zero skips or duplicates
+        core_assigned = [c["kana"] for l in course[:5] for c in l["characters"]]
+        expected_46 = [c[0] for c in (HIRAGANA_46 if script == "hiragana" else KATAKANA_46)]
+        assert len(core_assigned) == 46
+        assert len(set(core_assigned)) == 46, f"Duplicate core kana in {script}"
+        assert set(core_assigned) == set(expected_46), f"Missing/extra core kana in {script}"
+
+        # Confirm ZERO duplicate kana across all regular lessons (1-9)
+        all_assigned = [c["kana"] for l in course[:9] for c in l["characters"]]
+        assert len(all_assigned) == len(set(all_assigned)), f"Duplicate kana across {script} lessons"
+
+        # Confirm strictly taught-kana-only vocabulary across all 10 lessons
+        allowed_chars: set[str] = set()
         for lesson in course:
             num = lesson["lesson_number"]
             is_final = bool(lesson.get("is_vocab_unit", False))
@@ -56,18 +67,11 @@ def test_course_structure_and_strict_taught_kana_vocab_audit():
                 for c in ch["kana"]:
                     allowed_chars.add(c)
 
-            if num >= 11:
-                allowed_chars |= dakuten_set
-            if num >= 12:
-                allowed_chars |= yoon_small
-            if num >= 13:
-                allowed_chars |= sokuon_long
-
             if is_final:
-                assert len(vocab) >= 8, f"{script} final unit should have >= 8 words"
+                assert len(vocab) >= 8, f"{script} final vocab unit should have >= 8 words"
             else:
-                assert len(vocab) == 0 or (2 <= len(vocab) <= 3), (
-                    f"{script} L{num} ({lesson['slug']}) has {len(vocab)} vocab words; expected 0 or 2-3"
+                assert len(vocab) == 0 or (2 <= len(vocab) <= 4), (
+                    f"{script} L{num} ({lesson['slug']}) has {len(vocab)} vocab words; expected 0 or 2-4"
                 )
 
             for item in vocab:
@@ -99,131 +103,77 @@ def test_persisted_romaji_preference_and_course_overview():
     assert overview.status_code == 200
     data = overview.json()
     assert data["show_kana_romaji"] is False
-    assert data["total_lessons"] == 14
+    assert data["total_lessons"] == 10
     assert data["completed_lessons"] == 0
     assert data["lessons"][0]["status"] == "current"
     assert data["lessons"][1]["status"] == "locked"
 
 
-def test_kana_lesson_flow_85_gate_retakes_and_cumulative_review():
-    """End-to-end: locked L2 -> L1 practice -> fail <85% -> pass >=85% -> L2 unlocked + cumulative."""
+def test_kana_lesson_4_part_flow_5_to_8_final_review_and_progression():
+    """Verify both Hiragana and Katakana:
+    - Lesson 1 teaches 5 kana, practices all 5, and ends with 5 randomized non-repeating review questions
+    - Completing Lesson 1 unlocks Lesson 2 (10 kana), which practices all 10 and ends with 8 randomized
+      non-repeating review questions drawn strictly from Lesson 2's 10 kana
+    - Retakes never erase highest score
+    """
     headers = _register_and_auth()
 
-    # Lesson 2 is initially locked
-    locked_res = client.get(
-        "/api/v1/kana/course/hiragana/lesson/h02-k-row", headers=headers
-    )
-    assert locked_res.status_code == 403
+    for script, l1_slug, l2_slug in (
+        ("hiragana", "h01-vowels", "h02-ks-rows"),
+        ("katakana", "k01-vowels", "k02-ks-rows"),
+    ):
+        # Lesson 2 is locked before completing Lesson 1
+        assert client.get(f"/api/v1/kana/course/{script}/lesson/{l2_slug}", headers=headers).status_code == 403
 
-    # Lesson 1 loads Teach, Practice, Assessment (without correct_answer), and 3 Vocab words
-    l1_res = client.get(
-        "/api/v1/kana/course/hiragana/lesson/h01-vowels", headers=headers
-    )
-    assert l1_res.status_code == 200
-    l1 = l1_res.json()
-    assert len(l1["characters"]) == 5
-    assert len(l1["practice_exercises"]) >= 5
-    assert len(l1["assessment_questions"]) >= 5
-    assert 2 <= len(l1["vocab"]) <= 3
-    for q in l1["assessment_questions"]:
-        assert "correct_answer" not in q
+        # Lesson 1: 5 kana taught, all 5 practiced, 5 randomized review questions (all from L1, no repeats)
+        l1_res = client.get(f"/api/v1/kana/course/{script}/lesson/{l1_slug}", headers=headers)
+        assert l1_res.status_code == 200
+        l1 = l1_res.json()
+        l1_kana = {c["kana"] for c in l1["characters"]}
+        assert len(l1_kana) == 5
 
-    # Check one practice answer server-side
-    first_ex = l1["practice_exercises"][0]
-    romaji_map = {c["kana"]: c["romaji"] for c in l1["characters"]}
-    expected_ans = (
-        first_ex["target_kana"]
-        if first_ex["kind"] in ("audio_to_kana", "sound_to_kana", "lookalike_pick")
-        else romaji_map[first_ex["target_kana"]]
-    )
-    chk = client.post(
-        "/api/v1/kana/course/hiragana/lesson/h01-vowels/check-practice",
-        json={
-            "exercise_id": first_ex["id"],
-            "kind": first_ex["kind"],
-            "target_kana": first_ex["target_kana"],
-            "user_answer": expected_ans,
-        },
-        headers=headers,
-    )
-    assert chk.status_code == 200
-    assert chk.json()["is_correct"] is True
+        practiced_l1 = {ex["target_kana"] for ex in l1["practice_exercises"]}
+        assert l1_kana.issubset(practiced_l1)
 
-    # Failing assessment (< 85%) returns weak_characters and keeps L2 locked
-    wrong_answers = [
-        {
-            "exercise_id": q["id"],
-            "kind": q["kind"],
-            "target_kana": q["target_kana"],
-            "user_answer": "wrong",
-        }
-        for q in l1["assessment_questions"]
-    ]
-    fail_res = client.post(
-        "/api/v1/kana/course/hiragana/lesson/h01-vowels/submit-assessment",
-        json={"answers": wrong_answers},
-        headers=headers,
-    )
-    assert fail_res.status_code == 200
-    fail_data = fail_res.json()
-    assert fail_data["passed"] is False
-    assert fail_data["score"] < 85
-    assert fail_data["unlocked_next_slug"] is None
-    assert len(fail_data["weak_characters"]) >= 1
+        review_l1 = l1["assessment_questions"]
+        assert 5 <= len(review_l1) <= 8
+        review_targets_l1 = [q["target_kana"] for q in review_l1]
+        assert len(review_targets_l1) == len(set(review_targets_l1)), "Repeated kana in short L1 review"
+        assert set(review_targets_l1).issubset(l1_kana)
 
-    still_locked = client.get(
-        "/api/v1/kana/course/hiragana/lesson/h02-k-row", headers=headers
-    )
-    assert still_locked.status_code == 403
-
-    # Passing assessment (100% >= 85%) unlocks Lesson 2 and records best_score=100
-    right_answers = []
-    for q in l1["assessment_questions"]:
-        ans = (
-            q["target_kana"]
-            if q["kind"] in ("audio_to_kana", "sound_to_kana", "lookalike_pick")
-            else romaji_map[q["target_kana"]]
+        # Complete Lesson 1 -> unlocks Lesson 2
+        comp1 = client.post(
+            f"/api/v1/kana/course/{script}/lesson/{l1_slug}/complete?score=100",
+            headers=headers,
         )
-        right_answers.append(
-            {
-                "exercise_id": q["id"],
-                "kind": q["kind"],
-                "target_kana": q["target_kana"],
-                "user_answer": ans,
-            }
+        assert comp1.status_code == 200
+        assert comp1.json()["passed"] is True
+        assert comp1.json()["unlocked_next_slug"] == l2_slug
+
+        # Replay with lower score preserves best_score=100
+        comp1_replay = client.post(
+            f"/api/v1/kana/course/{script}/lesson/{l1_slug}/complete?score=70",
+            headers=headers,
         )
-    pass_res = client.post(
-        "/api/v1/kana/course/hiragana/lesson/h01-vowels/submit-assessment",
-        json={"answers": right_answers},
-        headers=headers,
-    )
-    assert pass_res.status_code == 200
-    pass_data = pass_res.json()
-    assert pass_data["passed"] is True
-    assert pass_data["score"] == 100
-    assert pass_data["best_score"] == 100
-    assert pass_data["unlocked_next_slug"] == "h02-k-row"
-    assert pass_data["xp_gained"] > 0
+        assert comp1_replay.status_code == 200
+        assert comp1_replay.json()["best_score"] == 100
 
-    # Retaking with a lower score never erases best_score=100
-    lower_answers = list(right_answers)
-    lower_answers[0] = {**lower_answers[0], "user_answer": "wrong"}
-    retake_res = client.post(
-        "/api/v1/kana/course/hiragana/lesson/h01-vowels/submit-assessment",
-        json={"answers": lower_answers},
-        headers=headers,
-    )
-    assert retake_res.status_code == 200
-    assert retake_res.json()["best_score"] == 100
+        # Lesson 2: 10 kana taught, all 10 practiced, 8 randomized non-repeating review questions from L2
+        l2_res = client.get(f"/api/v1/kana/course/{script}/lesson/{l2_slug}", headers=headers)
+        assert l2_res.status_code == 200
+        l2 = l2_res.json()
+        l2_kana = {c["kana"] for c in l2["characters"]}
+        assert len(l2_kana) == 10
 
-    # Lesson 2 is now unlocked and contains cumulative exercises from Lesson 1!
-    l2_res = client.get(
-        "/api/v1/kana/course/hiragana/lesson/h02-k-row", headers=headers
-    )
-    assert l2_res.status_code == 200
-    l2 = l2_res.json()
-    assert any(ex["is_cumulative"] for ex in l2["practice_exercises"])
-    assert any(q["is_cumulative"] for q in l2["assessment_questions"])
+        practiced_l2 = {ex["target_kana"] for ex in l2["practice_exercises"]}
+        assert l2_kana.issubset(practiced_l2)
+        assert any(ex["is_cumulative"] for ex in l2["practice_exercises"])
+
+        review_l2 = l2["assessment_questions"]
+        assert 5 <= len(review_l2) <= 8
+        review_targets_l2 = [q["target_kana"] for q in review_l2]
+        assert len(review_targets_l2) == len(set(review_targets_l2)), "Repeated kana in short L2 review"
+        assert set(review_targets_l2).issubset(l2_kana)
 
 
 def test_existing_kana_deck_and_srs_routes_preserved():
@@ -248,7 +198,7 @@ def test_chapter1_kana_lessons_prioritize_character_recognition_over_vocabulary(
     for les in ch1["lessons"]:
         slug = les["slug"]
         if slug not in CH1_LESSON_SPECS:
-            continue  # L1.14 is the dedicated mixed kana fluency / vocabulary unit
+            continue
 
         assert len(les["vocab_notes"]) <= 3, f"{slug} has too many vocab_notes"
 
@@ -260,7 +210,6 @@ def test_chapter1_kana_lessons_prioritize_character_recognition_over_vocabulary(
         assert len(vocab_qs) <= 1, f"{slug} has {len(vocab_qs)} vocab translation qs (max 1)"
         assert len(char_qs) >= 14, f"{slug} should have >= 14 character/sound/matching exercises"
 
-        # Matching exercises in ordinary kana lessons must pair kana -> pronunciation, NOT vocab -> English
         for p in pr:
             if p["question_type"] == "matching":
                 assert "pronunciation" in p["question"].lower() or "sound" in p["question"].lower()
