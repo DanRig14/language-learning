@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
+  fetchDailyRoutine,
   fetchEngagementSummary,
   fetchGuidedPath,
   recoverStreak,
+  type DailyRoutineResponse,
   type EngagementSummary,
   type GuidedPathResponse,
 } from "../api/engagement";
-import { startImmersionScenario } from "../api/immersion";
-import {
-  fetchPersonalizedLearning,
-  fetchSrsOverview,
-  type AdvancedSrsOverview,
-  type PersonalizedLearningResponse,
-} from "../api/phases";
 import { TulumiMascot, type MascotMood } from "../components/brand/TulumiBrand";
+import { DailyRoutineCard } from "../components/dashboard/DailyRoutineCard";
 import { getWorldDestination } from "../components/path/adventureWorldData";
 import { IslandArtwork } from "../components/path/islandThemes";
 import { AppShell } from "../components/ui/AppShell";
@@ -24,7 +20,6 @@ import {
   BookOpenIcon,
   CheckIcon,
   FlameIcon,
-  MicIcon,
   PathIcon,
   PlayIcon,
   ReviewIcon,
@@ -98,18 +93,22 @@ const QUICK_ACCESS = [
 
 export function MainPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
 
   const [engagement, setEngagement] = useState<EngagementSummary | null>(null);
   const [pathData, setPathData] = useState<GuidedPathResponse | null>(null);
-  const [personalized, setPersonalized] =
-    useState<PersonalizedLearningResponse | null>(null);
-  const [srsOverview, setSrsOverview] = useState<AdvancedSrsOverview | null>(null);
+  const [routine, setRoutine] = useState<DailyRoutineResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [recovering, setRecovering] = useState(false);
-  const [launchingConv, setLaunchingConv] = useState(false);
-  const [convError, setConvError] = useState<string | null>(null);
+
+  async function refreshEngagement() {
+    try {
+      const updated = await fetchEngagementSummary();
+      setEngagement(updated);
+    } catch {
+      /* keep current values on transient refresh error */
+    }
+  }
 
   async function loadDashboard() {
     setLoading(true);
@@ -118,13 +117,11 @@ export function MainPage() {
       const results = await Promise.allSettled([
         fetchEngagementSummary(),
         fetchGuidedPath(),
-        fetchPersonalizedLearning(),
-        fetchSrsOverview(),
+        fetchDailyRoutine(),
       ]);
       if (results[0].status === "fulfilled") setEngagement(results[0].value);
       if (results[1].status === "fulfilled") setPathData(results[1].value);
-      if (results[2].status === "fulfilled") setPersonalized(results[2].value);
-      if (results[3].status === "fulfilled") setSrsOverview(results[3].value);
+      if (results[2].status === "fulfilled") setRoutine(results[2].value);
 
       if (results.every((r) => r.status === "rejected")) {
         setLoadError("Could not load your study progress right now. Please try again.");
@@ -143,23 +140,10 @@ export function MainPage() {
     try {
       const updated = await recoverStreak();
       setEngagement(updated);
+      const nextRoutine = await fetchDailyRoutine();
+      setRoutine(nextRoutine);
     } finally {
       setRecovering(false);
-    }
-  }
-
-  async function handleOpenDailyConversation(slug: string) {
-    setLaunchingConv(true);
-    setConvError(null);
-    try {
-      const attempt = await startImmersionScenario(slug, "guided");
-      navigate(`/immersion/attempt/${attempt.id}`);
-    } catch (err) {
-      setConvError(
-        err instanceof Error ? err.message : "Could not open conversation."
-      );
-    } finally {
-      setLaunchingConv(false);
     }
   }
 
@@ -206,15 +190,6 @@ export function MainPage() {
   const dailyGoal = engagement?.daily_xp_goal ?? 20;
   const goalDone = todayXp >= dailyGoal;
   const currentStreak = engagement?.current_streak ?? 0;
-
-  const dueCount = srsOverview?.overall_due ?? 0;
-  const mistakesCount = personalized?.snapshot.active_mistakes_count ?? 0;
-  const reviewWaiting = dueCount + mistakesCount;
-
-  const dailyConv = engagement?.daily_conversation ?? null;
-  const lessonChallengeDone =
-    engagement?.daily_challenges.find((c) => c.code === "daily_lesson_or_sentence")
-      ?.completed ?? false;
 
   const weeklyDays = engagement?.weekly_calendar ?? [];
   const maxDayXp = useMemo(
@@ -400,158 +375,17 @@ export function MainPage() {
           )}
         </section>
 
-        {/* C & D. TODAY'S PLAN + PROGRESS SUMMARY (balanced two-column open flow) */}
+        {/* C & D. DAILY ROUTINE CHECKLIST + PROGRESS SUMMARY */}
         <div className="grid gap-8 lg:grid-cols-12">
-          {/* C. Today's Learning Plan */}
-          <section className="space-y-3 lg:col-span-7">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-extrabold tracking-tight text-ink-heading">
-                Today&apos;s Learning Plan
-              </h2>
-              <span className="text-xs font-semibold text-ink-muted">
-                3 focused steps
-              </span>
-            </div>
-
-            <div className="divide-y divide-warmgray border-y border-warmgray bg-ivory/80 sm:rounded-2xl sm:border sm:shadow-subtle">
-              {/* 1. Lesson — Green */}
-              <Link
-                to={
-                  nextLesson
-                    ? `/path/lesson/${encodeURIComponent(nextLesson.slug)}`
-                    : "/path"
-                }
-                className="flex items-center justify-between gap-3.5 px-4 py-4 transition hover:bg-greenjp-soft/45 sm:px-5"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                      lessonChallengeDone
-                        ? "border-greenjp-border bg-greenjp-bright text-botanical-fg"
-                        : "border-greenjp-border bg-greenjp-soft text-greenjp-deep"
-                    }`}
-                  >
-                    {lessonChallengeDone ? <CheckIcon size={17} /> : <PathIcon size={17} />}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-extrabold text-ink-heading">
-                        {nextLesson ? nextLesson.title : "Continue your lesson"}
-                      </span>
-                      {lessonChallengeDone && (
-                        <span className="rounded-full bg-greenjp-soft px-2 py-0.5 text-[10px] font-bold text-greenjp-deep">
-                          Done
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-ink-secondary">
-                      Lesson · {currentDest.name} · ~{nextLesson?.estimated_minutes ?? 8} min
-                    </div>
-                  </div>
-                </div>
-                <span className="shrink-0 text-xs font-extrabold text-greenjp-deep">
-                  Start →
-                </span>
-              </Link>
-
-              {/* 2. Review — Blue */}
-              <Link
-                to={reviewWaiting > 0 ? "/review" : "/review?tab=smart"}
-                className="flex items-center justify-between gap-3.5 px-4 py-4 transition hover:bg-bluejp-pale/55 sm:px-5"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                      reviewWaiting === 0
-                        ? "border-bluejp-border bg-bluejp text-ivory"
-                        : "border-bluejp-border bg-bluejp-pale text-bluejp-deep"
-                    }`}
-                  >
-                    {reviewWaiting === 0 ? <CheckIcon size={17} /> : <ReviewIcon size={17} />}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-extrabold text-ink-heading">
-                      {reviewWaiting > 0
-                        ? `Review ${reviewWaiting} due item${reviewWaiting === 1 ? "" : "s"}`
-                        : "Smart Review Check-in"}
-                    </div>
-                    <div className="text-xs text-ink-secondary">
-                      {reviewWaiting > 0
-                        ? `${dueCount} SRS due${mistakesCount > 0 ? ` · ${mistakesCount} mistake${mistakesCount === 1 ? "" : "s"}` : ""} · ~${Math.max(3, Math.min(12, Math.ceil(reviewWaiting / 2)))} min`
-                        : "All caught up · Optional ~5 min"}
-                    </div>
-                  </div>
-                </div>
-                <span className="shrink-0 text-xs font-extrabold text-bluejp-deep">
-                  Review →
-                </span>
-              </Link>
-
-              {/* 3. Listening / Conversation — Pink */}
-              {dailyConv ? (
-                <button
-                  type="button"
-                  disabled={launchingConv}
-                  onClick={() => void handleOpenDailyConversation(dailyConv.slug)}
-                  className="flex w-full items-center justify-between gap-3.5 px-4 py-4 text-left transition hover:bg-pinkjp-soft/50 disabled:opacity-60 sm:px-5"
-                >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                        dailyConv.completed_before
-                          ? "border-pinkjp-border bg-pinkjp text-ink-heading"
-                          : "border-pinkjp-border bg-pinkjp-soft text-pinkjp-text"
-                      }`}
-                    >
-                      {dailyConv.completed_before ? (
-                        <CheckIcon size={17} />
-                      ) : (
-                        <MicIcon size={17} />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-extrabold text-ink-heading">
-                        {dailyConv.title}
-                      </div>
-                      <div className="text-xs text-ink-secondary">
-                        Speaking · {dailyConv.location_tag} · ~{dailyConv.estimated_minutes} min
-                        {dailyConv.completed_before ? " · Completed" : ""}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-xs font-extrabold text-pinkjp-text">
-                    {launchingConv ? "Opening…" : "Speak →"}
-                  </span>
-                </button>
-              ) : (
-                <Link
-                  to="/listening"
-                  className="flex items-center justify-between gap-3.5 px-4 py-4 transition hover:bg-pinkjp-soft/50 sm:px-5"
-                >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-pinkjp-border bg-pinkjp-soft text-pinkjp-text">
-                      <VolumeIcon size={17} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-extrabold text-ink-heading">
-                        Listening Practice
-                      </div>
-                      <div className="text-xs text-ink-secondary">
-                        Audio · Natural Japanese words & phrases · ~5 min
-                      </div>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-xs font-extrabold text-pinkjp-text">
-                    Listen →
-                  </span>
-                </Link>
-              )}
-            </div>
-
-            {convError && (
-              <p className="text-xs font-semibold text-coraljp-text">{convError}</p>
-            )}
-          </section>
+          {/* C. Adaptive Daily Routine & Interactive Checklist */}
+          <div className="lg:col-span-7">
+            <DailyRoutineCard
+              routine={routine}
+              loading={loading}
+              onRoutineChange={setRoutine}
+              onActivityCompleted={() => void refreshEngagement()}
+            />
+          </div>
 
           {/* D. Progress Summary (clean ring + level XP bar + real 7-day chart) */}
           <section className="space-y-3 lg:col-span-5">

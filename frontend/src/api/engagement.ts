@@ -342,7 +342,7 @@ export function fetchCommunicationSkills(): Promise<CommunicationSkillsResponse>
 }
 
 export function updateEngagementSettings(payload: {
-  daily_xp_goal?: 10 | 20 | 30 | 50;
+  daily_xp_goal?: 10 | 20 | 30 | 40 | 50;
   reminder_enabled?: boolean;
   reminder_time?: string;
   timezone?: string;
@@ -356,6 +356,83 @@ export function updateEngagementSettings(payload: {
     method: "PATCH",
     body: JSON.stringify(payload),
   });
+}
+
+export type DailyGoalMinutes = 5 | 10 | 15 | 20 | 30;
+
+export interface DailyGoalOption {
+  minutes: DailyGoalMinutes;
+  xp_goal: number;
+  label: string;
+}
+
+export interface DailyRoutineActivity {
+  key: string;
+  category: string;
+  title: string;
+  description: string;
+  estimated_minutes: number;
+  xp_reward: number;
+  route: string;
+  action_label: string;
+  accent: string;
+  completed: boolean;
+  completed_via?: string | null;
+  scenario_slug?: string | null;
+}
+
+export interface DailyRoutineResponse {
+  activity_date: string;
+  timezone: string;
+  goal_minutes: DailyGoalMinutes;
+  daily_xp_goal: number;
+  goal_options: DailyGoalOption[];
+  activities: DailyRoutineActivity[];
+  completed_count: number;
+  total_count: number;
+  remaining_count: number;
+  minutes_studied: number;
+  goal_progress_pct: number;
+  all_completed: boolean;
+  daily_bonus_xp: number;
+  daily_bonus_claimed: boolean;
+  current_streak: number;
+  longest_streak: number;
+  weekly_active_days: number;
+  weekly_consistency_target: number;
+  weekly_consistency_earned: boolean;
+  is_returning_after_miss: boolean;
+  encouragement_title: string;
+  encouragement_subtitle: string;
+}
+
+export interface RoutineCompleteResponse {
+  already_completed: boolean;
+  xp_awarded: number;
+  bonus_xp_awarded: number;
+  routine: DailyRoutineResponse;
+}
+
+export function fetchDailyRoutine(): Promise<DailyRoutineResponse> {
+  return apiRequest<DailyRoutineResponse>("/engagement/routine");
+}
+
+export function updateDailyRoutineGoal(
+  minutes: DailyGoalMinutes
+): Promise<DailyRoutineResponse> {
+  return apiRequest<DailyRoutineResponse>("/engagement/routine/goal", {
+    method: "PATCH",
+    body: JSON.stringify({ minutes }),
+  });
+}
+
+export function completeDailyRoutineActivity(
+  activityKey: string
+): Promise<RoutineCompleteResponse> {
+  return apiRequest<RoutineCompleteResponse>(
+    `/engagement/routine/activities/${encodeURIComponent(activityKey)}/complete`,
+    { method: "POST" }
+  );
 }
 
 export function recoverStreak(): Promise<EngagementSummary> {

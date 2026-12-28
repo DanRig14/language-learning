@@ -45,7 +45,7 @@ class DashboardWidgetConfig(BaseModel):
 class EngagementSettingsUpdate(BaseModel):
     """User-controlled daily goal, reminder, typography, and dashboard layout settings."""
 
-    daily_xp_goal: Literal[10, 20, 30, 50] | None = None
+    daily_xp_goal: Literal[10, 20, 30, 40, 50] | None = None
     reminder_enabled: bool | None = None
     reminder_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     timezone: str | None = Field(default=None, max_length=64)
@@ -72,6 +72,73 @@ class DailyConversationOut(BaseModel):
     character_role: str
     completed_before: bool = False
     is_mastered: bool = False
+
+
+class DailyGoalOptionOut(BaseModel):
+    """Selectable flexible daily study goal tier."""
+
+    minutes: int
+    xp_goal: int
+    label: str
+
+
+class DailyRoutineActivityOut(BaseModel):
+    """One personalized activity inside today's interactive daily checklist."""
+
+    key: str
+    category: str
+    title: str
+    description: str
+    estimated_minutes: int
+    xp_reward: int
+    route: str
+    action_label: str
+    accent: str
+    completed: bool
+    completed_via: str | None = None
+    scenario_slug: str | None = None
+
+
+class DailyRoutineResponse(BaseModel):
+    """Adaptive daily Japanese routine, progress visualization, and habit cues."""
+
+    activity_date: date
+    timezone: str
+    goal_minutes: int
+    daily_xp_goal: int
+    goal_options: list[DailyGoalOptionOut]
+    activities: list[DailyRoutineActivityOut]
+    completed_count: int
+    total_count: int
+    remaining_count: int
+    minutes_studied: int
+    goal_progress_pct: int
+    all_completed: bool
+    daily_bonus_xp: int
+    daily_bonus_claimed: bool
+    current_streak: int
+    longest_streak: int
+    weekly_active_days: int
+    weekly_consistency_target: int
+    weekly_consistency_earned: bool
+    is_returning_after_miss: bool
+    encouragement_title: str
+    encouragement_subtitle: str
+
+
+class RoutineGoalUpdate(BaseModel):
+    """Update flexible daily study goal in minutes."""
+
+    minutes: Literal[5, 10, 15, 20, 30]
+
+
+class RoutineCompleteResponse(BaseModel):
+    """Idempotent completion result for a daily routine checklist item."""
+
+    already_completed: bool
+    xp_awarded: int
+    bonus_xp_awarded: int
+    routine: DailyRoutineResponse
 
 
 class DailyAdventureItemOut(BaseModel):

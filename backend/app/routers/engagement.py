@@ -25,11 +25,19 @@ from app.schemas.engagement import (
     DailyAdventureItemOut,
     DailyChallengeOut,
     DailyConversationOut,
+    DailyRoutineResponse,
     EngagementSettingsUpdate,
     EngagementSummaryResponse,
     PersonalStatsResponse,
+    RoutineCompleteResponse,
+    RoutineGoalUpdate,
     WeeklyActivityDay,
     XpBreakdownItem,
+)
+from app.services.daily_routine import (
+    build_daily_routine,
+    complete_routine_activity,
+    get_goal_tier,
 )
 from app.services.engagement import (
     DAILY_CHALLENGE_TEMPLATES,
@@ -148,6 +156,63 @@ def _build_summary(db: Session, user: User) -> EngagementSummaryResponse:
     )
 
 
+@router.get("/routine", response_model=DailyRoutineResponse)
+def get_daily_routine(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DailyRoutineResponse:
+    """Return today's adaptive Japanese study routine and checklist progress."""
+    profile = get_or_create_profile(db, current_user.id)
+    sync_streak_for_today(db, profile, local_today(profile.timezone))
+    data = build_daily_routine(db, current_user.id)
+    db.commit()
+    return DailyRoutineResponse(**data)
+
+
+@router.patch("/routine/goal", response_model=DailyRoutineResponse)
+def update_daily_routine_goal(
+    payload: RoutineGoalUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DailyRoutineResponse:
+    """Switch daily study goal (5/10/15/20/30 min) without corrupting progress."""
+    tier = get_goal_tier(payload.minutes)
+    if tier is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unsupported daily goal minutes",
+        )
+    profile = get_or_create_profile(db, current_user.id)
+    profile.daily_xp_goal = tier["xp_goal"]
+    ensure_daily_challenges(db, current_user.id, local_today(profile.timezone), profile.daily_xp_goal)
+    db.commit()
+    return DailyRoutineResponse(**build_daily_routine(db, current_user.id))
+
+
+@router.post(
+    "/routine/activities/{activity_key}/complete",
+    response_model=RoutineCompleteResponse,
+)
+def complete_daily_routine_activity_endpoint(
+    activity_key: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoutineCompleteResponse:
+    """Idempotently mark a daily routine step done and award XP once."""
+    result = complete_routine_activity(db, current_user.id, activity_key)
+    if not result["found"]:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Routine activity not found in today's plan",
+        )
+    return RoutineCompleteResponse(
+        already_completed=result["already_completed"],
+        xp_awarded=result["xp_awarded"],
+        bonus_xp_awarded=result["bonus_xp_awarded"],
+        routine=DailyRoutineResponse(**result["routine"]),
+    )
+
+
 @router.get("/communication-skills", response_model=CommunicationSkillsResponse)
 def get_communication_skills(
     current_user: User = Depends(get_current_user),
@@ -182,7 +247,7 @@ def update_engagement_settings(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> EngagementSummaryResponse:
-    """Update customizable daily XP goal (10/20/30/50) and learning reminder preferences."""
+    """Update customizable daily XP goal (10/20/30/40/50) and learning reminder preferences."""
     profile = get_or_create_profile(db, current_user.id)
 
     if payload.daily_xp_goal is not None:
