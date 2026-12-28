@@ -74,7 +74,7 @@ def test_meaningful_activity_awards_xp_streak_challenges_and_badges(client: Test
     assert sources.get("kana", 0) == 6
     assert sources.get("sentence", 0) >= 10
     badges = {a["code"]: a for a in stats["achievements"]}
-    assert len(badges) == 19
+    assert len(badges) == 27
     assert badges["streak_3"]["unlocked"] is False
 
     # Review 10 distinct vocab words to unlock the vocab_10 milestone badge

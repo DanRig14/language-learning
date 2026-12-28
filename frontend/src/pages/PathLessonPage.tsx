@@ -12,6 +12,10 @@ import {
 } from "../api/engagement";
 import { TulumiMark, TulumiMascot } from "../components/brand/TulumiBrand";
 import {
+  KanaMnemonicIllustration,
+  getKanaMnemonicInfo,
+} from "../components/kana/KanaMnemonicIllustration";
+import {
   Badge,
   Button,
   Card,
@@ -907,7 +911,7 @@ export function PathLessonPage() {
               )}
 
               <div className="rounded-2xl border-2 border-bluejp-soft bg-cream px-4 py-4 text-center sm:p-6">
-                <div className="font-jp text-3xl font-extrabold leading-snug text-ink-heading sm:text-4xl">
+                <div className="font-jp text-4xl font-extrabold leading-snug text-ink-heading sm:text-5xl">
                   {currentSlide.example.japanese}
                 </div>
                 {showReading && (
@@ -919,6 +923,27 @@ export function PathLessonPage() {
                   {currentSlide.example.english}
                 </div>
               </div>
+
+              {(() => {
+                const kanaMnemonic = getKanaMnemonicInfo(currentSlide.example.japanese);
+                if (!kanaMnemonic) return null;
+                return (
+                  <div
+                    data-testid="kana-mnemonic-card"
+                    className="flex items-center gap-3.5 rounded-2xl border-2 border-bluejp-soft bg-bluejp-pale/45 p-3.5 sm:gap-4 sm:p-4"
+                  >
+                    <KanaMnemonicIllustration kana={kanaMnemonic.kana} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-extrabold text-ink-heading sm:text-sm">
+                        Mnemonic: {kanaMnemonic.title}
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
+                        {kanaMnemonic.explanation}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="space-y-2 sm:space-y-2.5">
                 <div className="rounded-xl border border-bluejp-soft bg-bluejp-pale/55 p-3 text-xs text-ink-heading sm:p-3.5 sm:text-sm">

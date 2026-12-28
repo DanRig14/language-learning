@@ -56,15 +56,81 @@ class EngagementSettingsUpdate(BaseModel):
     reset_dashboard_layout: bool | None = None
 
 
+class DailyConversationOut(BaseModel):
+    """Rotating daily real-world Japanese conversation scenario (3-7 min)."""
+
+    slug: str
+    title: str
+    jp_title: str
+    category: str
+    location_tag: str
+    difficulty_label: str
+    jlpt_level: int
+    estimated_minutes: int
+    xp_reward: int
+    character_name: str
+    character_role: str
+    completed_before: bool = False
+    is_mastered: bool = False
+
+
+class DailyAdventureItemOut(BaseModel):
+    """One rotating daily adventure activity tailored to real learner progress."""
+
+    id: str
+    kind: str  # lesson | review | conversation | listening | speaking | game | reading
+    title: str
+    subtitle: str
+    estimated_minutes: int
+    xp_reward: int
+    target_route: str
+    action_label: str
+    badge: str = ""
+    scenario_slug: str | None = None
+
+
+class CommunicationSkillOut(BaseModel):
+    """Real-world practical Japanese communication ability (separate from JLPT)."""
+
+    code: str
+    title: str
+    jp_title: str
+    description: str
+    completed_activities: int
+    total_activities: int
+    progress_pct: int
+    competence_level: Literal["not_started", "practicing", "confident", "mastered"]
+    badge_earned: bool
+    practice_route: str
+    practice_label: str
+    scenario_slug: str | None = None
+    evidence_items: list[str] = []
+
+
+class CommunicationSkillsResponse(BaseModel):
+    """Full tracker for practical Japanese communication abilities separate from JLPT."""
+
+    skills: list[CommunicationSkillOut]
+    completed_skills: int
+    total_skills: int
+    overall_pct: int
+    conversations_completed: int
+    speaking_sessions_completed: int
+    listening_lessons_completed: int
+    stories_completed: int
+
+
 class EngagementSummaryResponse(BaseModel):
     """Overview of streaks, daily goals, XP, level, challenges, and user preferences."""
 
     total_xp: int
     level: int
+    level_title: str = "Seedling"
     xp_into_level: int
     xp_for_next_level: int
     daily_xp_goal: int
     today_xp: int
+    estimated_minutes_remaining: int = 0
     today_meaningful_activity: bool
     current_streak: int
     longest_streak: int
@@ -80,6 +146,12 @@ class EngagementSummaryResponse(BaseModel):
     dashboard_layout: list[DashboardWidgetConfig] | None = None
     weekly_calendar: list[WeeklyActivityDay]
     daily_challenges: list[DailyChallengeOut]
+    daily_conversation: DailyConversationOut | None = None
+    daily_adventure: list[DailyAdventureItemOut] = []
+    communication_overall_pct: int = 0
+    communication_badges_earned: int = 0
+    communication_total_skills: int = 9
+    conversations_completed: int = 0
 
 
 class AchievementOut(BaseModel):

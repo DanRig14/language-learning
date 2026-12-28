@@ -17,6 +17,13 @@ export interface GrowthStageInfo {
   progressPct: number;
 }
 
+export interface GardenUnlockItem {
+  id: string;
+  label: string;
+  unlocked: boolean;
+  requirement: string;
+}
+
 const STAGE_DEFS: Array<{
   id: GrowthStageId;
   stageNumber: number;
@@ -28,7 +35,7 @@ const STAGE_DEFS: Array<{
   {
     id: "seed",
     stageNumber: 1,
-    label: "Seed",
+    label: "Seedling",
     jpLabel: "種",
     minScore: 0,
     message:
@@ -46,11 +53,11 @@ const STAGE_DEFS: Array<{
   {
     id: "growing",
     stageNumber: 3,
-    label: "Growing Tulip",
+    label: "Young Tulip",
     jpLabel: "つぼみ",
     minScore: 220,
     message:
-      "Your tulip stem is rising steadily as grammar and vocabulary take shape.",
+      "Your tulip stem is rising steadily as everyday words and grammar take shape.",
   },
   {
     id: "blooming",
@@ -59,18 +66,38 @@ const STAGE_DEFS: Array<{
     jpLabel: "開花",
     minScore: 700,
     message:
-      "Petals are unfolding—reading stories and sentences helps your Japanese bloom.",
+      "Petals are unfolding—real conversations and reading stories help your Japanese bloom.",
   },
   {
     id: "full_bloom",
     stageNumber: 5,
-    label: "Full Bloom",
+    label: "Garden Explorer",
     jpLabel: "満開",
     minScore: 1800,
     message:
-      "In full bloom! Keep nurturing your fluency through daily reading and spaced review.",
+      "In full bloom! Keep nurturing your fluency through daily conversation and spaced review.",
   },
 ];
+
+const LEVEL_TITLES: Array<[number, string]> = [
+  [1, "Seedling"],
+  [3, "Sprout"],
+  [5, "Young Tulip"],
+  [8, "Blooming Tulip"],
+  [12, "Garden Explorer"],
+  [16, "Japanese Adventurer"],
+  [22, "Conversation Builder"],
+  [28, "Fluent Path Explorer"],
+  [35, "Cultural Navigator"],
+];
+
+export function getLevelTitle(level: number): string {
+  let title = LEVEL_TITLES[0][1];
+  for (const [minLvl, label] of LEVEL_TITLES) {
+    if (level >= minLvl) title = label;
+  }
+  return title;
+}
 
 /**
  * Compute organic Tulumi growth stage strictly from meaningful earned progress
@@ -120,4 +147,55 @@ export function computeGrowthStage(input: {
     message: cur.message,
     progressPct,
   };
+}
+
+/**
+ * Compute visible garden decorations unlocked by genuine learning milestones.
+ */
+export function computeGardenUnlocks(input: {
+  lessonsCompleted?: number;
+  kanaLearned?: number;
+  vocabLearned?: number;
+  kanjiLearned?: number;
+  streakDays?: number;
+  conversationsCompleted?: number;
+}): GardenUnlockItem[] {
+  return [
+    {
+      id: "sakura",
+      label: "Sakura Tree",
+      unlocked: (input.lessonsCompleted ?? 0) >= 1,
+      requirement: "Complete 1 lesson",
+    },
+    {
+      id: "tulip_row",
+      label: "Tulip Border",
+      unlocked: (input.vocabLearned ?? 0) >= 10,
+      requirement: "Learn 10 vocab words",
+    },
+    {
+      id: "torii",
+      label: "Torii Gate",
+      unlocked: (input.kanaLearned ?? 0) >= 20 || (input.lessonsCompleted ?? 0) >= 5,
+      requirement: "Learn 20 kana or 5 lessons",
+    },
+    {
+      id: "lantern",
+      label: "Stone Lantern",
+      unlocked: (input.kanjiLearned ?? 0) >= 5,
+      requirement: "Learn 5 kanji or radicals",
+    },
+    {
+      id: "pond",
+      label: "Koi Pond",
+      unlocked: (input.streakDays ?? 0) >= 3,
+      requirement: "Reach a 3-day streak",
+    },
+    {
+      id: "bridge",
+      label: "Garden Bridge",
+      unlocked: (input.conversationsCompleted ?? 0) >= 1,
+      requirement: "Finish 1 real conversation",
+    },
+  ];
 }

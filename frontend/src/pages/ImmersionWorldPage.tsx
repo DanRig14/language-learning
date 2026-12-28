@@ -179,6 +179,41 @@ export function ImmersionWorldPage() {
           </div>
         )}
 
+        {/* Daily Recommended Conversation */}
+        {overview && overview.scenarios.length > 0 && (() => {
+          const uncompleted = overview.scenarios.filter((s) => !s.is_completed);
+          const pool = uncompleted.length > 0 ? uncompleted : overview.scenarios;
+          const pick = pool[Math.floor(Date.now() / 86_400_000) % pool.length];
+          return (
+            <section className="rounded-3xl border border-sage-border bg-sage/35 p-5 shadow-layered">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <span className="inline-block rounded-full border border-sage-border bg-ivory px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-sage-deep">
+                    Daily Recommended Conversation · ~{pick.estimated_minutes} min
+                  </span>
+                  <h2 className="text-lg font-extrabold text-ink-heading">
+                    {pick.title}{" "}
+                    <span className="font-jp text-sm font-bold text-ink-secondary">
+                      ({pick.jp_title})
+                    </span>
+                  </h2>
+                  <p className="text-xs text-ink-secondary">
+                    {pick.location_tag} · {pick.difficulty_label} · Speak with {pick.character_name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={launchingSlug !== null}
+                  onClick={() => void handleEnterScenario(pick.slug)}
+                  className="shrink-0 rounded-2xl border border-slatejp bg-dusty px-5 py-2.5 text-xs font-extrabold text-ink-heading shadow-subtle transition hover:bg-bluejp-pale"
+                >
+                  {launchingSlug === pick.slug ? "Opening…" : "Start Today's Talk →"}
+                </button>
+              </div>
+            </section>
+          );
+        })()}
+
         {/* Mode Selector & Category/JLPT Filters */}
         <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered space-y-4">
           <div className="grid gap-3 md:grid-cols-3">

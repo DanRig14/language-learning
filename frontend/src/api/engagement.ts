@@ -96,13 +96,71 @@ export interface DashboardWidgetConfig {
   size: DashboardWidgetSize;
 }
 
+export interface DailyConversation {
+  slug: string;
+  title: string;
+  jp_title: string;
+  category: string;
+  location_tag: string;
+  difficulty_label: string;
+  jlpt_level: number;
+  estimated_minutes: number;
+  xp_reward: number;
+  character_name: string;
+  character_role: string;
+  completed_before: boolean;
+  is_mastered: boolean;
+}
+
+export interface DailyAdventureItem {
+  id: string;
+  kind: "lesson" | "review" | "conversation" | "listening" | "speaking" | "game" | "reading";
+  title: string;
+  subtitle: string;
+  estimated_minutes: number;
+  xp_reward: number;
+  target_route: string;
+  action_label: string;
+  badge: string;
+  scenario_slug?: string | null;
+}
+
+export interface CommunicationSkill {
+  code: string;
+  title: string;
+  jp_title: string;
+  description: string;
+  completed_activities: number;
+  total_activities: number;
+  progress_pct: number;
+  competence_level: "not_started" | "practicing" | "confident" | "mastered";
+  badge_earned: boolean;
+  practice_route: string;
+  practice_label: string;
+  scenario_slug?: string | null;
+  evidence_items: string[];
+}
+
+export interface CommunicationSkillsResponse {
+  skills: CommunicationSkill[];
+  completed_skills: number;
+  total_skills: number;
+  overall_pct: number;
+  conversations_completed: number;
+  speaking_sessions_completed: number;
+  listening_lessons_completed: number;
+  stories_completed: number;
+}
+
 export interface EngagementSummary {
   total_xp: number;
   level: number;
+  level_title?: string;
   xp_into_level: number;
   xp_for_next_level: number;
   daily_xp_goal: number;
   today_xp: number;
+  estimated_minutes_remaining?: number;
   today_meaningful_activity: boolean;
   current_streak: number;
   longest_streak: number;
@@ -118,6 +176,12 @@ export interface EngagementSummary {
   dashboard_layout: DashboardWidgetConfig[] | null;
   weekly_calendar: WeeklyActivityDay[];
   daily_challenges: DailyChallengeOut[];
+  daily_conversation?: DailyConversation | null;
+  daily_adventure?: DailyAdventureItem[];
+  communication_overall_pct?: number;
+  communication_badges_earned?: number;
+  communication_total_skills?: number;
+  conversations_completed?: number;
 }
 
 export interface AchievementOut {
@@ -271,6 +335,10 @@ export interface CompleteLessonResponse {
 
 export function fetchEngagementSummary(): Promise<EngagementSummary> {
   return apiRequest<EngagementSummary>("/engagement/summary");
+}
+
+export function fetchCommunicationSkills(): Promise<CommunicationSkillsResponse> {
+  return apiRequest<CommunicationSkillsResponse>("/engagement/communication-skills");
 }
 
 export function updateEngagementSettings(payload: {

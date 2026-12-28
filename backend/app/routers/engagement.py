@@ -20,7 +20,11 @@ from app.models.vocab_kanji import KanjiReviewLog, KanjiSrsCard, VocabReviewLog,
 from app.routers.auth import get_current_user
 from app.schemas.engagement import (
     AchievementOut,
+    CommunicationSkillOut,
+    CommunicationSkillsResponse,
+    DailyAdventureItemOut,
     DailyChallengeOut,
+    DailyConversationOut,
     EngagementSettingsUpdate,
     EngagementSummaryResponse,
     PersonalStatsResponse,
@@ -31,11 +35,16 @@ from app.services.engagement import (
     DAILY_CHALLENGE_TEMPLATES,
     calculate_level,
     can_recover_streak,
+    compute_communication_skills,
+    compute_daily_adventure,
     ensure_achievements_seeded,
     ensure_daily_challenges,
+    estimate_minutes_remaining,
     evaluate_and_unlock_achievements,
+    get_level_title,
     get_or_create_profile,
     local_today,
+    pick_daily_conversation,
     recover_user_streak,
     sync_streak_for_today,
 )
@@ -99,13 +108,22 @@ def _build_summary(db: Session, user: User) -> EngagementSummaryResponse:
         for ch in challenges
     ]
 
+    today_xp_val = today_log.xp_earned if today_log else 0
+    daily_conv = pick_daily_conversation(db, user.id, today)
+    daily_adv = compute_daily_adventure(db, user.id, today, daily_conv)
+    comm = compute_communication_skills(db, user.id)
+
     return EngagementSummaryResponse(
         total_xp=profile.total_xp,
         level=level,
+        level_title=get_level_title(level),
         xp_into_level=xp_into,
         xp_for_next_level=xp_needed,
         daily_xp_goal=profile.daily_xp_goal,
-        today_xp=today_log.xp_earned if today_log else 0,
+        today_xp=today_xp_val,
+        estimated_minutes_remaining=estimate_minutes_remaining(
+            today_xp_val, profile.daily_xp_goal
+        ),
         today_meaningful_activity=bool(today_log and today_log.meaningful_activity),
         current_streak=profile.current_streak,
         longest_streak=profile.longest_streak,
@@ -121,6 +139,31 @@ def _build_summary(db: Session, user: User) -> EngagementSummaryResponse:
         dashboard_layout=profile.dashboard_layout,  # type: ignore[arg-type]
         weekly_calendar=weekly_calendar,
         daily_challenges=challenge_outs,
+        daily_conversation=DailyConversationOut(**daily_conv) if daily_conv else None,
+        daily_adventure=[DailyAdventureItemOut(**item) for item in daily_adv],
+        communication_overall_pct=comm["overall_pct"],
+        communication_badges_earned=comm["completed_skills"],
+        communication_total_skills=comm["total_skills"],
+        conversations_completed=comm["conversations_completed"],
+    )
+
+
+@router.get("/communication-skills", response_model=CommunicationSkillsResponse)
+def get_communication_skills(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CommunicationSkillsResponse:
+    """Return practical real-world Japanese communication skills tracked separately from JLPT."""
+    data = compute_communication_skills(db, current_user.id)
+    return CommunicationSkillsResponse(
+        skills=[CommunicationSkillOut(**s) for s in data["skills"]],
+        completed_skills=data["completed_skills"],
+        total_skills=data["total_skills"],
+        overall_pct=data["overall_pct"],
+        conversations_completed=data["conversations_completed"],
+        speaking_sessions_completed=data["speaking_sessions_completed"],
+        listening_lessons_completed=data["listening_lessons_completed"],
+        stories_completed=data["stories_completed"],
     )
 
 

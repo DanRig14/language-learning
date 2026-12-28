@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   fetchEngagementSummary,
   fetchGuidedPath,
   fetchPersonalStats,
   recoverStreak,
+  type DailyAdventureItem,
   type EngagementSummary,
   type GuidedPathResponse,
   type PersonalStatsResponse,
 } from "../api/engagement";
+import { startImmersionScenario } from "../api/immersion";
 import { getJlptOverview, type JlptOverviewResponse } from "../api/jlpt";
 import {
   fetchPersonalizedLearning,
@@ -18,10 +20,10 @@ import {
 } from "../api/phases";
 import { fetchVocabItems, type VocabItemWithProgress } from "../api/vocabKanji";
 import { TulumiMascot, type MascotMood } from "../components/brand/TulumiBrand";
+import { TulumiGardenCard } from "../components/brand/TulumiGardenCard";
 import { DestinationLandmark } from "../components/path/DestinationLandmarks";
 import { getWorldDestination } from "../components/path/adventureWorldData";
 import { AppShell } from "../components/ui/AppShell";
-import { playTulumiJapanese } from "../utils/tulumiAudio";
 import {
   Badge,
   Button,
@@ -52,7 +54,8 @@ import {
   VolumeIcon,
 } from "../components/ui/TulumiIcons";
 import { useAuth } from "../context/AuthContext";
-import { computeGrowthStage } from "../utils/tulumiGrowth";
+import { playTulumiJapanese } from "../utils/tulumiAudio";
+import { computeGrowthStage, getLevelTitle } from "../utils/tulumiGrowth";
 
 function getTimeGreeting(): { en: string; jp: string } {
   const hour = new Date().getHours();
@@ -80,6 +83,7 @@ const QUICK_TOOLS = [
 
 export function MainPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [engagement, setEngagement] = useState<EngagementSummary | null>(null);
   const [stats, setStats] = useState<PersonalStatsResponse | null>(null);
   const [pathData, setPathData] = useState<GuidedPathResponse | null>(null);
@@ -88,6 +92,8 @@ export function MainPage() {
   const [jlptOverview, setJlptOverview] = useState<JlptOverviewResponse | null>(null);
   const [dailyWord, setDailyWord] = useState<VocabItemWithProgress | null>(null);
   const [recovering, setRecovering] = useState(false);
+  const [launchingConv, setLaunchingConv] = useState<string | null>(null);
+  const [convError, setConvError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchEngagementSummary().then(setEngagement).catch(() => {});
@@ -114,6 +120,29 @@ export function MainPage() {
     } finally {
       setRecovering(false);
     }
+  }
+
+  async function handleStartConversation(slug: string) {
+    setLaunchingConv(slug);
+    setConvError(null);
+    try {
+      const attempt = await startImmersionScenario(slug, "guided");
+      navigate(`/immersion/attempt/${attempt.id}`);
+    } catch (err) {
+      setConvError(
+        err instanceof Error ? err.message : "Could not open today's conversation."
+      );
+    } finally {
+      setLaunchingConv(null);
+    }
+  }
+
+  function handleAdventureClick(item: DailyAdventureItem) {
+    if (item.scenario_slug) {
+      void handleStartConversation(item.scenario_slug);
+      return;
+    }
+    navigate(item.target_route);
   }
 
   const greeting = useMemo(() => getTimeGreeting(), []);
@@ -155,6 +184,11 @@ export function MainPage() {
     kanaLearned: stats?.kana_learned ?? 0,
   });
 
+  const levelNum = engagement?.level ?? 1;
+  const levelTitle = engagement?.level_title ?? getLevelTitle(levelNum);
+  const xpInto = engagement?.xp_into_level ?? 0;
+  const xpNeeded = Math.max(1, engagement?.xp_for_next_level ?? 50);
+
   const mascotMood: MascotMood =
     engagement && engagement.today_xp >= engagement.daily_xp_goal
       ? "celebrating"
@@ -186,6 +220,14 @@ export function MainPage() {
     [stats]
   );
 
+  const dailyConv = engagement?.daily_conversation ?? null;
+  const dailyAdventure = engagement?.daily_adventure ?? [];
+  const minutesLeft =
+    engagement?.estimated_minutes_remaining ??
+    (engagement
+      ? Math.max(0, Math.ceil((engagement.daily_xp_goal - engagement.today_xp) / 5))
+      : 4);
+
   const isBrandNew =
     Boolean(engagement) &&
     (engagement?.total_xp ?? 0) === 0 &&
@@ -194,7 +236,7 @@ export function MainPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* 1. PERSONALIZED WELCOME & STREAK HEADER */}
+        {/* 1. WELCOME, LEVEL TITLE & STREAK HEADER */}
         <section className="rounded-3xl border border-bluejp-soft bg-ivory p-5 shadow-layered sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
@@ -206,7 +248,7 @@ export function MainPage() {
                   <span className="font-jp">{greeting.jp}</span>
                   <span>·</span>
                   <span>
-                    {growth.label} ({growth.jpLabel})
+                    Lv {levelNum} {levelTitle} ({growth.jpLabel})
                   </span>
                 </div>
                 <h1 className="text-2xl font-extrabold tracking-tight text-ink-heading sm:text-3xl">
@@ -214,15 +256,15 @@ export function MainPage() {
                 </h1>
                 <p className="text-xs text-ink-secondary sm:text-sm">
                   {isBrandNew
-                    ? "Your Japanese garden begins today — start your first guided lesson and grow one word at a time."
+                    ? "Your Japanese garden begins today — take one short step toward speaking real Japanese."
                     : engagement && engagement.today_xp >= engagement.daily_xp_goal
-                    ? "Daily goal reached! Keep exploring at your own pace or reinforce your reviews."
-                    : "Steady daily steps build lasting fluency. Here is where you left off."}
+                    ? "Daily goal reached! Explore a conversation or relax with a short story."
+                    : `About ${minutesLeft} min left to reach today's ${engagement?.daily_xp_goal ?? 20} XP goal.`}
                 </p>
               </div>
             </div>
 
-            {/* Compact Status Pills: Streak, Target JLPT, Level */}
+            {/* Compact Status Pills */}
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="tulip">
                 <FlameIcon size={12} />
@@ -236,12 +278,10 @@ export function MainPage() {
               </Link>
               <Badge tone="champagne">
                 <StarIcon size={12} />
-                <span>
-                  Lv {engagement?.level ?? 1} · {(engagement?.total_xp ?? 0).toLocaleString()} XP
-                </span>
+                <span>{(engagement?.total_xp ?? 0).toLocaleString()} XP</span>
               </Badge>
               <span
-                title="Protects your streak if you miss a day"
+                title="Protects your streak automatically if you miss a day"
                 className="inline-flex items-center gap-1 rounded-full border border-warmgray bg-cream px-2.5 py-0.5 text-[11px] font-bold text-ink-secondary"
               >
                 <ShieldSnowIcon size={12} />
@@ -259,11 +299,23 @@ export function MainPage() {
               )}
             </div>
           </div>
+
+          {/* Subtle Level Progress Bar */}
+          <div className="mt-4 border-t border-warmgray/70 pt-3">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-ink-secondary">
+              <span>
+                Level {levelNum} · {levelTitle}
+              </span>
+              <span>
+                {xpInto} / {xpNeeded} XP to Level {levelNum + 1}
+              </span>
+            </div>
+            <ProgressBar value={xpInto} max={xpNeeded} tone="slate" height="h-1.5" />
+          </div>
         </section>
 
-        {/* 2. CONTINUE LEARNING (PRIMARY FOCUS) + 3. DAILY GOALS */}
+        {/* 2. CONTINUE LEARNING (HERO) + DAILY GOAL */}
         <section className="grid gap-5 lg:grid-cols-12">
-          {/* Primary Focus: Continue Learning */}
           <div className="flex flex-col justify-between rounded-3xl border border-bluejp-soft bg-bluejp-pale/70 p-6 shadow-layered lg:col-span-7">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -272,7 +324,7 @@ export function MainPage() {
                 </span>
                 {currentChapter && (
                   <span className="text-xs font-extrabold text-ink-secondary">
-                    Chapter {currentChapter.chapter_number} · {currentDest.name} ({currentDest.jpRegion})
+                    Ch {currentChapter.chapter_number} · {currentDest.name} ({currentDest.jpRegion})
                   </span>
                 )}
               </div>
@@ -321,8 +373,8 @@ export function MainPage() {
                 <div>
                   <div className="mb-1 flex items-center justify-between text-[11px] font-extrabold text-ink-secondary">
                     <span>
-                      {currentDest.name} Progress: {currentChapter.completed_lessons}/
-                      {currentChapter.total_lessons} lessons
+                      {currentDest.name}: {currentChapter.completed_lessons}/
+                      {currentChapter.total_lessons} lessons ({overallJourneyPct}% overall)
                     </span>
                     <span>{chapterPct}%</span>
                   </div>
@@ -346,58 +398,57 @@ export function MainPage() {
                 >
                   <Button variant="primary" size="lg" className="w-full sm:w-auto">
                     <PlayIcon size={14} />
-                    <span>{isBrandNew ? "Start Lesson 1" : "Continue Lesson"}</span>
+                    <span>{isBrandNew ? "Start Lesson 1" : "Continue Learning"}</span>
                   </Button>
                 </Link>
                 <Link to="/path" className="w-full sm:w-auto">
                   <Button variant="outline" size="lg" className="w-full sm:w-auto">
                     <PathIcon size={15} />
-                    <span>Open Adventure Map</span>
+                    <span>Adventure Map</span>
                   </Button>
                 </Link>
               </div>
             </div>
           </div>
 
-          {/* Daily Learning Goals */}
+          {/* Simplified Daily Goal */}
           <div className="flex flex-col justify-between rounded-3xl border border-warmgray bg-ivory p-6 shadow-layered lg:col-span-5">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-ink-heading">Daily Learning Goals</h2>
+                <h2 className="text-sm font-extrabold text-ink-heading">Daily Study Goal</h2>
                 <Link
                   to="/achievements"
                   className="text-[11px] font-bold text-ink-secondary hover:text-ink-heading hover:underline"
                 >
-                  Edit Goal →
+                  Adjust Target →
                 </Link>
               </div>
 
               <div className="mt-4 flex items-center gap-4 rounded-2xl border border-warmgray bg-cream p-3.5">
                 <ProgressRing
                   value={engagement?.today_xp ?? 0}
-                  max={engagement?.daily_xp_goal ?? 10}
+                  max={engagement?.daily_xp_goal ?? 20}
                   size={66}
                   stroke={6}
                   label={`${engagement?.today_xp ?? 0}`}
-                  sublabel={`/${engagement?.daily_xp_goal ?? 10}`}
+                  sublabel={`/${engagement?.daily_xp_goal ?? 20}`}
                 />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-extrabold text-ink-heading">
                     {engagement && engagement.today_xp >= engagement.daily_xp_goal
-                      ? "Daily XP Goal Complete!"
+                      ? "Goal Complete!"
                       : `${Math.max(
                           0,
-                          (engagement?.daily_xp_goal ?? 10) - (engagement?.today_xp ?? 0)
-                        )} XP to reach today's goal`}
+                          (engagement?.daily_xp_goal ?? 20) - (engagement?.today_xp ?? 0)
+                        )} XP to go · ~${minutesLeft} min`}
                   </div>
                   <p className="mt-0.5 text-[11px] text-ink-secondary">
-                    Earn XP through lessons, SRS reviews, reading, listening, or immersion.
+                    Lessons, real conversations, reviews, listening, or reading all count.
                   </p>
                 </div>
               </div>
 
-              {/* Real Persisted Daily Challenges / Goals */}
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-4 space-y-2">
                 {(engagement?.daily_challenges ?? []).slice(0, 3).map((ch) => {
                   const pct =
                     ch.target > 0
@@ -437,16 +488,135 @@ export function MainPage() {
           </div>
         </section>
 
-        {/* 4. DAILY REVIEW + 5. LEARNING JOURNEY OVERVIEW */}
+        {/* 3. DAILY CONVERSATION (REAL-WORLD FOCUS) + DAILY JAPANESE ADVENTURE */}
+        <section className="grid gap-5 lg:grid-cols-12">
+          {/* Prominent Daily Conversation Card */}
+          <div className="flex flex-col justify-between rounded-3xl border border-sage-border bg-sage/35 p-5 shadow-layered lg:col-span-5">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sage-border bg-ivory px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-sage-deep">
+                  <ImmersionIcon size={12} />
+                  <span>Daily Conversation</span>
+                </span>
+                <span className="text-[11px] font-extrabold text-ink-secondary">
+                  ~{dailyConv?.estimated_minutes ?? 5} min · +{dailyConv?.xp_reward ?? 25} XP
+                </span>
+              </div>
+
+              <h2 className="mt-3 text-xl font-extrabold text-ink-heading">
+                {dailyConv?.title ?? "Order at a Ramen Shop"}
+              </h2>
+              {dailyConv && (
+                <p className="font-jp text-sm font-bold text-ink-secondary">
+                  {dailyConv.jp_title} · {dailyConv.location_tag}
+                </p>
+              )}
+              <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
+                Practice speaking and replying naturally with{" "}
+                <strong className="text-ink-heading">
+                  {dailyConv?.character_name ?? "Sato-san"}
+                </strong>{" "}
+                ({dailyConv?.character_role ?? "Restaurant Server"}). Choose, type, or speak your reply.
+              </p>
+
+              {dailyConv && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <Badge tone="pale">{dailyConv.difficulty_label}</Badge>
+                  {dailyConv.is_mastered ? (
+                    <Badge tone="sage">Mastered ✓</Badge>
+                  ) : dailyConv.completed_before ? (
+                    <Badge tone="champagne">Replay in Challenge Mode</Badge>
+                  ) : (
+                    <Badge tone="tulip">New Today</Badge>
+                  )}
+                </div>
+              )}
+
+              {convError && (
+                <p className="mt-2.5 rounded-xl border border-terracotta/50 bg-terracotta-soft px-3 py-1.5 text-xs font-semibold text-ink-heading">
+                  {convError}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sage-border/70 pt-3.5">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={launchingConv !== null}
+                onClick={() =>
+                  void handleStartConversation(dailyConv?.slug ?? "japanese-restaurant")
+                }
+              >
+                <MicIcon size={14} />
+                <span>
+                  {launchingConv ? "Opening…" : "Start Conversation →"}
+                </span>
+              </Button>
+              <Link to="/immersion">
+                <Button variant="outline" size="md">
+                  All Scenarios
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* Rotating Daily Japanese Adventure */}
+          <div className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-ink-heading">
+                  Today&apos;s Japanese Adventure
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  A balanced daily mix rotating lessons, conversation, games, audio, and reading.
+                </p>
+              </div>
+              <Badge tone="pale">Rotates Daily</Badge>
+            </div>
+
+            <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+              {dailyAdventure.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleAdventureClick(item)}
+                  className="group flex flex-col justify-between rounded-2xl border border-warmgray bg-cream p-3.5 text-left transition hover:-translate-y-0.5 hover:border-slatejp hover:bg-bluejp-mist/60 motion-reduce:hover:translate-y-0"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full border border-bluejp-soft bg-ivory px-2 py-0.5 text-[10px] font-extrabold uppercase text-ink-label">
+                        {item.badge}
+                      </span>
+                      <span className="text-[10px] font-bold text-ink-muted">
+                        ~{item.estimated_minutes}m · +{item.xp_reward} XP
+                      </span>
+                    </div>
+                    <h3 className="mt-2 text-sm font-extrabold text-ink-heading">
+                      {item.title}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                  <span className="mt-3 text-xs font-extrabold text-slatejp group-hover:text-ink-heading">
+                    {item.action_label} →
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 4. DAILY REVIEW QUEUE + REAL-WORLD COMMUNICATION READINESS */}
         <section className="grid gap-5 lg:grid-cols-2">
-          {/* Daily Review */}
           <div className="flex flex-col justify-between rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-extrabold text-ink-heading">Daily Review Queue</h2>
                   <p className="text-xs text-ink-secondary">
-                    Spaced repetition keeps vocabulary, kanji, and grammar fresh.
+                    Spaced repetition locks vocabulary, kanji, and grammar into long-term memory.
                   </p>
                 </div>
                 <span
@@ -456,27 +626,22 @@ export function MainPage() {
                       : "border-sage-border bg-sage text-sage-deep"
                   }`}
                 >
-                  {totalWaitingReview > 0 ? `${totalWaitingReview} waiting` : "All caught up"}
+                  {totalWaitingReview > 0 ? `${totalWaitingReview} due` : "All caught up"}
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="rounded-2xl border border-warmgray bg-cream p-3 text-center">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">Vocab</div>
-                  <div className="mt-1 text-lg font-extrabold text-ink-heading">{vocabDue}</div>
-                </div>
-                <div className="rounded-2xl border border-warmgray bg-cream p-3 text-center">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">Kanji</div>
-                  <div className="mt-1 text-lg font-extrabold text-ink-heading">{kanjiDue}</div>
-                </div>
-                <div className="rounded-2xl border border-warmgray bg-cream p-3 text-center">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">Grammar</div>
-                  <div className="mt-1 text-lg font-extrabold text-ink-heading">{grammarDue}</div>
-                </div>
-                <div className="rounded-2xl border border-warmgray bg-cream p-3 text-center">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">Mistakes</div>
-                  <div className="mt-1 text-lg font-extrabold text-ink-heading">{mistakesDue}</div>
-                </div>
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                {[
+                  ["Vocab", vocabDue],
+                  ["Kanji", kanjiDue],
+                  ["Grammar", grammarDue],
+                  ["Mistakes", mistakesDue],
+                ].map(([label, count]) => (
+                  <div key={String(label)} className="rounded-2xl border border-warmgray bg-cream p-2.5 text-center">
+                    <div className="text-[10px] font-extrabold uppercase text-ink-muted">{label}</div>
+                    <div className="mt-0.5 text-lg font-extrabold text-ink-heading">{count}</div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -496,386 +661,288 @@ export function MainPage() {
             </div>
           </div>
 
-          {/* Learning Journey Overview (Compact Shortcut to Adventure Map) */}
+          {/* Separate Real-World Communication Progress */}
           <div className="flex flex-col justify-between rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-extrabold text-ink-heading">Learning Journey</h2>
+                  <h2 className="text-sm font-extrabold text-ink-heading">
+                    Real-World Communication
+                  </h2>
                   <p className="text-xs text-ink-secondary">
-                    From Kana Gardens to Mastery Summit across 12 destinations.
+                    Practical ability to live, travel, and chat in Japan — separate from JLPT.
                   </p>
                 </div>
-                <span className="rounded-xl border border-bluejp-soft bg-bluejp-mist px-2.5 py-1 text-xs font-extrabold text-ink-heading">
-                  {overallJourneyPct}% overall
-                </span>
+                <Badge tone="sage">
+                  {engagement?.communication_badges_earned ?? 0} /{" "}
+                  {engagement?.communication_total_skills ?? 9} badges
+                </Badge>
               </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2.5">
-                <div className="rounded-2xl border border-warmgray bg-cream p-3">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">
-                    Current Stop
-                  </div>
-                  <div className="mt-1 truncate text-xs font-extrabold text-ink-heading">
-                    Ch {currentChapter?.chapter_number ?? 1} · {currentDest.name}
-                  </div>
+              <div className="mt-4 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-ink-secondary">
+                  <span>Overall practical readiness</span>
+                  <span className="text-ink-heading">
+                    {engagement?.communication_overall_pct ?? 0}%
+                  </span>
                 </div>
-                <div className="rounded-2xl border border-warmgray bg-cream p-3">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">
-                    Islands Cleared
-                  </div>
-                  <div className="mt-1 text-base font-extrabold text-ink-heading">
-                    {pathData?.completed_chapters ?? 0} / {pathData?.total_chapters ?? 12}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-warmgray bg-cream p-3">
-                  <div className="text-[10px] font-extrabold uppercase text-ink-muted">
-                    Lessons Done
-                  </div>
-                  <div className="mt-1 text-base font-extrabold text-ink-heading">
-                    {completedLessons} / {totalLessons || 134}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3.5">
                 <ProgressBar
-                  value={completedLessons}
-                  max={Math.max(1, totalLessons || 134)}
+                  value={engagement?.communication_overall_pct ?? 0}
+                  max={100}
                   tone="sage"
-                  height="h-2.5"
+                  height="h-3"
                 />
+                <div className="flex flex-wrap gap-1.5 pt-2">
+                  {["Ordering Food", "Shopping", "Directions", "Making Friends", "Listening"].map(
+                    (tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-lg border border-warmgray bg-cream px-2 py-0.5 text-[10px] font-bold text-ink-secondary"
+                      >
+                        {tag}
+                      </span>
+                    )
+                  )}
+                </div>
               </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-warmgray pt-3.5">
               <span className="text-xs font-bold text-ink-secondary">
                 {stats?.vocab_learned ?? 0} words · {stats?.kanji_learned ?? 0} kanji ·{" "}
-                {stats?.kana_learned ?? 0} kana learned
+                {stats?.kana_learned ?? 0} kana
               </span>
-              <Link to="/path">
+              <Link to="/achievements#communication">
                 <Button variant="outline" size="sm">
-                  <PathIcon size={14} />
-                  <span>Explore Adventure World →</span>
+                  View All 9 Skills →
                 </Button>
               </Link>
             </div>
           </div>
         </section>
 
-        {/* 5B. PERSONALIZED TODAY'S STUDY PLAN + 5-TIER MASTERY & WEAK TOPICS */}
-        {personalized &&
-          ((personalized.daily_plan?.length ?? 0) > 0 ||
-            (personalized.mastery_breakdown?.total_tracked ?? 0) > 0 ||
-            (personalized.weakest_topics?.length ?? 0) > 0) && (
-            <section className="grid gap-5 lg:grid-cols-12">
-              {/* Today's Personalized Plan */}
-              {personalized.daily_plan && personalized.daily_plan.length > 0 && (
-                <div className="rounded-3xl border border-bluejp-soft bg-ivory p-5 shadow-layered lg:col-span-7">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-extrabold text-ink-heading">
-                        Today&apos;s Personalized Study Plan
-                      </h2>
-                      <p className="text-xs text-ink-secondary">
-                        Adapted to your due reviews, mistakes, and current chapter.
-                      </p>
-                    </div>
-                    <span className="rounded-lg border border-bluejp-soft bg-bluejp-mist px-2.5 py-1 text-[10px] font-extrabold text-ink-heading">
-                      Est. N{personalized.snapshot.estimated_jlpt_level}
-                    </span>
-                  </div>
-                  <ol className="mt-3.5 space-y-2">
-                    {personalized.daily_plan.map((step) => (
-                      <li key={step.step_number}>
-                        <Link
-                          to={step.target_route}
-                          className="group flex items-center justify-between gap-3 rounded-2xl border border-warmgray bg-cream px-3.5 py-2.5 transition hover:border-slatejp hover:bg-bluejp-mist/70"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-dusty-border bg-bluejp-pale text-xs font-extrabold text-ink-heading">
-                              {step.step_number}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-extrabold text-ink-heading">
-                                {step.title}
-                              </div>
-                              <div className="truncate text-[11px] text-ink-secondary">
-                                {step.subtitle}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <span className="block text-[10px] font-extrabold text-ink-muted">
-                              ~{step.estimated_minutes}m
-                            </span>
-                            <span className="text-[11px] font-extrabold text-slatejp group-hover:text-ink-heading">
-                              Go →
-                            </span>
-                          </div>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-
-              {/* 5-Tier Mastery Distribution + Weakest Topics */}
-              <div className="space-y-4 lg:col-span-5">
-                {personalized.mastery_breakdown && (
-                  <div className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-extrabold text-ink-heading">
-                        5-Tier Item Mastery
-                      </h2>
-                      <span className="text-[11px] font-bold text-ink-muted">
-                        {personalized.mastery_breakdown.total_tracked} tracked
-                      </span>
-                    </div>
-                    <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
-                      {(
-                        [
-                          ["New", personalized.mastery_breakdown.new, "bg-cream border-warmgray"],
-                          ["Learning", personalized.mastery_breakdown.learning, "bg-tulip/45 border-tulip-border"],
-                          ["Familiar", personalized.mastery_breakdown.familiar, "bg-bluejp-mist border-bluejp-soft"],
-                          ["Strong", personalized.mastery_breakdown.strong, "bg-champagne-soft border-champagne-border"],
-                          ["Mastered", personalized.mastery_breakdown.mastered, "bg-sage border-sage-border"],
-                        ] as const
-                      ).map(([label, count, tone]) => (
-                        <div key={label} className={`rounded-xl border px-1 py-2 ${tone}`}>
-                          <div className="text-sm font-extrabold text-ink-heading">{count}</div>
-                          <div className="mt-0.5 text-[9px] font-extrabold uppercase text-ink-secondary">
-                            {label}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {personalized.weakest_topics && personalized.weakest_topics.length > 0 && (
-                  <div className="rounded-3xl border border-tulip-border bg-ivory p-5 shadow-layered">
-                    <h2 className="text-sm font-extrabold text-ink-heading">
-                      Weakest Topics to Reinforce
-                    </h2>
-                    <div className="mt-2.5 space-y-2">
-                      {personalized.weakest_topics.slice(0, 3).map((w, idx) => (
-                        <Link
-                          key={idx}
-                          to={w.action_route}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-warmgray bg-cream px-3 py-2 text-xs hover:border-slatejp"
-                        >
-                          <span className="font-extrabold text-ink-heading">
-                            {w.topic}{" "}
-                            <span className="font-bold text-ink-muted">({w.miss_count} misses)</span>
-                          </span>
-                          <span className="font-extrabold text-slatejp">{w.action_label} →</span>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-        {/* 6. WEEKLY ACTIVITY + 7. FEATURED DAILY CHALLENGE & ACHIEVEMENTS */}
+        {/* 5. LIVING TULUMI GARDEN + WEEKLY RHYTHM */}
         <section className="grid gap-5 lg:grid-cols-12">
-          {/* Weekly Activity Chart */}
-          <div className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-extrabold text-ink-heading">Weekly Study Activity</h2>
-                <p className="text-xs text-ink-secondary">
-                  {activeDaysThisWeek}/7 active days this week · Longest streak:{" "}
-                  {engagement?.longest_streak ?? 0} days
-                </p>
-              </div>
-              <Link
-                to="/achievements"
-                className="text-xs font-bold text-slatejp hover:text-ink-heading hover:underline"
-              >
-                Full Statistics →
-              </Link>
-            </div>
-
-            <div className="mt-4 grid grid-cols-7 gap-2 rounded-2xl border border-warmgray bg-cream p-3.5">
-              {(engagement?.weekly_calendar ?? []).map((day) => {
-                const barH =
-                  maxWeeklyXp > 0
-                    ? Math.max(day.xp_earned > 0 ? 14 : 4, Math.round((day.xp_earned / maxWeeklyXp) * 100))
-                    : 4;
-                return (
-                  <div key={day.date} className="flex flex-col items-center">
-                    <div className="flex h-24 w-full items-end justify-center rounded-xl bg-ivory/75 p-1.5">
-                      <div
-                        className={`w-full max-w-[26px] rounded-lg transition-all duration-300 ${
-                          day.meaningful_activity
-                            ? "bg-slatejp"
-                            : day.freeze_used
-                            ? "bg-dusty"
-                            : "bg-warmgray"
-                        }`}
-                        style={{ height: `${barH}%` }}
-                        title={`${day.day_label}: ${day.xp_earned} XP`}
-                      />
-                    </div>
-                    <span className="mt-2 text-[11px] font-extrabold text-ink-heading">
-                      {day.day_label}
-                    </span>
-                    <span className="text-[10px] font-bold text-ink-muted">
-                      {day.xp_earned > 0 ? `${day.xp_earned}xp` : day.freeze_used ? "freeze" : "—"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+          <div className="lg:col-span-6">
+            <TulumiGardenCard
+              totalXp={engagement?.total_xp ?? stats?.total_xp ?? 0}
+              lessonsCompleted={stats?.path_lessons_completed ?? completedLessons}
+              kanaLearned={stats?.kana_learned ?? 0}
+              vocabLearned={stats?.vocab_learned ?? 0}
+              kanjiLearned={stats?.kanji_learned ?? 0}
+              streakDays={engagement?.current_streak ?? 0}
+              conversationsCompleted={engagement?.conversations_completed ?? 0}
+              compact
+            />
           </div>
 
-          {/* Right Stack: Daily Word + Daily Challenge + Compact Achievements */}
-          <div className="space-y-5 lg:col-span-5">
-            {/* Daily Japanese Word (Real JMdict Vocab + Native Audio) */}
-            {dailyWord && (
-              <div className="rounded-3xl border border-bluejp-soft bg-bluejp-mist/75 p-5 shadow-layered">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
-                    Daily Japanese Word · N{dailyWord.jlpt_level}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Play pronunciation for ${dailyWord.word}`}
-                    onClick={() =>
-                      void playTulumiJapanese({
-                        text: dailyWord.word,
-                        reading: dailyWord.reading,
-                        audioType: "word",
-                      })
-                    }
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-bluejp-soft bg-ivory text-ink-heading transition hover:bg-bluejp-pale"
-                  >
-                    <VolumeIcon size={17} />
-                  </button>
-                </div>
-                <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
-                  <span className="font-jp text-2xl font-extrabold text-ink-heading">
-                    {dailyWord.word}
-                  </span>
-                  {dailyWord.reading && dailyWord.reading !== dailyWord.word && (
-                    <span className="font-jp text-sm font-bold text-ink-secondary">
-                      {dailyWord.reading}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-sm font-bold text-ink-heading">{dailyWord.meaning}</p>
-                <div className="mt-2.5 flex items-center justify-between text-xs">
-                  <span className="capitalize text-ink-muted">{dailyWord.part_of_speech}</span>
-                  <Link
-                    to="/vocab"
-                    className="font-extrabold text-slatejp hover:text-ink-heading hover:underline"
-                  >
-                    Practice Vocab →
-                  </Link>
-                </div>
-              </div>
-            )}
-
-            {/* Featured Daily JLPT Challenge */}
-            <div className="rounded-3xl border border-champagne-border bg-champagne-soft/65 p-5 shadow-layered">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-champagne-deep">
-                  Featured Daily Challenge
-                </span>
-                <span className="rounded-lg border border-champagne-border bg-ivory px-2 py-0.5 text-[10px] font-extrabold text-ink-heading">
-                  {jlptOverview?.daily_challenge_completed_today ? "Completed ✓" : "~3 min"}
-                </span>
-              </div>
-              <h3 className="mt-1.5 text-base font-extrabold text-ink-heading">
-                Daily {jlptOverview?.target_code ?? "N5"} JLPT Sprint
-              </h3>
-              <p className="mt-1 text-xs text-ink-secondary">
-                5 curated {jlptOverview?.target_code ?? "N5"} questions testing vocab, kanji, grammar,
-                reading, and listening · Current challenge streak:{" "}
-                <strong className="text-ink-heading">
-                  {jlptOverview?.daily_challenge_streak ?? 0}d
-                </strong>
-                .
-              </p>
-              <Link to="/jlpt" className="mt-3 inline-block">
-                <Button variant="champagne" size="sm">
-                  {jlptOverview?.daily_challenge_completed_today
-                    ? "Open JLPT Center →"
-                    : "Start Daily Challenge →"}
-                </Button>
-              </Link>
-            </div>
-
-            {/* Achievements & Milestones */}
-            <div className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <TrophyIcon size={15} className="text-champagne-deep" />
-                  <h2 className="text-sm font-extrabold text-ink-heading">Achievements</h2>
+          <div className="flex flex-col justify-between rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered lg:col-span-6">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-extrabold text-ink-heading">Weekly Study Rhythm</h2>
+                  <p className="text-xs text-ink-secondary">
+                    {activeDaysThisWeek}/7 active days · Best streak:{" "}
+                    {engagement?.longest_streak ?? 0} days
+                  </p>
                 </div>
                 <Link
                   to="/achievements"
                   className="text-xs font-bold text-slatejp hover:text-ink-heading hover:underline"
                 >
-                  View All →
+                  Full Stats →
                 </Link>
               </div>
 
-              {unlockedBadges.length > 0 ? (
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {unlockedBadges.map((b) => (
-                    <div
-                      key={b.code}
-                      className="rounded-2xl border border-warmgray bg-cream p-2.5 text-xs"
-                    >
-                      <div className="flex items-center gap-1.5 font-extrabold text-ink-heading">
-                        <CheckIcon size={12} className="shrink-0 text-sage-deep" />
-                        <span className="truncate">{b.title}</span>
+              <div className="mt-4 grid grid-cols-7 gap-2 rounded-2xl border border-warmgray bg-cream p-3.5">
+                {(engagement?.weekly_calendar ?? []).map((day) => {
+                  const barH =
+                    maxWeeklyXp > 0
+                      ? Math.max(
+                          day.xp_earned > 0 ? 14 : 4,
+                          Math.round((day.xp_earned / maxWeeklyXp) * 100)
+                        )
+                      : 4;
+                  return (
+                    <div key={day.date} className="flex flex-col items-center">
+                      <div className="flex h-28 w-full items-end justify-center rounded-xl bg-ivory/75 p-1.5">
+                        <div
+                          className={`w-full max-w-[26px] rounded-lg transition-all duration-300 ${
+                            day.meaningful_activity
+                              ? "bg-slatejp"
+                              : day.freeze_used
+                              ? "bg-dusty"
+                              : "bg-warmgray"
+                          }`}
+                          style={{ height: `${barH}%` }}
+                          title={`${day.day_label}: ${day.xp_earned} XP`}
+                        />
                       </div>
-                      <div className="mt-0.5 text-[10px] text-ink-muted">+{b.xp_reward} XP</div>
+                      <span className="mt-2 text-[11px] font-extrabold text-ink-heading">
+                        {day.day_label}
+                      </span>
+                      <span className="text-[10px] font-bold text-ink-muted">
+                        {day.xp_earned > 0 ? `${day.xp_earned}` : day.freeze_used ? "❄" : "—"}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-2.5 text-xs text-ink-secondary">
-                  Complete your first lesson or review session to unlock your first Tulumi milestone
-                  badge.
-                </p>
-              )}
+                  );
+                })}
+              </div>
             </div>
+            <p className="mt-3 text-[11px] text-ink-muted">
+              Missing a day never erases your knowledge — your Japanese grows steadily over time.
+            </p>
           </div>
         </section>
 
-        {/* 8. QUICK ACCESS TO ALL 13 LEARNING TOOLS */}
-        <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-extrabold text-ink-heading">Quick Access</h2>
-              <p className="text-xs text-ink-secondary">
-                Jump directly into any Tulumi study studio or practice mode.
-              </p>
+        {/* 6. SECONDARY HIGHLIGHTS: DAILY WORD + JLPT SPRINT + ACHIEVEMENTS */}
+        <section className="grid gap-5 md:grid-cols-3">
+          {dailyWord && (
+            <div className="rounded-3xl border border-bluejp-soft bg-bluejp-mist/75 p-5 shadow-layered">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
+                  Daily Word · N{dailyWord.jlpt_level}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Play pronunciation for ${dailyWord.word}`}
+                  onClick={() =>
+                    void playTulumiJapanese({
+                      text: dailyWord.word,
+                      reading: dailyWord.reading,
+                      audioType: "word",
+                    })
+                  }
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-bluejp-soft bg-ivory text-ink-heading transition hover:bg-bluejp-pale"
+                >
+                  <VolumeIcon size={16} />
+                </button>
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                <span className="font-jp text-2xl font-extrabold text-ink-heading">
+                  {dailyWord.word}
+                </span>
+                {dailyWord.reading && dailyWord.reading !== dailyWord.word && (
+                  <span className="font-jp text-xs font-bold text-ink-secondary">
+                    {dailyWord.reading}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-sm font-bold text-ink-heading">{dailyWord.meaning}</p>
+              <Link
+                to="/vocab"
+                className="mt-3 inline-block text-xs font-extrabold text-slatejp hover:underline"
+              >
+                Explore Vocab →
+              </Link>
             </div>
+          )}
+
+          <div className="rounded-3xl border border-champagne-border bg-champagne-soft/65 p-5 shadow-layered">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-champagne-deep">
+                Optional JLPT Sprint
+              </span>
+              <span className="rounded-lg border border-champagne-border bg-ivory px-2 py-0.5 text-[10px] font-extrabold text-ink-heading">
+                {jlptOverview?.daily_challenge_completed_today ? "Done ✓" : "~3 min"}
+              </span>
+            </div>
+            <h3 className="mt-1.5 text-base font-extrabold text-ink-heading">
+              {jlptOverview?.target_code ?? "N5"} Daily Check
+            </h3>
+            <p className="mt-1 text-xs text-ink-secondary">
+              5 quick {jlptOverview?.target_code ?? "N5"} exam-style questions.
+            </p>
+            <Link to="/jlpt" className="mt-3 inline-block">
+              <Button variant="champagne" size="sm">
+                {jlptOverview?.daily_challenge_completed_today
+                  ? "Open JLPT Center →"
+                  : "Start Sprint →"}
+              </Button>
+            </Link>
+          </div>
+
+          <div className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <TrophyIcon size={15} className="text-champagne-deep" />
+                <h2 className="text-sm font-extrabold text-ink-heading">Milestones</h2>
+              </div>
+              <Link
+                to="/achievements"
+                className="text-xs font-bold text-slatejp hover:underline"
+              >
+                All →
+              </Link>
+            </div>
+
+            {unlockedBadges.length > 0 ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {unlockedBadges.map((b) => (
+                  <div
+                    key={b.code}
+                    className="rounded-xl border border-warmgray bg-cream p-2 text-xs"
+                  >
+                    <div className="flex items-center gap-1 font-extrabold text-ink-heading">
+                      <CheckIcon size={11} className="shrink-0 text-sage-deep" />
+                      <span className="truncate">{b.title}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2.5 text-xs text-ink-secondary">
+                Finish your first lesson, story, or conversation to earn your first badge.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* 7. LOWER-PRIORITY: PERSONALIZED WEAK AREAS + QUICK STUDIO SHORTCUTS */}
+        {personalized && personalized.weakest_topics && personalized.weakest_topics.length > 0 && (
+          <section className="rounded-3xl border border-tulip-border bg-ivory p-5 shadow-layered">
+            <h2 className="text-sm font-extrabold text-ink-heading">
+              Topics Worth Reinforcing
+            </h2>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {personalized.weakest_topics.slice(0, 3).map((w, idx) => (
+                <Link
+                  key={idx}
+                  to={w.action_route}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-warmgray bg-cream px-3 py-2.5 text-xs hover:border-slatejp"
+                >
+                  <span className="font-extrabold text-ink-heading">
+                    {w.topic}{" "}
+                    <span className="font-bold text-ink-muted">({w.miss_count})</span>
+                  </span>
+                  <span className="font-extrabold text-slatejp">{w.action_label} →</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-extrabold text-ink-heading">All Study Studios</h2>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-muted">
-              <SproutIcon size={12} /> 13 active studios
+              <SproutIcon size={12} /> 14 studios
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
             {QUICK_TOOLS.map((tool) => {
               const Icon = tool.icon;
               return (
                 <Link
                   key={tool.to}
                   to={tool.to}
-                  className="group flex flex-col items-start justify-between rounded-2xl border border-warmgray bg-cream p-3 transition duration-150 hover:-translate-y-0.5 hover:border-slatejp hover:bg-bluejp-mist/70 motion-reduce:hover:translate-y-0"
+                  className="group flex flex-col items-start justify-between rounded-2xl border border-warmgray bg-cream p-3 transition hover:border-slatejp hover:bg-bluejp-mist/70"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-bluejp-soft bg-ivory text-slatejp group-hover:bg-bluejp-pale">
-                    <Icon size={16} />
+                    <Icon size={15} />
                   </span>
-                  <div className="mt-2.5">
+                  <div className="mt-2">
                     <div className="text-xs font-extrabold text-ink-heading">{tool.label}</div>
                     <div className="font-jp text-[10px] font-bold text-ink-muted">{tool.jp}</div>
                   </div>

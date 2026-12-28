@@ -295,7 +295,7 @@ export function CustomizableDashboard({
                 >
                   <Button size="md">Continue Learning →</Button>
                 </Link>
-                <Link to="/reviews">
+                <Link to="/review">
                   <Button variant="outline" size="md">
                     Due Reviews ({totalDueReviews})
                   </Button>

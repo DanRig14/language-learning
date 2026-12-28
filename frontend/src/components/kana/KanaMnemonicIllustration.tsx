@@ -1,4 +1,8 @@
 import type { ReactNode } from "react";
+import {
+  BASE_KANA_MNEMONICS,
+  FOREIGN_COMBO_MNEMONICS,
+} from "../../data/kanaMnemonics";
 
 /**
  * Original colorful SVG mnemonic illustrations mapped to every Hiragana, Katakana,
@@ -15,6 +19,7 @@ const DAKUTEN_TO_BASE: Record<string, string> = {
   ザ: "サ", ジ: "シ", ズ: "ス", ゼ: "セ", ゾ: "ソ",
   ダ: "タ", ヂ: "チ", ヅ: "ツ", デ: "テ", ド: "ト",
   バ: "ハ", ビ: "ヒ", ブ: "フ", ベ: "ヘ", ボ: "ホ",
+  ヴ: "ウ",
 };
 
 const HANDAKUTEN_TO_BASE: Record<string, string> = {
@@ -920,6 +925,116 @@ const VISUALS: Record<string, VisualMeta> = {
   },
 };
 
+const SMALL_COMBO_SECONDS = new Set([
+  "ゃ", "ゅ", "ょ",
+  "ャ", "ュ", "ョ",
+  "ァ", "ィ", "ゥ", "ェ", "ォ",
+]);
+
+function normalizeKanaKey(raw: string): string {
+  const trimmed = raw.trim();
+  // Handle particle labels such as "は (particle)" or "へ (particle)"
+  const parenIdx = trimmed.indexOf(" ");
+  return parenIdx > 0 ? trimmed.slice(0, parenIdx).trim() : trimmed;
+}
+
+function resolveKanaParts(rawKana: string): {
+  kana: string;
+  baseKey: string;
+  isDakuten: boolean;
+  isHandakuten: boolean;
+  comboSecond: string | null;
+} | null {
+  const kana = normalizeKanaKey(rawKana);
+  if (!kana) return null;
+
+  // Single character (core, dakuten, handakuten, っ, ッ, ー)
+  if (kana.length === 1) {
+    const isDakuten = Boolean(DAKUTEN_TO_BASE[kana]);
+    const isHandakuten = Boolean(HANDAKUTEN_TO_BASE[kana]);
+    const baseKey = isDakuten
+      ? DAKUTEN_TO_BASE[kana]
+      : isHandakuten
+        ? HANDAKUTEN_TO_BASE[kana]
+        : kana;
+    if (!VISUALS[baseKey]) return null;
+    return { kana, baseKey, isDakuten, isHandakuten, comboSecond: null };
+  }
+
+  // Two-character glide / foreign combo (e.g., きゃ, しゃ, ティ, ディ, ヴァ)
+  if (kana.length === 2 && SMALL_COMBO_SECONDS.has(kana[1])) {
+    const first = kana[0];
+    const isDakuten = Boolean(DAKUTEN_TO_BASE[first]);
+    const isHandakuten = Boolean(HANDAKUTEN_TO_BASE[first]);
+    const baseKey = isDakuten
+      ? DAKUTEN_TO_BASE[first]
+      : isHandakuten
+        ? HANDAKUTEN_TO_BASE[first]
+        : first;
+    if (!VISUALS[baseKey]) return null;
+    return { kana, baseKey, isDakuten, isHandakuten, comboSecond: kana[1] };
+  }
+
+  return null;
+}
+
+export interface KanaMnemonicInfo {
+  kana: string;
+  title: string;
+  explanation: string;
+}
+
+export function getKanaMnemonicInfo(rawKana: string): KanaMnemonicInfo | null {
+  const parts = resolveKanaParts(rawKana);
+  if (!parts) return null;
+  const meta = VISUALS[parts.baseKey];
+  if (!meta) return null;
+
+  const foreign = FOREIGN_COMBO_MNEMONICS[parts.kana];
+  if (foreign) {
+    return {
+      kana: parts.kana,
+      title: foreign.title,
+      explanation: foreign.explanation,
+    };
+  }
+
+  if (parts.comboSecond) {
+    const baseExplanation = BASE_KANA_MNEMONICS[parts.baseKey] ?? "";
+    return {
+      kana: parts.kana,
+      title: `${meta.label} + Small ${parts.comboSecond}`,
+      explanation: `Blend ${parts.kana[0]} (${meta.label}) smoothly with small ${parts.comboSecond} into one single beat. ${baseExplanation}`,
+    };
+  }
+
+  if (parts.isDakuten) {
+    const baseExplanation = BASE_KANA_MNEMONICS[parts.baseKey] ?? "";
+    return {
+      kana: parts.kana,
+      title: `Voiced ${meta.label} (${parts.baseKey} + ゛)`,
+      explanation: `Take ${parts.baseKey} (${meta.label}) and add two dakuten vibration marks (゛) to voice the consonant. ${baseExplanation}`,
+    };
+  }
+
+  if (parts.isHandakuten) {
+    const baseExplanation = BASE_KANA_MNEMONICS[parts.baseKey] ?? "";
+    return {
+      kana: parts.kana,
+      title: `Popping ${meta.label} (${parts.baseKey} + ゜)`,
+      explanation: `Take ${parts.baseKey} (${meta.label}) and add the small round pop-bubble (゜) to turn the sound into a crisp /p/. ${baseExplanation}`,
+    };
+  }
+
+  return {
+    kana: parts.kana,
+    title: meta.label,
+    explanation:
+      BASE_KANA_MNEMONICS[parts.baseKey] ??
+      `Picture ${meta.label} to remember ${parts.kana}.`,
+  };
+}
+
 export function KanaMnemonicIllustration({
   kana,
   size = "md",
@@ -927,28 +1042,20 @@ export function KanaMnemonicIllustration({
   kana: string;
   size?: "sm" | "md";
 }) {
-  const isDakuten = Boolean(DAKUTEN_TO_BASE[kana]);
-  const isHandakuten = Boolean(HANDAKUTEN_TO_BASE[kana]);
-  const isCombo = kana.length === 2 && !isDakuten && !isHandakuten;
+  const parts = resolveKanaParts(kana);
+  if (!parts) return null;
 
-  const baseKey = isDakuten
-    ? DAKUTEN_TO_BASE[kana]
-    : isHandakuten
-      ? HANDAKUTEN_TO_BASE[kana]
-      : isCombo
-        ? kana[0]
-        : kana;
-
-  const meta = VISUALS[baseKey];
+  const meta = VISUALS[parts.baseKey];
   if (!meta) return null;
 
+  const { isDakuten, isHandakuten, comboSecond } = parts;
   const dimClass = size === "sm" ? "h-14 w-14" : "h-20 w-20 sm:h-24 sm:w-24";
 
   return (
     <div
       className={`relative shrink-0 overflow-hidden rounded-2xl border border-warmgray shadow-xs ${dimClass}`}
       style={{ backgroundColor: meta.bg }}
-      aria-label={`Mnemonic illustration for ${kana}: ${meta.label}`}
+      aria-label={`Mnemonic illustration for ${parts.kana}: ${meta.label}`}
       title={meta.label}
     >
       <svg viewBox="0 0 80 80" className="h-full w-full">
@@ -979,8 +1086,8 @@ export function KanaMnemonicIllustration({
           </g>
         )}
 
-        {/* Yoon glide badge overlay */}
-        {isCombo && (
+        {/* Yoon / foreign glide badge overlay */}
+        {comboSecond && (
           <g>
             <rect x="44" y="48" width="32" height="26" rx="8" fill="#34495E" />
             <text
@@ -991,7 +1098,7 @@ export function KanaMnemonicIllustration({
               fontWeight="800"
               fill="#FFF"
             >
-              +{kana[1]}
+              +{comboSecond}
             </text>
           </g>
         )}

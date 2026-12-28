@@ -1054,6 +1054,39 @@ export function PracticeArcadePage() {
         </Card>
       ) : overview ? (
         <div className="space-y-9">
+          {/* Daily Featured Arcade Challenge */}
+          {overview.games.length > 0 && (() => {
+            const featuredIdx = Math.floor(Date.now() / 86_400_000) % overview.games.length;
+            const featured = overview.games[featuredIdx];
+            return (
+              <section className="rounded-3xl border border-champagne-border bg-champagne-soft/65 p-5 shadow-layered">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="champagne">Today&apos;s Featured Challenge</Badge>
+                      <Badge tone="pale">{featured.category}</Badge>
+                    </div>
+                    <h2 className="text-lg font-extrabold text-ink-heading sm:text-xl">
+                      {featured.title}
+                    </h2>
+                    <p className="max-w-xl text-xs text-ink-secondary sm:text-sm">
+                      {featured.learning_goal} Personal best: {featured.best_score} pts ({featured.best_accuracy}% accuracy).
+                    </p>
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={() => openSetup(featured)}
+                    className="shrink-0"
+                  >
+                    <PlayIcon size={14} />
+                    <span>Play Daily Challenge</span>
+                  </Button>
+                </div>
+              </section>
+            );
+          })()}
+
           {/* Skill Mastery Strip */}
           <section>
             <SectionHeader

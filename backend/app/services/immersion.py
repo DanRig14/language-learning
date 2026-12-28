@@ -895,6 +895,11 @@ def respond_to_immersion_stage(
             )
             prog.last_played_at = _utcnow()
 
+        # Ensure updated scenario progress is visible when checking real-world communication badges
+        db.flush()
+        from app.services.engagement import evaluate_and_unlock_achievements, get_or_create_profile
+        evaluate_and_unlock_achievements(db, user_id, get_or_create_profile(db, user_id))
+
         corrections = [
             {
                 "stage": t.stage_key,

@@ -40,6 +40,15 @@ ACHIEVEMENTS_SEED: list[dict[str, Any]] = [
     {"code": "jlpt_n3", "category": "jlpt", "title": "JLPT N3 Navigator", "description": "Learn all JLPT N3 vocabulary & kanji.", "badge_icon": "N3", "threshold": 3, "xp_reward": 250},
     {"code": "jlpt_n2", "category": "jlpt", "title": "JLPT N2 Fluency", "description": "Learn all JLPT N2 vocabulary & kanji.", "badge_icon": "N2", "threshold": 2, "xp_reward": 300},
     {"code": "jlpt_n1", "category": "jlpt", "title": "JLPT N1 Summit", "description": "Learn all JLPT N1 vocabulary & kanji.", "badge_icon": "N1", "threshold": 1, "xp_reward": 400},
+    # Real-world communication & adventure milestones
+    {"code": "first_lesson", "category": "journey", "title": "First Lesson", "description": "Complete your first guided Learning Path lesson.", "badge_icon": "🌱", "threshold": 1, "xp_reward": 20},
+    {"code": "first_island", "category": "journey", "title": "First Island Completed", "description": "Complete all lessons in Island 1 (Kana Gardens).", "badge_icon": "🏝️", "threshold": 1, "xp_reward": 75},
+    {"code": "first_conversation", "category": "communication", "title": "First Conversation", "description": "Finish a real-world Japanese conversation in Immersion World or Speaking Studio.", "badge_icon": "💬", "threshold": 1, "xp_reward": 40},
+    {"code": "restaurant_ready", "category": "communication", "title": "Restaurant Ready", "description": "Complete the Ramen Restaurant or Coffee Shop conversation scenario.", "badge_icon": "🍜", "threshold": 1, "xp_reward": 50},
+    {"code": "travel_ready", "category": "communication", "title": "Travel Ready", "description": "Complete a Train Station, Hotel, or Asking Directions scenario.", "badge_icon": "🚄", "threshold": 1, "xp_reward": 50},
+    {"code": "social_builder", "category": "communication", "title": "Social Connector", "description": "Complete Making Friends or Casual Hangout in Immersion World.", "badge_icon": "🤝", "threshold": 1, "xp_reward": 50},
+    {"code": "listening_beginner", "category": "listening", "title": "Listening Beginner", "description": "Complete your first Listening Studio lesson.", "badge_icon": "🎧", "threshold": 1, "xp_reward": 35},
+    {"code": "first_story", "category": "reading", "title": "First Japanese Story", "description": "Finish reading a story in the Graded Reading Library.", "badge_icon": "📖", "threshold": 1, "xp_reward": 40},
 ]
 
 GUIDED_CHAPTERS: list[dict[str, Any]] = [

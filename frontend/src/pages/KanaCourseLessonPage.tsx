@@ -12,7 +12,10 @@ import {
   type KanaPracticeCheckResult,
   type KanaScript,
 } from "../api/kana";
-import { KanaMnemonicIllustration } from "../components/kana/KanaMnemonicIllustration";
+import {
+  KanaMnemonicIllustration,
+  getKanaMnemonicInfo,
+} from "../components/kana/KanaMnemonicIllustration";
 import { playTulumiJapanese } from "../utils/tulumiAudio";
 import { useTulumiAudioState } from "../utils/useTulumiAudioState";
 import { Badge, Button, Card, LoadingState } from "../components/ui/Primitives";
@@ -727,9 +730,14 @@ export function KanaCourseLessonPage() {
 
                 {/* Mnemonic & Pronunciation Cards */}
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-warmgray bg-cream p-3.5">
+                  <div
+                    data-testid="kana-mnemonic-card"
+                    className="rounded-2xl border border-warmgray bg-cream p-3.5"
+                  >
                     <p className="text-[10px] font-extrabold uppercase tracking-wider text-dusty-deep">
-                      Visual Mnemonic
+                      Mnemonic:{" "}
+                      {getKanaMnemonicInfo(currentSlide.character.kana)?.title ??
+                        "Memory Cue"}
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-ink-heading sm:text-sm">
                       {currentSlide.character.mnemonic}

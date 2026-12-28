@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import {
+  fetchCommunicationSkills,
   fetchEngagementSummary,
   fetchPersonalStats,
   updateEngagementSettings,
+  type CommunicationSkillsResponse,
   type EngagementSummary,
   type PersonalStatsResponse,
 } from "../api/engagement";
+import { TulumiGardenCard } from "../components/brand/TulumiGardenCard";
+import { RealWorldSkillsPanel } from "../components/dashboard/RealWorldSkillsPanel";
 import { fetchGrammarPoints } from "../api/grammar";
 import { VocabDisplayToggle } from "../components/VocabDisplayToggle";
 import { TulumiMascot } from "../components/brand/TulumiBrand";
@@ -44,6 +48,7 @@ const FONT_SIZE_OPTIONS: Array<{ value: FontSizeOption; label: string }> = [
 export function AchievementsPage() {
   const [stats, setStats] = useState<PersonalStatsResponse | null>(null);
   const [summary, setSummary] = useState<EngagementSummary | null>(null);
+  const [commSkills, setCommSkills] = useState<CommunicationSkillsResponse | null>(null);
   const [grammarCount, setGrammarCount] = useState<{ studied: number; total: number }>({
     studied: 0,
     total: 0,
@@ -74,6 +79,7 @@ export function AchievementsPage() {
         })
       )
       .catch(() => {});
+    fetchCommunicationSkills().then(setCommSkills).catch(() => {});
   }, []);
 
   async function handleSaveSettings(
@@ -374,6 +380,21 @@ export function AchievementsPage() {
               </div>
             </Card>
           )}
+
+          {/* Living Tulumi Garden + Real-World Communication Skills (Separate from JLPT) */}
+          <TulumiGardenCard
+            totalXp={stats.total_xp}
+            lessonsCompleted={stats.path_lessons_completed}
+            kanaLearned={stats.kana_learned}
+            vocabLearned={stats.vocab_learned}
+            kanjiLearned={stats.kanji_learned}
+            streakDays={stats.current_streak}
+            conversationsCompleted={commSkills?.conversations_completed ?? 0}
+          />
+
+          <div id="communication" className="scroll-mt-20">
+            {commSkills && <RealWorldSkillsPanel data={commSkills} />}
+          </div>
 
           {/* Tulumi Botanical Growth Milestones */}
           <Card tone="sage" className="p-6">
