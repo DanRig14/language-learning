@@ -233,6 +233,59 @@ export interface RecentlyLearnedItem {
   interval_days: number;
 }
 
+export interface SkillHealthItem {
+  skill: string;
+  label: string;
+  accuracy_pct: number | null;
+  attempts: number;
+  mastery_status: "new" | "learning" | "developing" | "familiar" | "mastered";
+  target_route: string;
+}
+
+export type SmartPracticePreset =
+  | "quick_5"
+  | "balanced_10"
+  | "focused_15"
+  | "weakest_skills"
+  | "mixed_review"
+  | "listening";
+
+export interface SmartPracticeQuestion {
+  id: string;
+  domain: "kana" | "vocab" | "kanji" | "grammar";
+  item_id: string;
+  question_format: "multiple_choice" | "kana_recognition" | "listening" | "vocab_recall";
+  prompt: string;
+  japanese: string;
+  reading: string;
+  audio_text: string;
+  options: string[];
+  correct_answer: string;
+  explanation: string;
+  priority_reason: string;
+  priority_score: number;
+  mastery_status: "new" | "learning" | "developing" | "familiar" | "mastered";
+  jlpt_level: number | null;
+}
+
+export interface SmartPracticeResponse {
+  preset: string;
+  title: string;
+  purpose: string;
+  estimated_minutes: number;
+  questions: SmartPracticeQuestion[];
+}
+
+export interface SmartPracticeAnswerResponse {
+  is_correct: boolean;
+  correct_answer: string;
+  explanation: string;
+  comparison_tip: string;
+  updated_mastery_status: "new" | "learning" | "developing" | "familiar" | "mastered";
+  xp_gained: number;
+  should_retry: boolean;
+}
+
 export interface PersonalizedLearningResponse {
   snapshot: {
     kana_learned: number;
@@ -253,6 +306,11 @@ export interface PersonalizedLearningResponse {
   daily_plan?: DailyStudyPlanStep[];
   weakest_topics?: WeakTopicItem[];
   recently_learned?: RecentlyLearnedItem[];
+  skill_health?: SkillHealthItem[];
+  strongest_skill?: SkillHealthItem | null;
+  weakest_skill?: SkillHealthItem | null;
+  recommended_reason?: string;
+  recent_improvements_count?: number;
 }
 
 export function fetchSrsOverview(): Promise<AdvancedSrsOverview> {
@@ -330,6 +388,35 @@ export function submitMistakeReview(
 export function fetchPersonalizedLearning(): Promise<PersonalizedLearningResponse> {
   return phasesApiRequest<PersonalizedLearningResponse>(
     "/personalized/recommendations"
+  );
+}
+
+export function createSmartPracticeSession(
+  preset: SmartPracticePreset
+): Promise<SmartPracticeResponse> {
+  return phasesApiRequest<SmartPracticeResponse>("/personalized/smart-practice", {
+    method: "POST",
+    body: JSON.stringify({ preset }),
+  });
+}
+
+export function submitSmartPracticeAnswer(payload: {
+  domain: "kana" | "vocab" | "kanji" | "grammar";
+  item_id: string;
+  question_format: string;
+  prompt: string;
+  japanese: string;
+  reading: string;
+  expected_answer: string;
+  user_answer: string;
+  explanation: string;
+}): Promise<SmartPracticeAnswerResponse> {
+  return phasesApiRequest<SmartPracticeAnswerResponse>(
+    "/personalized/smart-practice/answer",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
   );
 }
 

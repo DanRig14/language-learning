@@ -604,6 +604,39 @@ def build_personalized_learning_response(
             )
         )
 
+    from app.services.smart_practice import compute_skill_health
+
+    skill_health, strongest_skill, weakest_skill, recent_improvements = compute_skill_health(
+        db, user_id
+    )
+
+    if active_mistake_rows:
+        sample_names = [m.japanese for m in active_mistake_rows[:2] if m.japanese]
+        if len(sample_names) >= 2:
+            recommended_reason = (
+                f"Practice {sample_names[0]} and {sample_names[1]} today — you missed these in recent sessions."
+            )
+        elif sample_names:
+            recommended_reason = (
+                f"Revisit {sample_names[0]} today to turn a recent mistake into confident recall."
+            )
+        else:
+            recommended_reason = f"You have {active_mistakes_count} active mistakes waiting for reinforcement."
+    elif due_srs_total > 0:
+        recommended_reason = (
+            f"{due_srs_total} due review card{'s are' if due_srs_total != 1 else ' is'} ready right now to prevent forgetting."
+        )
+    elif weakest_skill and weakest_skill.accuracy_pct is not None and weakest_skill.accuracy_pct < 85:
+        recommended_reason = (
+            f"Your {weakest_skill.label.lower()} accuracy is {weakest_skill.accuracy_pct}% — a short Smart Practice session will lift it."
+        )
+    elif next_path_lesson is not None:
+        recommended_reason = (
+            f"Everything is caught up! Take the next step with \"{next_path_lesson[2]['title']}\"."
+        )
+    else:
+        recommended_reason = "Keep your Japanese fresh with a 5-minute Smart Practice session."
+
     return PersonalizedLearningResponse(
         snapshot=LearnerKnowledgeSnapshot(
             kana_learned=len(learned_kana_chars),
@@ -624,4 +657,9 @@ def build_personalized_learning_response(
         daily_plan=daily_plan[:5],
         weakest_topics=weakest_topics,
         recently_learned=recently_learned,
+        skill_health=skill_health,
+        strongest_skill=strongest_skill,
+        weakest_skill=weakest_skill,
+        recommended_reason=recommended_reason,
+        recent_improvements_count=recent_improvements,
     )

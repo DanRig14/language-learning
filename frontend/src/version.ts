@@ -1,5 +1,8 @@
+import pkg from "../package.json";
+
 /**
- * Tulumi application version displayed on the login page.
- * Increment this after every new update/release.
+ * Authoritative Tulumi version derived directly from frontend/package.json.
+ * Displayed in the bottom-right corner of the login page.
+ * Increment frontend/package.json (and backend/app/main.py) by +1 patch after every completed prompt.
  */
-export const APP_VERSION = "v1.14";
+export const APP_VERSION = `v${pkg.version}`;

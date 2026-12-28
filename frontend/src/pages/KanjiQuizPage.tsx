@@ -17,6 +17,13 @@ import {
   ProgressBar,
 } from "../components/ui/Primitives";
 import { checkJapaneseAnswer } from "../utils/answerCheck";
+import {
+  KeyBadge,
+  ShortcutsHelpModal,
+  ShortcutsHintBar,
+} from "../components/ui/KeyboardShortcutsUI";
+import { useLearningShortcuts } from "../hooks/useLearningShortcuts";
+import { playFeedbackChime } from "../utils/tulumiSfx";
 
 interface KanjiLocationState {
   category?: string;
@@ -51,6 +58,7 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
   const [correctCount, setCorrectCount] = useState(0);
   const [totalAnswered, setTotalAnswered] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
     setIsLoading(true);
@@ -95,6 +103,7 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
 
   async function finalizeAnswer(isCorrect: boolean) {
     if (!currentQuestion) return;
+    playFeedbackChime(isCorrect ? "correct" : "incorrect");
     setTotalAnswered((prev) => prev + 1);
     if (isCorrect) setCorrectCount((prev) => prev + 1);
 
@@ -143,6 +152,46 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
     setPreferChoices(false);
     setCurrentIndex((i) => i + 1);
   }
+
+  useLearningShortcuts({
+    enabled: !isLoading && !isFinished,
+    isModalOpen: shortcutsOpen,
+    optionCount:
+      phase === "practice" && currentQuestion && !isReadingTypingCard
+        ? currentQuestion.options.length
+        : 0,
+    feedbackVisible: phase === "practice" && selectedOption !== null,
+    canContinueWhenNoFeedback: phase === "teach" && teachDeck.length > 0,
+    onSelectOption: (idx) => {
+      if (
+        phase === "practice" &&
+        currentQuestion &&
+        !isReadingTypingCard &&
+        selectedOption === null
+      ) {
+        const opt = currentQuestion.options[idx];
+        if (opt !== undefined) void handleSelect(opt);
+      }
+    },
+    onContinue: () => {
+      if (phase === "teach") {
+        if (teachIdx + 1 >= teachDeck.length) setPhase("practice");
+        else setTeachIdx((i) => i + 1);
+      } else if (selectedOption !== null) {
+        handleNext();
+      }
+    },
+    onPrev:
+      phase === "teach" && teachIdx > 0 ? () => setTeachIdx((i) => i - 1) : undefined,
+    onNext:
+      phase === "teach" && teachIdx + 1 < teachDeck.length
+        ? () => setTeachIdx((i) => i + 1)
+        : undefined,
+    onEscape: () => {
+      if (shortcutsOpen) setShortcutsOpen(false);
+    },
+    onToggleHelp: () => setShortcutsOpen((v) => !v),
+  });
 
   return (
     <AppShell>
@@ -408,16 +457,16 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  {currentQuestion.options.map((option) => {
+                  {currentQuestion.options.map((option, optIdx) => {
                     const isCorrectOpt = option === currentQuestion.correct_answer;
                     const isPicked = selectedOption === option;
                     let style =
                       "border-bluejp-soft bg-cream/70 text-ink-heading hover:border-dusty hover:bg-bluejp-pale/65";
                     if (selectedOption !== null) {
                       if (isCorrectOpt)
-                        style = "border-sage-border bg-sage text-ink-heading";
+                        style = "border-sage-border bg-sage text-ink-heading animate-correct-pulse";
                       else if (isPicked)
-                        style = "border-tulip-border bg-tulip text-tulip-deep";
+                        style = "border-tulip-border bg-tulip text-tulip-deep animate-incorrect-nudge";
                       else style = "border-warmgray bg-linen/70 text-ink-muted";
                     }
                     return (
@@ -426,9 +475,22 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
                         type="button"
                         disabled={selectedOption !== null}
                         onClick={() => handleSelect(option)}
-                        className={`rounded-2xl border p-4 text-center font-jp text-base font-bold transition duration-150 ${style}`}
+                        className={`relative flex items-center justify-center rounded-2xl border p-4 text-center font-jp text-base font-bold transition duration-150 ${style}`}
                       >
-                        {option}
+                        {selectedOption === null && optIdx < 4 && (
+                          <KeyBadge k={String(optIdx + 1)} className="absolute left-3" />
+                        )}
+                        <span>{option}</span>
+                        {selectedOption !== null && isCorrectOpt && (
+                          <span aria-label="Correct answer" className="absolute right-3 text-base font-extrabold text-sage-deep">
+                            ✓
+                          </span>
+                        )}
+                        {selectedOption !== null && isPicked && !isCorrectOpt && (
+                          <span aria-label="Incorrect selection" className="absolute right-3 text-base font-extrabold text-tulip-deep">
+                            ✗
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -471,6 +533,24 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
           </Card>
         )}
       </div>
+
+      {!isLoading && !isFinished && (
+        <div className="mx-auto max-w-2xl">
+          <ShortcutsHintBar
+            items={[
+              { key: "1–4", label: "Choose" },
+              { key: "Space", label: "Next" },
+              { key: "← / →", label: "Study Cards" },
+            ]}
+            onOpenHelp={() => setShortcutsOpen(true)}
+          />
+        </div>
+      )}
+
+      <ShortcutsHelpModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </AppShell>
   );
 }

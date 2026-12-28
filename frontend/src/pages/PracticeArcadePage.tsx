@@ -36,6 +36,13 @@ import {
   VolumeIcon,
 } from "../components/ui/TulumiIcons";
 import { checkJapaneseAnswer } from "../utils/answerCheck";
+import {
+  KeyBadge,
+  ShortcutsHelpModal,
+  ShortcutsHintBar,
+} from "../components/ui/KeyboardShortcutsUI";
+import { useLearningShortcuts } from "../hooks/useLearningShortcuts";
+import { playFeedbackChime } from "../utils/tulumiSfx";
 
 const DIFFICULTIES: Array<{ tier: number; id: DifficultyTier; label: string }> = [
   { tier: 1, id: "beginner", label: "Beginner" },
@@ -341,6 +348,7 @@ export function PracticeArcadePage() {
   const [submitting, setSubmitting] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [audioWarning, setAudioWarning] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const questionStartRef = useRef<number>(Date.now());
 
@@ -446,6 +454,7 @@ export function PracticeArcadePage() {
         best_streak: finalBestStreak,
         answers: finalAnswers,
       });
+      playFeedbackChime("complete");
       setSubmitResult(res);
       void loadOverview();
     } catch (err) {
@@ -461,6 +470,7 @@ export function PracticeArcadePage() {
     userAnswer: string,
     message: string
   ) {
+    playFeedbackChime(isCorrect ? "correct" : "incorrect");
     const elapsed = Math.max(200, Date.now() - questionStartRef.current);
     const isRepeat = requeuedIds.has(q.id);
 
@@ -587,6 +597,40 @@ export function PracticeArcadePage() {
     }
   }
 
+  const isArcadeMc =
+    Boolean(session && !submitResult && currentQ) &&
+    (currentQ?.format === "multiple_choice" || currentQ?.format === "listen_choice");
+
+  useLearningShortcuts({
+    enabled: Boolean(session && !submitResult && currentQ),
+    isModalOpen: shortcutsOpen,
+    optionCount: isArcadeMc && currentQ ? currentQ.options.length : 0,
+    feedbackVisible: Boolean(feedback && feedback.status !== "incomplete"),
+    isBusy: submitting,
+    onSelectOption: (idx) => {
+      if (isArcadeMc && currentQ && (!feedback || feedback.status === "incomplete")) {
+        const opt = currentQ.options[idx];
+        if (opt !== undefined) handleSelectOption(opt);
+      }
+    },
+    onContinue: () => {
+      if (feedback && feedback.status !== "incomplete") handleAdvance();
+    },
+    onReplayAudio:
+      currentQ?.audio_text
+        ? () => speakJapaneseText(currentQ.audio_text, 0.9)
+        : undefined,
+    onEscape: () => {
+      if (shortcutsOpen) {
+        setShortcutsOpen(false);
+      } else {
+        setSession(null);
+        setSubmitResult(null);
+      }
+    },
+    onToggleHelp: () => setShortcutsOpen((v) => !v),
+  });
+
   /* ==================== ACTIVE GAME VIEW ==================== */
   if (session) {
     return (
@@ -624,6 +668,9 @@ export function PracticeArcadePage() {
             </div>
 
             <div className="flex items-center gap-2">
+              {streak >= 2 && !submitResult && (
+                <Badge tone="sage">🔥 {streak} streak</Badge>
+              )}
               {secondsLeft !== null && !submitResult && (
                 <Badge tone={secondsLeft <= 15 ? "tulip" : "champagne"}>
                   {secondsLeft}s
@@ -788,14 +835,14 @@ export function PracticeArcadePage() {
               {/* FORMAT 1: MULTIPLE CHOICE & LISTEN CHOICE */}
               {(currentQ.format === "multiple_choice" || currentQ.format === "listen_choice") && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {currentQ.options.map((opt) => {
+                  {currentQ.options.map((opt, optIdx) => {
                     const isPicked = pickedOption === opt;
                     const isRight = opt === currentQ.correct_answer;
                     let cls =
                       "border-bluejp-soft bg-cream text-ink-heading hover:border-dusty hover:bg-bluejp-pale";
                     if (feedback && feedback.status !== "incomplete") {
-                      if (isRight) cls = "border-sage-border bg-sage font-extrabold text-ink-heading";
-                      else if (isPicked) cls = "border-tulip-border bg-tulip font-bold text-tulip-deep";
+                      if (isRight) cls = "border-sage-border bg-sage font-extrabold text-ink-heading animate-correct-pulse";
+                      else if (isPicked) cls = "border-tulip-border bg-tulip font-bold text-tulip-deep animate-incorrect-nudge";
                       else cls = "border-warmgray bg-linen/70 text-ink-muted";
                     }
                     return (
@@ -804,9 +851,22 @@ export function PracticeArcadePage() {
                         type="button"
                         disabled={Boolean(feedback && feedback.status !== "incomplete")}
                         onClick={() => handleSelectOption(opt)}
-                        className={`rounded-2xl border px-4 py-4 text-center font-jp text-lg font-bold transition ${cls}`}
+                        className={`relative flex items-center justify-center rounded-2xl border px-4 py-4 text-center font-jp text-lg font-bold transition ${cls}`}
                       >
-                        {opt}
+                        {(!feedback || feedback.status === "incomplete") && optIdx < 4 && (
+                          <KeyBadge k={String(optIdx + 1)} className="absolute left-3" />
+                        )}
+                        <span>{opt}</span>
+                        {feedback && feedback.status !== "incomplete" && isRight && (
+                          <span aria-label="Correct answer" className="absolute right-3 text-base font-extrabold text-sage-deep">
+                            ✓
+                          </span>
+                        )}
+                        {feedback && feedback.status !== "incomplete" && isPicked && !isRight && (
+                          <span aria-label="Incorrect selection" className="absolute right-3 text-base font-extrabold text-tulip-deep">
+                            ✗
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -1015,7 +1075,24 @@ export function PracticeArcadePage() {
               )}
             </Card>
           ) : null}
+
+          {!submitResult && currentQ && (
+            <ShortcutsHintBar
+              items={[
+                { key: "1–4", label: "Choose" },
+                { key: "Space", label: "Continue" },
+                { key: "R", label: "Audio" },
+                { key: "Esc", label: "Exit" },
+              ]}
+              onOpenHelp={() => setShortcutsOpen(true)}
+            />
+          )}
         </main>
+
+        <ShortcutsHelpModal
+          open={shortcutsOpen}
+          onClose={() => setShortcutsOpen(false)}
+        />
       </div>
     );
   }

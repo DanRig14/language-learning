@@ -26,6 +26,13 @@ import {
   CloseIcon,
   VolumeIcon,
 } from "../components/ui/TulumiIcons";
+import {
+  KeyBadge,
+  ShortcutsHelpModal,
+  ShortcutsHintBar,
+} from "../components/ui/KeyboardShortcutsUI";
+import { useLearningShortcuts } from "../hooks/useLearningShortcuts";
+import { playFeedbackChime } from "../utils/tulumiSfx";
 
 type SlideItem =
   | { kind: "intro" }
@@ -408,6 +415,8 @@ export function PathLessonPage() {
 
   // Reading toggle on Example slides
   const [showReading, setShowReading] = useState(true);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [showPracticeHint, setShowPracticeHint] = useState(false);
 
   const speechSupported = useMemo(() => canUseSpeechSynthesis(), []);
   const audioState = useTulumiAudioState();
@@ -459,6 +468,7 @@ export function PathLessonPage() {
 
   // Keep draft option synced when navigating between practice slides
   useEffect(() => {
+    setShowPracticeHint(false);
     if (currentSlide?.kind === "practice") {
       setDraftPracticeOption(practiceAnswers[currentSlide.practiceIndex] ?? "");
     } else {
@@ -523,6 +533,7 @@ export function PathLessonPage() {
   async function handleCheckPractice(practiceIndex: number, q: PathQuizQuestion) {
     if (!draftPracticeOption) return;
     const isCorrect = draftPracticeOption === q.correct_answer;
+    playFeedbackChime(isCorrect ? "correct" : "incorrect");
     const nextPractice = { ...practiceAnswers, [practiceIndex]: draftPracticeOption };
     setPracticeAnswers(nextPractice);
 
@@ -555,6 +566,7 @@ export function PathLessonPage() {
           ? Math.round((right / practiceList.length) * 100)
           : 100;
       const res = await completePathLesson(detail.lesson.slug, score);
+      playFeedbackChime("complete");
       setSubmitResult(res);
       goToStep(slides.length - 1);
     } catch (err) {
@@ -582,6 +594,81 @@ export function PathLessonPage() {
     const list = lesson?.practice ?? [];
     return list.filter((q, idx) => practiceAnswers[idx] === q.correct_answer).length;
   }, [lesson, practiceAnswers]);
+
+  const activePracticeQ =
+    currentSlide?.kind === "practice" ? currentSlide.question : null;
+  const isPracticeMc =
+    Boolean(activePracticeQ) &&
+    activePracticeQ?.question_type !== "sentence_order" &&
+    activePracticeQ?.question_type !== "matching";
+  const isPracticeSubmitted =
+    currentSlide?.kind === "practice" &&
+    Boolean(practiceAnswers[currentSlide.practiceIndex]);
+
+  useLearningShortcuts({
+    enabled: Boolean(lesson && !loading && lesson.status !== "locked"),
+    isModalOpen: shortcutsOpen,
+    optionCount: isPracticeMc ? activePracticeQ?.options.length ?? 0 : 0,
+    hasSelectedAnswer: Boolean(
+      currentSlide?.kind === "practice" && !isPracticeSubmitted && draftPracticeOption
+    ),
+    feedbackVisible: isPracticeSubmitted,
+    canContinueWhenNoFeedback:
+      currentSlide?.kind === "intro" ||
+      currentSlide?.kind === "info" ||
+      currentSlide?.kind === "example",
+    isBusy: submitting,
+    onSelectOption: (idx) => {
+      if (currentSlide?.kind === "practice" && !isPracticeSubmitted && activePracticeQ) {
+        const opt = activePracticeQ.options[idx];
+        if (opt !== undefined) setDraftPracticeOption(opt);
+      }
+    },
+    onSubmit: () => {
+      if (
+        currentSlide?.kind === "practice" &&
+        !isPracticeSubmitted &&
+        draftPracticeOption &&
+        activePracticeQ
+      ) {
+        void handleCheckPractice(currentSlide.practiceIndex, activePracticeQ);
+      }
+    },
+    onContinue: () => {
+      if (stepIdx + 1 < slides.length) goToStep(stepIdx + 1);
+    },
+    onReplayAudio:
+      currentSlide?.kind === "example"
+        ? () => speakJapanese(currentSlide.example.japanese)
+        : currentSlide?.kind === "practice" && activePracticeQ
+        ? () =>
+            speakJapanese(
+              activePracticeQ.passage ||
+                activePracticeQ.reading_hint ||
+                activePracticeQ.correct_answer
+            )
+        : currentSlide?.kind === "info" && currentSlide.highlight
+        ? () => speakJapanese(currentSlide.highlight!)
+        : undefined,
+    onToggleHint:
+      currentSlide?.kind === "practice" && activePracticeQ?.hint
+        ? () => setShowPracticeHint((v) => !v)
+        : undefined,
+    onPrev:
+      currentSlide?.kind !== "practice" && stepIdx > 0
+        ? () => goToStep(stepIdx - 1)
+        : undefined,
+    onNext:
+      (currentSlide?.kind === "info" || currentSlide?.kind === "example") &&
+      stepIdx + 1 < slides.length
+        ? () => goToStep(stepIdx + 1)
+        : undefined,
+    onEscape: () => {
+      if (shortcutsOpen) setShortcutsOpen(false);
+      else void handleExitLesson();
+    },
+    onToggleHelp: () => setShortcutsOpen((v) => !v),
+  });
 
   return (
     <div className="min-h-dvh-safe bg-cream text-ink">
@@ -1032,6 +1119,23 @@ export function PathLessonPage() {
                       Reading hint: {pq.reading_hint}
                     </p>
                   )}
+                  {!isSubmitted && pq.hint && (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowPracticeHint((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-warmgray bg-cream px-2.5 py-1 text-xs font-bold text-ink-secondary hover:border-slatejp hover:text-ink-heading"
+                      >
+                        <KeyBadge k="H" />
+                        <span>{showPracticeHint ? "Hide Hint" : "Show Hint"}</span>
+                      </button>
+                      {showPracticeHint && (
+                        <p className="mt-1.5 rounded-xl border border-champagne-border bg-champagne-soft px-3 py-2 text-xs font-semibold text-ink-heading">
+                          {pq.hint}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {isOrder ? (
@@ -1054,7 +1158,7 @@ export function PathLessonPage() {
                       isBigCharTap ? "grid-cols-2 sm:grid-cols-4" : "sm:grid-cols-2"
                     }`}
                   >
-                    {pq.options.map((opt) => {
+                    {pq.options.map((opt, optIdx) => {
                       const isPicked =
                         (isSubmitted ? confirmedAnswer : draftPracticeOption) === opt;
                       const isExpected = opt === pq.correct_answer;
@@ -1064,10 +1168,10 @@ export function PathLessonPage() {
                       if (isSubmitted) {
                         if (isExpected) {
                           cls =
-                            "border-sage-border bg-sage font-extrabold text-ink-heading shadow-sm";
+                            "border-sage-border bg-sage font-extrabold text-ink-heading shadow-sm animate-correct-pulse";
                         } else if (isPicked) {
                           cls =
-                            "border-tulip-border bg-tulip font-bold text-tulip-deep";
+                            "border-tulip-border bg-tulip font-bold text-tulip-deep animate-incorrect-nudge";
                         }
                       } else if (isPicked) {
                         cls =
@@ -1080,13 +1184,30 @@ export function PathLessonPage() {
                           type="button"
                           disabled={isSubmitted}
                           onClick={() => setDraftPracticeOption(opt)}
-                          className={`rounded-2xl border px-4 transition ${
+                          className={`flex items-center justify-between gap-2 rounded-2xl border px-4 transition ${
                             isBigCharTap
-                              ? "py-6 text-center font-jp text-3xl font-extrabold"
+                              ? "py-5 text-center font-jp text-3xl font-extrabold"
                               : "py-3.5 text-left font-jp text-sm font-bold"
                           } ${cls}`}
                         >
-                          {opt}
+                          <span className="flex items-center gap-2 min-w-0 flex-1 justify-start">
+                            {!isSubmitted && optIdx < 4 && (
+                              <KeyBadge k={String(optIdx + 1)} />
+                            )}
+                            <span className={isBigCharTap ? "flex-1 text-center" : ""}>
+                              {opt}
+                            </span>
+                          </span>
+                          {isSubmitted && isExpected && (
+                            <span aria-label="Correct answer" className="shrink-0 text-base font-extrabold text-sage-deep">
+                              ✓
+                            </span>
+                          )}
+                          {isSubmitted && isPicked && !isExpected && (
+                            <span aria-label="Your incorrect selection" className="shrink-0 text-base font-extrabold text-tulip-deep">
+                              ✗
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -1522,6 +1643,26 @@ export function PathLessonPage() {
         </div>
       )}
       </main>
+
+      {lesson && !loading && lesson.status !== "locked" && (
+        <div className="mx-auto max-w-3xl px-2.5 pb-6 sm:px-6">
+          <ShortcutsHintBar
+            items={[
+              { key: "1–4", label: "Choose" },
+              { key: "Enter", label: "Check / Next" },
+              { key: "Space", label: "Continue" },
+              { key: "R", label: "Audio" },
+              { key: "H", label: "Hint" },
+            ]}
+            onOpenHelp={() => setShortcutsOpen(true)}
+          />
+        </div>
+      )}
+
+      <ShortcutsHelpModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </div>
   );
 }

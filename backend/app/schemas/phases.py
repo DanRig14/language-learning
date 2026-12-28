@@ -259,6 +259,75 @@ class RecentlyLearnedItem(BaseModel):
     interval_days: int
 
 
+class SkillHealthItem(BaseModel):
+    skill: str
+    label: str
+    accuracy_pct: int | None = None
+    attempts: int = 0
+    mastery_status: Literal["new", "learning", "developing", "familiar", "mastered"] = "new"
+    target_route: str = "/review"
+
+
+class SmartPracticeQuestion(BaseModel):
+    id: str
+    domain: Literal["kana", "vocab", "kanji", "grammar"]
+    item_id: str
+    question_format: Literal["multiple_choice", "kana_recognition", "listening", "vocab_recall"]
+    prompt: str
+    japanese: str
+    reading: str = ""
+    audio_text: str = ""
+    options: list[str]
+    correct_answer: str
+    explanation: str
+    priority_reason: str
+    priority_score: int = 0
+    mastery_status: Literal["new", "learning", "developing", "familiar", "mastered"] = "learning"
+    jlpt_level: int | None = None
+
+
+class SmartPracticeRequest(BaseModel):
+    preset: Literal[
+        "quick_5",
+        "balanced_10",
+        "focused_15",
+        "weakest_skills",
+        "mixed_review",
+        "listening",
+    ] = "quick_5"
+
+
+class SmartPracticeResponse(BaseModel):
+    preset: str
+    title: str
+    purpose: str
+    estimated_minutes: int
+    questions: list[SmartPracticeQuestion]
+
+
+class SmartPracticeAnswerRequest(BaseModel):
+    domain: Literal["kana", "vocab", "kanji", "grammar"]
+    item_id: str
+    question_format: str = "multiple_choice"
+    prompt: str = ""
+    japanese: str = ""
+    reading: str = ""
+    expected_answer: str
+    user_answer: str
+    explanation: str = ""
+    response_ms: int | None = None
+
+
+class SmartPracticeAnswerResponse(BaseModel):
+    is_correct: bool
+    correct_answer: str
+    explanation: str
+    comparison_tip: str
+    updated_mastery_status: Literal["new", "learning", "developing", "familiar", "mastered"]
+    xp_gained: int
+    should_retry: bool
+
+
 class PersonalizedLearningResponse(BaseModel):
     snapshot: LearnerKnowledgeSnapshot
     recommendations: list[PersonalizedRecommendation]
@@ -267,3 +336,8 @@ class PersonalizedLearningResponse(BaseModel):
     daily_plan: list[DailyStudyPlanStep] = Field(default_factory=list)
     weakest_topics: list[WeakTopicItem] = Field(default_factory=list)
     recently_learned: list[RecentlyLearnedItem] = Field(default_factory=list)
+    skill_health: list[SkillHealthItem] = Field(default_factory=list)
+    strongest_skill: SkillHealthItem | None = None
+    weakest_skill: SkillHealthItem | None = None
+    recommended_reason: str = ""
+    recent_improvements_count: int = 0

@@ -19,6 +19,13 @@ import {
 import { playTulumiJapanese } from "../utils/tulumiAudio";
 import { useTulumiAudioState } from "../utils/useTulumiAudioState";
 import { Badge, Button, Card, LoadingState } from "../components/ui/Primitives";
+import {
+  KeyBadge,
+  ShortcutsHelpModal,
+  ShortcutsHintBar,
+} from "../components/ui/KeyboardShortcutsUI";
+import { useLearningShortcuts } from "../hooks/useLearningShortcuts";
+import { playFeedbackChime } from "../utils/tulumiSfx";
 
 type LessonSlide =
   | {
@@ -108,6 +115,7 @@ export function KanaCourseLessonPage() {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showHintMnemonic, setShowHintMnemonic] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   // Final 6-question review score & completion state
   const [finalCorrect, setFinalCorrect] = useState(0);
@@ -328,6 +336,7 @@ export function KanaCourseLessonPage() {
       const total = lesson.assessment_questions.length;
       const score = total > 0 ? Math.round((correctCount / total) * 100) : 100;
       const res = await completeKanaCourseLesson(validScript, lesson.slug, score);
+      playFeedbackChime("complete");
       setCompleteResult(res);
       setLesson((prev) =>
         prev
@@ -370,6 +379,7 @@ export function KanaCourseLessonPage() {
         user_answer: option,
       });
       setFeedback(res);
+      playFeedbackChime(res.is_correct ? "correct" : "incorrect");
       if (currentSlide?.type === "final_quiz" && res.is_correct) {
         setFinalCorrect((c) => c + 1);
       }
@@ -389,6 +399,61 @@ export function KanaCourseLessonPage() {
       goToSlide(firstFinalIdx, 0);
     }
   }
+
+  const isQuizSlide =
+    currentSlide?.type === "prev_review_quiz" ||
+    currentSlide?.type === "char_quiz" ||
+    currentSlide?.type === "vocab_quiz" ||
+    currentSlide?.type === "final_quiz";
+  const activeExercise = isQuizSlide ? currentSlide.exercise : null;
+  const activeAudioText =
+    activeExercise?.audio_text ??
+    (currentSlide?.type === "char_teach" ? currentSlide.character.kana : null);
+  const canToggleHintOnSlide =
+    currentSlide?.type === "char_quiz" ||
+    (Boolean(feedback) &&
+      (currentSlide?.type === "prev_review_quiz" ||
+        currentSlide?.type === "final_quiz"));
+
+  useLearningShortcuts({
+    enabled: Boolean(lesson && !loading),
+    isModalOpen: shortcutsOpen,
+    optionCount: isQuizSlide && activeExercise ? activeExercise.options.length : 0,
+    feedbackVisible: Boolean(isQuizSlide && feedback),
+    canContinueWhenNoFeedback:
+      currentSlide?.type === "vowel_warmup" ||
+      currentSlide?.type === "char_teach" ||
+      currentSlide?.type === "vocab_teach",
+    isBusy: busy || completing,
+    onSelectOption: (idx) => {
+      if (isQuizSlide && activeExercise && !feedback && !busy) {
+        const opt = activeExercise.options[idx];
+        if (opt !== undefined) void handleAnswer(activeExercise, opt);
+      }
+    },
+    onContinue: () => {
+      if (slideIdx + 1 < slides.length) goToSlide(slideIdx + 1);
+    },
+    onReplayAudio: activeAudioText
+      ? () => speakKana(activeAudioText, Boolean(activeExercise?.is_vocab))
+      : undefined,
+    onToggleHint: canToggleHintOnSlide
+      ? () => setShowHintMnemonic((v) => !v)
+      : undefined,
+    onPrev:
+      !isQuizSlide && slideIdx > 0 ? () => goToSlide(slideIdx - 1) : undefined,
+    onNext:
+      !isQuizSlide &&
+      currentSlide?.type !== "complete" &&
+      slideIdx + 1 < slides.length
+        ? () => goToSlide(slideIdx + 1)
+        : undefined,
+    onEscape: () => {
+      if (shortcutsOpen) setShortcutsOpen(false);
+      else navigate(`/kana/${validScript}`);
+    },
+    onToggleHelp: () => setShortcutsOpen((v) => !v),
+  });
 
   function renderQuizCard(
     badgeText: string,
@@ -478,7 +543,7 @@ export function KanaCourseLessonPage() {
 
         {/* Answer Options Grid */}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          {ex.options.map((opt) => {
+          {ex.options.map((opt, optIdx) => {
             const isCorrectOpt = feedback && opt === feedback.expected_answer;
             const isWrongPicked =
               feedback &&
@@ -492,19 +557,32 @@ export function KanaCourseLessonPage() {
                 type="button"
                 disabled={Boolean(feedback) || busy}
                 onClick={() => void handleAnswer(ex, opt)}
-                className={`min-h-[56px] rounded-2xl border px-3 py-2.5 text-center transition ${
+                className={`relative flex min-h-[56px] items-center justify-center rounded-2xl border px-3 py-2.5 text-center transition ${
                   isKanaOptions
                     ? "font-jp text-2xl font-extrabold sm:text-3xl"
                     : "text-base font-extrabold"
                 } ${
                   isCorrectOpt
-                    ? "border-sage bg-sage-soft text-ink-heading"
+                    ? "border-sage bg-sage-soft text-ink-heading animate-correct-pulse"
                     : isWrongPicked
-                      ? "border-terracotta bg-terracotta-soft text-ink-heading"
+                      ? "border-terracotta bg-terracotta-soft text-ink-heading animate-incorrect-nudge"
                       : "border-warmgray bg-cream text-ink-heading hover:border-slatejp hover:bg-bluejp-pale"
                 }`}
               >
-                {opt}
+                {!feedback && optIdx < 4 && (
+                  <KeyBadge k={String(optIdx + 1)} className="absolute left-2.5 top-2.5" />
+                )}
+                <span>{opt}</span>
+                {isCorrectOpt && (
+                  <span aria-label="Correct answer" className="absolute right-2.5 text-sm font-extrabold text-sage-deep">
+                    ✓
+                  </span>
+                )}
+                {isWrongPicked && (
+                  <span aria-label="Incorrect selection" className="absolute right-2.5 text-sm font-extrabold text-tulip-deep">
+                    ✗
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1013,6 +1091,25 @@ export function KanaCourseLessonPage() {
           </>
         )}
       </main>
+
+      {lesson && !loading && (
+        <div className="mx-auto max-w-3xl px-3 pb-6 sm:px-4">
+          <ShortcutsHintBar
+            items={[
+              { key: "1–4", label: "Choose" },
+              { key: "Space", label: "Continue" },
+              { key: "R", label: "Audio" },
+              { key: "H", label: "Mnemonic" },
+            ]}
+            onOpenHelp={() => setShortcutsOpen(true)}
+          />
+        </div>
+      )}
+
+      <ShortcutsHelpModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </div>
   );
 }

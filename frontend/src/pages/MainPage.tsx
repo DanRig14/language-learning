@@ -721,6 +721,45 @@ export function MainPage() {
           </div>
         </section>
 
+        {/* 4B. SMART ADAPTIVE INSIGHT (CONCISE PERSONALIZED GUIDANCE) */}
+        {personalized && personalized.recommended_reason && (
+          <section className="rounded-3xl border border-bluejp-soft bg-bluejp-mist/60 p-5 shadow-layered">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1.5">
+                <span className="inline-block rounded-full border border-bluejp-soft bg-ivory px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-label">
+                  Smart Recommendation
+                </span>
+                <p className="text-sm font-extrabold text-ink-heading">
+                  {personalized.recommended_reason}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-bold">
+                  {personalized.strongest_skill && personalized.strongest_skill.accuracy_pct !== null && (
+                    <span className="rounded-lg border border-sage-border bg-sage/55 px-2.5 py-0.5 text-ink-heading">
+                      Strongest: {personalized.strongest_skill.label} ({personalized.strongest_skill.accuracy_pct}%)
+                    </span>
+                  )}
+                  {personalized.weakest_skill && personalized.weakest_skill.accuracy_pct !== null && (
+                    <span className="rounded-lg border border-tulip-border bg-tulip/60 px-2.5 py-0.5 text-ink-heading">
+                      Focus: {personalized.weakest_skill.label} ({personalized.weakest_skill.accuracy_pct}%)
+                    </span>
+                  )}
+                  {(personalized.recent_improvements_count ?? 0) > 0 && (
+                    <span className="rounded-lg border border-champagne-border bg-champagne-soft px-2.5 py-0.5 text-ink-heading">
+                      {personalized.recent_improvements_count} recent improvement
+                      {personalized.recent_improvements_count === 1 ? "" : "s"}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Link to="/review?tab=smart" className="shrink-0">
+                <Button variant="primary" size="md">
+                  Start Smart Practice →
+                </Button>
+              </Link>
+            </div>
+          </section>
+        )}
+
         {/* 5. LIVING TULUMI GARDEN + WEEKLY RHYTHM */}
         <section className="grid gap-5 lg:grid-cols-12">
           <div className="lg:col-span-6">

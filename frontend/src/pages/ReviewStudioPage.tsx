@@ -17,6 +17,7 @@ import {
   submitAdvancedSrsReview,
   submitMistakeReview,
 } from "../api/phases";
+import { SmartPracticePanel } from "../components/dashboard/SmartPracticePanel";
 import { JapaneseInput } from "../components/JapaneseInput";
 import { TulumiMascot } from "../components/brand/TulumiBrand";
 import { AppShell } from "../components/ui/AppShell";
@@ -28,6 +29,13 @@ import {
 } from "../components/ui/TulumiIcons";
 import { playTulumiJapanese } from "../utils/tulumiAudio";
 import {
+  KeyBadge,
+  ShortcutsHelpModal,
+  ShortcutsHintBar,
+} from "../components/ui/KeyboardShortcutsUI";
+import { useLearningShortcuts } from "../hooks/useLearningShortcuts";
+import { playFeedbackChime } from "../utils/tulumiSfx";
+import {
   Badge,
   Button,
   Card,
@@ -38,7 +46,7 @@ import {
   SectionHeader,
 } from "../components/ui/Primitives";
 
-type TabId = "srs" | "mistakes" | "personalized";
+type TabId = "smart" | "srs" | "mistakes" | "personalized";
 
 const DOMAIN_OPTIONS: Array<{ value: SrsDomain; label: string; jp: string }> = [
   { value: "vocab", label: "Vocabulary", jp: "語彙" },
@@ -69,7 +77,7 @@ export function ReviewStudioPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId) || "srs";
   const [tab, setTab] = useState<TabId>(
-    ["srs", "mistakes", "personalized"].includes(initialTab) ? initialTab : "srs"
+    ["smart", "srs", "mistakes", "personalized"].includes(initialTab) ? initialTab : "srs"
   );
 
   const [srsOverview, setSrsOverview] = useState<AdvancedSrsOverview | null>(null);
@@ -115,6 +123,7 @@ export function ReviewStudioPage() {
   } | null>(null);
   const [mistakeScore, setMistakeScore] = useState({ correct: 0, total: 0 });
   const [startingMistakeDrill, setStartingMistakeDrill] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   async function loadAllData(typeFilter = mistakeTypeFilter, statusFilter = mistakeStatusFilter) {
     try {
@@ -193,6 +202,7 @@ export function ReviewStudioPage() {
     if (!srsSession || submittingSrs || srsFeedback) return;
     const currentQ = srsSession[srsIndex];
     const isCorrect = option === currentQ.correct_answer;
+    playFeedbackChime(isCorrect ? "correct" : "incorrect");
     setSrsSelectedOpt(option);
     setSubmittingSrs(true);
     try {
@@ -295,6 +305,7 @@ export function ReviewStudioPage() {
     if (!mistakeSession || mistakeFeedback) return;
     const q = mistakeSession[mistakeIdx];
     const isCorrect = option === q.correct_answer;
+    playFeedbackChime(isCorrect ? "correct" : "incorrect");
     setMistakeSelectedOpt(option);
     const res = await submitMistakeReview(q.mistake_id, {
       is_correct: isCorrect,
@@ -321,6 +332,67 @@ export function ReviewStudioPage() {
   const currentMistakeQ =
     mistakeSession && !mistakeFinished ? mistakeSession[mistakeIdx] : null;
 
+  const activeSessionType =
+    tab === "srs" && currentSrsQ
+      ? "srs"
+      : tab === "mistakes" && currentMistakeQ
+      ? "mistakes"
+      : null;
+
+  useLearningShortcuts({
+    enabled: activeSessionType !== null,
+    isModalOpen: shortcutsOpen,
+    optionCount:
+      activeSessionType === "srs" && currentSrsQ
+        ? currentSrsQ.options.length
+        : activeSessionType === "mistakes" && currentMistakeQ
+        ? currentMistakeQ.options.length
+        : 0,
+    feedbackVisible:
+      activeSessionType === "srs"
+        ? Boolean(srsFeedback)
+        : activeSessionType === "mistakes"
+        ? Boolean(mistakeFeedback)
+        : false,
+    isBusy: submittingSrs,
+    onSelectOption: (idx) => {
+      if (activeSessionType === "srs" && currentSrsQ && !srsFeedback && !submittingSrs) {
+        const opt = currentSrsQ.options[idx];
+        if (opt !== undefined) void handleAnswerSrs(opt);
+      } else if (activeSessionType === "mistakes" && currentMistakeQ && !mistakeFeedback) {
+        const opt = currentMistakeQ.options[idx];
+        if (opt !== undefined) void handleAnswerMistake(opt);
+      }
+    },
+    onContinue: () => {
+      if (activeSessionType === "srs" && srsFeedback) {
+        advanceSrsCard();
+      } else if (activeSessionType === "mistakes" && mistakeFeedback) {
+        setMistakeFeedback(null);
+        setMistakeSelectedOpt(null);
+        setMistakeIdx((i) => i + 1);
+      }
+    },
+    onReplayAudio:
+      activeSessionType === "srs" && currentSrsQ
+        ? () =>
+            void playTulumiJapanese({
+              text: currentSrsQ.prompt,
+              reading: currentSrsQ.reading || currentSrsQ.prompt,
+            })
+        : activeSessionType === "mistakes" && currentMistakeQ
+        ? () =>
+            void playTulumiJapanese({
+              text: currentMistakeQ.japanese,
+              reading: currentMistakeQ.reading || currentMistakeQ.japanese,
+            })
+        : undefined,
+    onEscape: () => {
+      if (shortcutsOpen) setShortcutsOpen(false);
+    },
+    onToggleHelp: () => setShortcutsOpen((v) => !v),
+  });
+
   return (
     <AppShell>
       <PageHeader
@@ -346,6 +418,17 @@ export function ReviewStudioPage() {
 
       {/* Studio Tabs — Tactile Segmented Control */}
       <div className="mb-7 inline-flex flex-wrap gap-1.5 rounded-2xl border border-warmgray bg-linen p-1.5 shadow-subtle">
+        <button
+          type="button"
+          onClick={() => switchTab("smart")}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+            tab === "smart"
+              ? "bg-champagne-soft text-ink-heading shadow-sm ring-1 ring-champagne-border"
+              : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
+          }`}
+        >
+          Smart Practice
+        </button>
         <button
           type="button"
           onClick={() => switchTab("srs")}
@@ -391,6 +474,14 @@ export function ReviewStudioPage() {
         </Card>
       ) : (
         <>
+          {/* ===================== TAB 0: SMART PRACTICE ===================== */}
+          {tab === "smart" && (
+            <SmartPracticePanel
+              recommendedReason={personalizedData?.recommended_reason}
+              onSessionComplete={() => void loadAllData()}
+            />
+          )}
+
           {/* ===================== TAB 1: PHASE 3 ADVANCED SRS ===================== */}
           {tab === "srs" && srsOverview && (
             <div className="space-y-8">
@@ -641,16 +732,16 @@ export function ReviewStudioPage() {
                               </div>
                             ) : (
                               <div className="grid gap-2.5 sm:grid-cols-2">
-                                {currentSrsQ.options.map((opt) => {
+                                {currentSrsQ.options.map((opt, optIdx) => {
                                   const isPicked = srsSelectedOpt === opt;
                                   const isExpected = opt === currentSrsQ.correct_answer;
                                   let cls =
                                     "border-bluejp-soft bg-cream text-ink-heading hover:bg-bluejp-pale";
                                   if (srsFeedback) {
                                     if (isExpected) {
-                                      cls = "border-sage-border bg-sage text-ink-heading";
+                                      cls = "border-sage-border bg-sage text-ink-heading animate-correct-pulse";
                                     } else if (isPicked && !isExpected) {
-                                      cls = "border-tulip-border bg-tulip text-tulip-deep";
+                                      cls = "border-tulip-border bg-tulip text-tulip-deep animate-incorrect-nudge";
                                     }
                                   }
                                   return (
@@ -659,9 +750,24 @@ export function ReviewStudioPage() {
                                       type="button"
                                       disabled={Boolean(srsFeedback) || submittingSrs}
                                       onClick={() => handleAnswerSrs(opt)}
-                                      className={`min-h-[48px] rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${cls}`}
+                                      className={`flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${cls}`}
                                     >
-                                      {opt}
+                                      <span className="flex items-center gap-2 min-w-0">
+                                        {!srsFeedback && optIdx < 4 && (
+                                          <KeyBadge k={String(optIdx + 1)} />
+                                        )}
+                                        <span className="truncate">{opt}</span>
+                                      </span>
+                                      {srsFeedback && isExpected && (
+                                        <span aria-label="Correct answer" className="shrink-0 font-extrabold text-sage-deep">
+                                          ✓
+                                        </span>
+                                      )}
+                                      {srsFeedback && isPicked && !isExpected && (
+                                        <span aria-label="Incorrect selection" className="shrink-0 font-extrabold text-tulip-deep">
+                                          ✗
+                                        </span>
+                                      )}
                                     </button>
                                   );
                                 })}
@@ -1030,25 +1136,44 @@ export function ReviewStudioPage() {
                         )}
                       </div>
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {currentMistakeQ.options.map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            disabled={Boolean(mistakeFeedback)}
-                            onClick={() => handleAnswerMistake(opt)}
-                            className={`rounded-xl border px-4 py-3 text-left text-sm font-bold ${
-                              mistakeFeedback
-                                ? opt === currentMistakeQ.correct_answer
-                                  ? "border-sage-border bg-sage text-ink-heading"
-                                  : mistakeSelectedOpt === opt
-                                  ? "border-tulip-border bg-tulip text-tulip-deep"
-                                  : "border-bluejp-soft bg-cream text-ink-secondary"
-                                : "border-bluejp-soft bg-cream text-ink-heading hover:bg-bluejp-pale"
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        ))}
+                        {currentMistakeQ.options.map((opt, optIdx) => {
+                          const isExpected = opt === currentMistakeQ.correct_answer;
+                          const isPicked = mistakeSelectedOpt === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              disabled={Boolean(mistakeFeedback)}
+                              onClick={() => handleAnswerMistake(opt)}
+                              className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-sm font-bold transition ${
+                                mistakeFeedback
+                                  ? isExpected
+                                    ? "border-sage-border bg-sage text-ink-heading animate-correct-pulse"
+                                    : isPicked
+                                    ? "border-tulip-border bg-tulip text-tulip-deep animate-incorrect-nudge"
+                                    : "border-bluejp-soft bg-cream text-ink-secondary"
+                                  : "border-bluejp-soft bg-cream text-ink-heading hover:bg-bluejp-pale"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                {!mistakeFeedback && optIdx < 4 && (
+                                  <KeyBadge k={String(optIdx + 1)} />
+                                )}
+                                <span className="truncate">{opt}</span>
+                              </span>
+                              {mistakeFeedback && isExpected && (
+                                <span aria-label="Correct answer" className="shrink-0 font-extrabold text-sage-deep">
+                                  ✓
+                                </span>
+                              )}
+                              {mistakeFeedback && isPicked && !isExpected && (
+                                <span aria-label="Incorrect selection" className="shrink-0 font-extrabold text-tulip-deep">
+                                  ✗
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                       {mistakeFeedback && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sage-border bg-sage p-3 text-xs font-bold text-ink-heading">
@@ -1318,6 +1443,22 @@ export function ReviewStudioPage() {
           )}
         </>
       )}
+
+      {activeSessionType !== null && (
+        <ShortcutsHintBar
+          items={[
+            { key: "1–4", label: "Choose" },
+            { key: "Space", label: "Next Card" },
+            { key: "R", label: "Audio" },
+          ]}
+          onOpenHelp={() => setShortcutsOpen(true)}
+        />
+      )}
+
+      <ShortcutsHelpModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </AppShell>
   );
 }

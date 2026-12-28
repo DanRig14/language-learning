@@ -256,6 +256,38 @@ html.dark {
   }
 }
 
+@keyframes correctPulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.025);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes incorrectNudge {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-correct-pulse {
+  animation: correctPulse 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-incorrect-nudge {
+  animation: incorrectNudge 260ms ease-in-out both;
+}
+
 .animate-page-enter {
   animation: fadeInUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -340,7 +372,9 @@ body {
   .animate-petal-float,
   .animate-cloud-drift,
   .animate-water-drift,
-  .animate-node-beacon {
+  .animate-node-beacon,
+  .animate-correct-pulse,
+  .animate-incorrect-nudge {
     animation: none !important;
   }
   * {
