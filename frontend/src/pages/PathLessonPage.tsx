@@ -692,9 +692,9 @@ export function PathLessonPage() {
 
           {/* Single-Lesson Progress Bar */}
           <div className="flex flex-1 items-center gap-2.5">
-            <div className="h-3 flex-1 overflow-hidden rounded-full border border-bluejp-soft bg-cream">
+            <div className="h-3 flex-1 overflow-hidden rounded-full bg-grayblue">
               <div
-                className="h-full rounded-full bg-sage-deep transition-all duration-500 ease-out"
+                className="h-full rounded-full bg-greenjp-bright transition-all duration-500 ease-out"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -1164,18 +1164,18 @@ export function PathLessonPage() {
                       const isExpected = opt === pq.correct_answer;
 
                       let cls =
-                        "border-bluejp-soft bg-cream text-ink-heading hover:border-dusty hover:bg-bluejp-pale/65";
+                        "border-warmgray bg-ivory text-ink-heading hover:border-bluejp-border hover:bg-bluejp-mist";
                       if (isSubmitted) {
                         if (isExpected) {
                           cls =
-                            "border-sage-border bg-sage font-extrabold text-ink-heading shadow-sm animate-correct-pulse";
+                            "border-greenjp-border bg-greenjp-soft font-extrabold text-greenjp-deep shadow-sm animate-correct-pulse";
                         } else if (isPicked) {
                           cls =
-                            "border-tulip-border bg-tulip font-bold text-tulip-deep animate-incorrect-nudge";
+                            "border-coraljp-border bg-coraljp-soft font-bold text-coraljp-text animate-incorrect-nudge";
                         }
                       } else if (isPicked) {
                         cls =
-                          "border-slatejp bg-dusty font-extrabold text-ink-heading shadow-sm";
+                          "border-bluejp-border bg-bluejp-pale font-extrabold text-bluejp-deep shadow-sm";
                       }
 
                       return (

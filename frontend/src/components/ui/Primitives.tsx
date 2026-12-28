@@ -14,7 +14,14 @@ export type SurfaceTone =
   | "sage"
   | "tulip"
   | "peach"
-  | "lavender";
+  | "lavender"
+  | "green"
+  | "blue"
+  | "pink"
+  | "yellow"
+  | "coral"
+  | "purple"
+  | "teal";
 
 export function Card({
   children,
@@ -28,26 +35,33 @@ export function Card({
   tone?: SurfaceTone;
 }) {
   const toneCls: Record<SurfaceTone, string> = {
-    ivory: "bg-ivory border-warmgray/90 text-ink",
-    cream: "bg-cream border-warmgray/90 text-ink",
+    ivory: "bg-ivory border-warmgray text-ink",
+    cream: "bg-cream border-warmgray text-ink",
     linen: "bg-linen border-warmgray text-ink",
-    pale: "bg-bluejp-pale border-bluejp-soft text-ink",
+    pale: "bg-bluejp-pale border-bluejp-border/80 text-ink",
     grayblue: "bg-grayblue border-bluejp-soft text-ink",
-    soft: "bg-bluejp-pale border-bluejp-muted/60 text-ink",
-    slate: "bg-bluejp-pale border-dusty-border/80 text-ink-heading",
-    champagne: "bg-champagne-soft border-champagne-border/85 text-ink",
-    mint: "bg-sage border-sage-border/85 text-ink",
-    sage: "bg-sage border-sage-border/85 text-ink",
-    tulip: "bg-tulip border-tulip-border/85 text-ink",
-    peach: "bg-tulip border-tulip-border/85 text-ink",
-    lavender: "bg-lavender border-lavender-border/80 text-ink",
+    soft: "bg-bluejp-pale border-bluejp-border/80 text-ink",
+    slate: "bg-deepblue-soft border-deepblue-border/80 text-ink-heading",
+    champagne: "bg-yellowjp-soft border-yellowjp-border/85 text-ink",
+    mint: "bg-greenjp-soft border-greenjp-border/85 text-ink",
+    sage: "bg-greenjp-soft border-greenjp-border/85 text-ink",
+    tulip: "bg-pinkjp-soft border-pinkjp-border/85 text-ink",
+    peach: "bg-coraljp-soft border-coraljp-border/85 text-ink",
+    lavender: "bg-purplejp-soft border-purplejp-border/80 text-ink",
+    green: "bg-greenjp-soft border-greenjp-border text-ink",
+    blue: "bg-bluejp-pale border-bluejp-border text-ink",
+    pink: "bg-pinkjp-soft border-pinkjp-border text-ink",
+    yellow: "bg-yellowjp-soft border-yellowjp-border text-ink",
+    coral: "bg-coraljp-soft border-coraljp-border text-ink",
+    purple: "bg-purplejp-soft border-purplejp-border text-ink",
+    teal: "bg-tealjp-soft border-tealjp-border text-ink",
   };
 
   return (
     <div
       className={`rounded-2xl border shadow-layered transition-all duration-200 ${toneCls[tone]} ${
         interactive
-          ? "hover:-translate-y-0.5 hover:border-dusty-border hover:shadow-layered-lg"
+          ? "hover:-translate-y-0.5 hover:border-bluejp-border hover:shadow-layered-lg"
           : ""
       } ${className}`}
     >
@@ -76,17 +90,17 @@ export function Button({
 }) {
   const variantCls: Record<ButtonVariant, string> = {
     primary:
-      "border border-botanical bg-botanical text-botanical-fg hover:bg-botanical-hover active:translate-y-px shadow-subtle",
+      "border border-greenjp-border bg-botanical text-botanical-fg hover:bg-botanical-hover active:translate-y-px shadow-subtle",
     secondary:
-      "border border-sage-border bg-sage text-ink-heading hover:bg-sage-tile active:translate-y-px",
+      "border border-bluejp-border bg-bluejp-pale text-bluejp-deep hover:bg-bluejp-gray active:translate-y-px",
     subtle:
-      "border border-warmgray bg-cream text-ink-heading hover:bg-linen active:translate-y-px",
+      "border border-warmgray bg-cream text-ink-heading hover:bg-grayblue active:translate-y-px",
     outline:
-      "border border-warmgray bg-ivory text-ink-heading hover:border-sage-border hover:bg-sage/45",
+      "border border-warmgray bg-ivory text-ink-heading hover:border-bluejp-border hover:bg-bluejp-mist",
     ghost:
-      "border border-transparent text-ink-label hover:bg-sage/45 hover:text-ink-heading",
+      "border border-transparent text-ink-label hover:bg-cream hover:text-ink-heading",
     champagne:
-      "border border-champagne-border bg-champagne text-ink-heading hover:bg-champagne-accent/85 active:translate-y-px shadow-subtle",
+      "border border-yellowjp-border bg-yellowjp-soft text-yellowjp-text hover:bg-yellowjp/60 active:translate-y-px shadow-subtle",
   };
 
   const sizeCls = {
@@ -116,7 +130,14 @@ export type BadgeTone =
   | "sage"
   | "tulip"
   | "peach"
-  | "lavender";
+  | "lavender"
+  | "green"
+  | "blue"
+  | "pink"
+  | "yellow"
+  | "coral"
+  | "purple"
+  | "teal";
 
 export function Badge({
   children,
@@ -128,17 +149,24 @@ export function Badge({
   className?: string;
 }) {
   const cls: Record<BadgeTone, string> = {
-    dusty: "bg-dusty text-ink-heading border-dusty-border/80",
-    slate: "bg-bluejp-pale text-ink-heading border-slatejp/40",
-    pale: "bg-bluejp-pale text-ink-label border-bluejp-soft",
-    champagne: "bg-champagne-soft text-champagne-deep border-champagne-border",
-    neutral: "bg-grayblue text-ink-label border-bluejp-soft/90",
+    dusty: "bg-bluejp-pale text-bluejp-deep border-bluejp-border",
+    slate: "bg-deepblue-soft text-deepblue-text border-deepblue-border",
+    pale: "bg-bluejp-pale text-bluejp-deep border-bluejp-border",
+    champagne: "bg-yellowjp-soft text-yellowjp-text border-yellowjp-border",
+    neutral: "bg-grayblue text-ink-label border-warmgray",
     umber: "bg-umber-soft text-umber border-umber/35",
-    mint: "bg-sage text-sage-deep border-sage-border",
-    sage: "bg-sage text-sage-deep border-sage-border",
-    tulip: "bg-tulip text-tulip-deep border-tulip-border",
-    peach: "bg-tulip text-tulip-deep border-tulip-border",
-    lavender: "bg-lavender text-ink-heading border-lavender-border",
+    mint: "bg-greenjp-soft text-greenjp-deep border-greenjp-border",
+    sage: "bg-greenjp-soft text-greenjp-deep border-greenjp-border",
+    tulip: "bg-pinkjp-soft text-pinkjp-text border-pinkjp-border",
+    peach: "bg-coraljp-soft text-coraljp-text border-coraljp-border",
+    lavender: "bg-purplejp-soft text-purplejp-text border-purplejp-border",
+    green: "bg-greenjp-soft text-greenjp-deep border-greenjp-border",
+    blue: "bg-bluejp-pale text-bluejp-deep border-bluejp-border",
+    pink: "bg-pinkjp-soft text-pinkjp-text border-pinkjp-border",
+    yellow: "bg-yellowjp-soft text-yellowjp-text border-yellowjp-border",
+    coral: "bg-coraljp-soft text-coraljp-text border-coraljp-border",
+    purple: "bg-purplejp-soft text-purplejp-text border-purplejp-border",
+    teal: "bg-tealjp-soft text-tealjp-text border-tealjp-border",
   };
 
   return (
@@ -227,28 +255,49 @@ export function SectionHeader({
 export function ProgressBar({
   value,
   max,
-  tone = "dusty",
+  tone = "green",
   height = "h-2.5",
 }: {
   value: number;
   max: number;
-  tone?: "slate" | "dusty" | "muted" | "champagne" | "mint" | "sage" | "peach";
+  tone?:
+    | "slate"
+    | "dusty"
+    | "muted"
+    | "champagne"
+    | "mint"
+    | "sage"
+    | "peach"
+    | "green"
+    | "blue"
+    | "pink"
+    | "yellow"
+    | "coral"
+    | "purple"
+    | "teal";
   height?: string;
 }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const fillCls = {
-    slate: "bg-botanical",
-    dusty: "bg-botanical",
+    slate: "bg-greenjp-bright",
+    dusty: "bg-bluejp",
     muted: "bg-bluejp-muted",
-    champagne: "bg-champagne-accent",
-    mint: "bg-sage-accent",
-    sage: "bg-botanical",
-    peach: "bg-tulip-accent",
+    champagne: "bg-yellowjp",
+    mint: "bg-greenjp-bright",
+    sage: "bg-greenjp-bright",
+    peach: "bg-coraljp",
+    green: "bg-greenjp-bright",
+    blue: "bg-bluejp",
+    pink: "bg-pinkjp",
+    yellow: "bg-yellowjp",
+    coral: "bg-coraljp",
+    purple: "bg-purplejp",
+    teal: "bg-tealjp",
   }[tone];
 
   return (
     <div
-      className={`w-full overflow-hidden rounded-full border border-bluejp-soft/80 bg-ivory ${height}`}
+      className={`w-full overflow-hidden rounded-full bg-grayblue ${height}`}
     >
       <div
         className={`h-full rounded-full transition-all duration-500 ease-out ${fillCls}`}
@@ -289,7 +338,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          className="stroke-bluejp-pale"
+          className="stroke-grayblue"
           strokeWidth={stroke}
         />
         <circle
@@ -297,7 +346,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          className="stroke-slatejp transition-all duration-700 ease-out"
+          className="stroke-greenjp-bright transition-all duration-700 ease-out"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}

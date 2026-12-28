@@ -652,7 +652,7 @@ export function PracticeArcadePage() {
             <div className="flex flex-1 items-center gap-2.5">
               <div className="h-3 flex-1 overflow-hidden rounded-full border border-bluejp-soft bg-cream">
                 <div
-                  className="h-full rounded-full bg-sage-deep transition-all duration-300"
+                  className="h-full rounded-full bg-greenjp-bright transition-all duration-300"
                   style={{
                     width: `${
                       submitResult
@@ -1197,19 +1197,37 @@ export function PracticeArcadePage() {
               subtitle="Score 80%+ on 8+ questions to unlock the next difficulty tier — relaxed untimed mode is always available"
             />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {overview.games.map((game) => (
+              {overview.games.map((game, idx) => {
+                const palettes = [
+                  { stripe: "bg-pinkjp", badge: "pink" as const, iconBg: "bg-pinkjp-soft border-pinkjp-border text-pinkjp-text", glyph: "あ" },
+                  { stripe: "bg-bluejp", badge: "blue" as const, iconBg: "bg-bluejp-pale border-bluejp-border text-bluejp-deep", glyph: "語" },
+                  { stripe: "bg-yellowjp", badge: "yellow" as const, iconBg: "bg-yellowjp-soft border-yellowjp-border text-yellowjp-text", glyph: "⚡" },
+                  { stripe: "bg-tealjp", badge: "teal" as const, iconBg: "bg-tealjp-soft border-tealjp-border text-tealjp-text", glyph: "聴" },
+                  { stripe: "bg-purplejp", badge: "purple" as const, iconBg: "bg-purplejp-soft border-purplejp-border text-purplejp-text", glyph: "文" },
+                  { stripe: "bg-deepblue", badge: "slate" as const, iconBg: "bg-deepblue-soft border-deepblue-border text-deepblue-text", glyph: "漢" },
+                  { stripe: "bg-coraljp", badge: "coral" as const, iconBg: "bg-coraljp-soft border-coraljp-border text-coraljp-text", glyph: "打" },
+                  { stripe: "bg-greenjp-bright", badge: "green" as const, iconBg: "bg-greenjp-soft border-greenjp-border text-greenjp-deep", glyph: "記" },
+                  { stripe: "bg-yellowjp", badge: "yellow" as const, iconBg: "bg-yellowjp-soft border-yellowjp-border text-yellowjp-text", glyph: "★" },
+                ];
+                const style = palettes[idx % palettes.length];
+                return (
                 <Card
                   key={game.game_id}
-                  tone={game.game_id === "mixed_practice" ? "pale" : "ivory"}
+                  tone="ivory"
                   interactive
-                  className="flex flex-col justify-between p-5"
+                  className="flex flex-col justify-between overflow-hidden"
                 >
+                  <div className={`h-1.5 w-full ${style.stripe}`} aria-hidden="true" />
+                  <div className="flex flex-1 flex-col justify-between p-5">
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge tone="neutral">{game.category}</Badge>
-                      <Badge tone="sage">
-                        Unlocked: {game.unlocked_difficulty}
-                      </Badge>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-jp text-lg font-extrabold ${style.iconBg}`}>
+                        {style.glyph}
+                      </span>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <Badge tone={style.badge}>{game.category}</Badge>
+                        <Badge tone="neutral">{game.unlocked_difficulty}</Badge>
+                      </div>
                     </div>
                     <h3 className="mt-3 text-base font-extrabold text-ink-heading">
                       {game.title}
@@ -1217,12 +1235,12 @@ export function PracticeArcadePage() {
                     <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
                       {game.subtitle}
                     </p>
-                    <p className="mt-2 rounded-xl border border-warmgray/80 bg-cream px-3 py-2 text-[11px] font-semibold text-ink-label">
+                    <p className="mt-2.5 rounded-xl border border-warmgray bg-cream px-3 py-2 text-[11px] font-semibold text-ink-label">
                       Goal: {game.learning_goal}
                     </p>
                   </div>
 
-                  <div className="mt-4 space-y-3 border-t border-warmgray/80 pt-3">
+                  <div className="mt-4 space-y-3 border-t border-warmgray pt-3">
                     <div className="flex items-center justify-between text-[11px] font-bold text-ink-secondary">
                       <span>Best: {game.best_score} pts ({game.best_accuracy}%)</span>
                       <span>Played: {game.games_played}×</span>
@@ -1237,8 +1255,10 @@ export function PracticeArcadePage() {
                       <span>Play {game.title}</span>
                     </Button>
                   </div>
+                  </div>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           </section>
 

@@ -36,18 +36,18 @@ const ISLAND_SURFACES: Record<
   number,
   { surface: SurfaceTone; emblemBg: string; barTone: "slate" | "dusty" | "muted"; subtitle: string }
 > = {
-  1: { surface: "ivory", emblemBg: "border border-dusty-border bg-bluejp-pale text-ink-heading", barTone: "dusty", subtitle: "Chapter 1 · Complete Kana" },
-  2: { surface: "pale", emblemBg: "border border-sage-border bg-sage text-sage-deep", barTone: "slate", subtitle: "Chapter 2 · Core Vocab" },
-  3: { surface: "ivory", emblemBg: "border border-peach-border bg-peach text-ink-heading", barTone: "dusty", subtitle: "Chapter 3 · Kanji Foundations" },
-  4: { surface: "grayblue", emblemBg: "border border-dusty-border bg-dusty text-ink-heading", barTone: "slate", subtitle: "Chapter 4 · N5 Particles" },
-  5: { surface: "pale", emblemBg: "border border-tulip-border bg-tulip text-tulip-deep", barTone: "dusty", subtitle: "Chapter 5 · Verbs & Adjectives" },
-  6: { surface: "ivory", emblemBg: "border border-champagne-border bg-champagne-soft text-ink-heading", barTone: "slate", subtitle: "Chapter 6 · Te-Form & N5 Core" },
-  7: { surface: "soft", emblemBg: "border border-sage-border bg-sage text-sage-deep", barTone: "dusty", subtitle: "Chapter 7 · Everyday N5" },
-  8: { surface: "pale", emblemBg: "border border-dusty-border bg-dusty text-ink-heading", barTone: "slate", subtitle: "Chapter 8 · N5 Reading Mastery" },
-  9: { surface: "ivory", emblemBg: "border border-tulip-border bg-tulip text-tulip-deep", barTone: "dusty", subtitle: "Chapter 9 · Intro N4 Clauses" },
-  10: { surface: "grayblue", emblemBg: "border border-sage-border bg-sage text-sage-deep", barTone: "slate", subtitle: "Chapter 10 · N4 Extensions" },
-  11: { surface: "soft", emblemBg: "border border-champagne-border bg-champagne-soft text-ink-heading", barTone: "dusty", subtitle: "Chapter 11 · N4 Conditionals & Favors" },
-  12: { surface: "pale", emblemBg: "border border-dusty-border bg-dusty text-ink-heading", barTone: "slate", subtitle: "Chapter 12 · N4 Reading Capstone" },
+  1: { surface: "ivory", emblemBg: "border border-pinkjp-border bg-pinkjp-soft text-pinkjp-text", barTone: "slate", subtitle: "Chapter 1 · Complete Kana" },
+  2: { surface: "pale", emblemBg: "border border-yellowjp-border bg-yellowjp-soft text-yellowjp-text", barTone: "dusty", subtitle: "Chapter 2 · Core Vocab" },
+  3: { surface: "ivory", emblemBg: "border border-deepblue-border bg-deepblue-soft text-deepblue-text", barTone: "slate", subtitle: "Chapter 3 · Kanji Foundations" },
+  4: { surface: "grayblue", emblemBg: "border border-bluejp-border bg-bluejp-pale text-bluejp-deep", barTone: "dusty", subtitle: "Chapter 4 · N5 Particles" },
+  5: { surface: "pale", emblemBg: "border border-coraljp-border bg-coraljp-soft text-coraljp-text", barTone: "slate", subtitle: "Chapter 5 · Verbs & Adjectives" },
+  6: { surface: "ivory", emblemBg: "border border-purplejp-border bg-purplejp-soft text-purplejp-text", barTone: "dusty", subtitle: "Chapter 6 · Te-Form & N5 Core" },
+  7: { surface: "soft", emblemBg: "border border-greenjp-border bg-greenjp-soft text-greenjp-deep", barTone: "slate", subtitle: "Chapter 7 · Everyday N5" },
+  8: { surface: "pale", emblemBg: "border border-tealjp-border bg-tealjp-soft text-tealjp-text", barTone: "dusty", subtitle: "Chapter 8 · N5 Reading Mastery" },
+  9: { surface: "ivory", emblemBg: "border border-pinkjp-border bg-pinkjp-soft text-pinkjp-text", barTone: "slate", subtitle: "Chapter 9 · Intro N4 Clauses" },
+  10: { surface: "grayblue", emblemBg: "border border-purplejp-border bg-purplejp-soft text-purplejp-text", barTone: "dusty", subtitle: "Chapter 10 · N4 Extensions" },
+  11: { surface: "soft", emblemBg: "border border-yellowjp-border bg-yellowjp-soft text-yellowjp-text", barTone: "slate", subtitle: "Chapter 11 · N4 Conditionals & Favors" },
+  12: { surface: "pale", emblemBg: "border border-greenjp-border bg-greenjp-soft text-greenjp-deep", barTone: "dusty", subtitle: "Chapter 12 · N4 Reading Capstone" },
 };
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {

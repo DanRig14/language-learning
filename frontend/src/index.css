@@ -3,135 +3,224 @@
 @tailwind utilities;
 
 :root {
-  /* Light Theme — Tulumi Botanical Daylight (Deep Botanical Green, Sage, Dusty Blue & Warm Ivory) */
-  --tulumi-botanical: 49 92 76;        /* #315C4C */
-  --tulumi-botanical-hover: 40 77 63;  /* #284D3F */
-  --tulumi-botanical-fg: 247 244 236;  /* #F7F4EC */
+  /* Light Theme — Tulumi Bright & Colorful (White, Light Gray, Light Green + Blue, Pink, Yellow, Coral, Purple, Teal) */
+  --tulumi-botanical: 116 201 137;       /* #74C989 — fresh light green primary action */
+  --tulumi-botanical-hover: 96 185 119;  /* #60B977 */
+  --tulumi-botanical-fg: 27 46 36;       /* #1B2E24 — crisp dark charcoal text (high contrast) */
 
-  --tulumi-slatejp: 49 92 76;          /* #315C4C */
-  --tulumi-slatejp-dark: 36 69 57;     /* #244539 */
-  --tulumi-slatejp-mid: 79 115 101;    /* #4F7365 */
+  /* Dedicated Multi-Color Accent System */
+  --tulumi-green: 88 166 108;            /* #58A66C */
+  --tulumi-green-bright: 116 201 137;    /* #74C989 */
+  --tulumi-green-soft: 232 243 234;      /* #E8F3EA */
+  --tulumi-green-border: 170 218 182;    /* #AADAB6 */
+  --tulumi-green-deep: 39 92 56;         /* #275C38 — accessible text on light green */
 
-  --tulumi-dusty: 162 184 205;         /* #A2B8CD */
-  --tulumi-dusty-strong: 130 155 181;  /* #829BB5 */
-  --tulumi-dusty-hover: 145 170 194;   /* #91AAC2 */
-  --tulumi-dusty-deep: 56 80 102;      /* #385066 */
-  --tulumi-dusty-border: 130 155 181;  /* #829BB5 */
+  --tulumi-blue: 102 141 187;            /* #668DBB */
+  --tulumi-blue-border: 182 206 232;     /* #B6CEE8 */
+  --tulumi-blue-deep: 42 74 112;         /* #2A4A70 */
 
-  --tulumi-bluejp-muted: 130 155 181;  /* #829BB5 */
-  --tulumi-bluejp-gray: 196 208 216;   /* #C4D0D8 */
-  --tulumi-bluejp-soft: 205 216 222;   /* #CDD8DE */
-  --tulumi-bluejp-pale: 229 235 237;   /* #E5EBED */
-  --tulumi-bluejp-mist: 239 242 241;   /* #EFF2F1 */
+  --tulumi-deepblue: 74 107 148;         /* #4A6B94 */
+  --tulumi-deepblue-soft: 232 239 248;   /* #E8EFF8 */
+  --tulumi-deepblue-border: 173 196 224; /* #ADC4E0 */
+  --tulumi-deepblue-text: 38 64 98;      /* #264062 */
 
-  --tulumi-cream: 239 234 223;         /* #EFEADF */
-  --tulumi-ivory: 247 244 236;         /* #F7F4EC */
-  --tulumi-linen: 230 223 210;         /* #E6DFD2 */
-  --tulumi-grayblue: 228 234 233;      /* #E4EAE9 */
-  --tulumi-warmgray: 214 208 196;      /* #D6D0C4 */
+  --tulumi-pink: 232 160 170;            /* #E8A0AA */
+  --tulumi-pink-soft: 251 236 239;       /* #FBECEF */
+  --tulumi-pink-border: 239 194 202;     /* #EFC2CA */
+  --tulumi-pink-text: 122 48 64;         /* #7A3040 */
 
-  --tulumi-sage: 223 235 226;          /* #DFEBE2 */
-  --tulumi-sage-tile: 203 221 208;     /* #CBDDD0 */
-  --tulumi-sage-accent: 143 174 152;   /* #8FAE98 */
-  --tulumi-sage-deep: 41 79 64;        /* #294F40 */
-  --tulumi-sage-border: 143 174 152;   /* #8FAE98 */
+  --tulumi-yellow: 240 198 109;          /* #F0C66D */
+  --tulumi-yellow-soft: 255 245 217;     /* #FFF5D9 */
+  --tulumi-yellow-border: 238 208 134;   /* #EED086 */
+  --tulumi-yellow-text: 105 72 16;       /* #694810 */
 
-  --tulumi-tulip: 245 226 227;         /* #F5E2E3 — muted sakura wash */
-  --tulumi-tulip-tile: 236 206 210;    /* #ECCED2 */
-  --tulumi-tulip-accent: 217 143 121;  /* #D98F79 — soft coral */
-  --tulumi-tulip-deep: 112 52 54;      /* #703436 */
-  --tulumi-tulip-border: 220 166 173;  /* #DCA6AD — muted sakura pink */
+  --tulumi-coral: 233 154 120;           /* #E99A78 */
+  --tulumi-coral-soft: 252 237 230;      /* #FCEDE6 */
+  --tulumi-coral-border: 240 196 176;    /* #F0C4B0 */
+  --tulumi-coral-text: 122 52 28;        /* #7A341C */
 
-  --tulumi-lavender: 228 234 240;      /* #E4EAF0 */
-  --tulumi-lavender-tile: 211 222 232; /* #D3DEE8 */
-  --tulumi-lavender-border: 152 172 192;
+  --tulumi-purple: 155 134 201;          /* #9B86C9 */
+  --tulumi-purple-soft: 242 238 249;     /* #F2EEF9 */
+  --tulumi-purple-border: 208 196 232;   /* #D0C4E8 */
+  --tulumi-purple-text: 68 50 112;       /* #443270 */
 
-  --tulumi-champagne: 232 208 150;     /* #E8D096 */
-  --tulumi-champagne-accent: 216 182 108; /* #D8B66C */
-  --tulumi-champagne-deep: 89 68 24;   /* #594418 */
-  --tulumi-champagne-soft: 246 239 218;/* #F6EFDA */
-  --tulumi-champagne-border: 204 172 102;
+  --tulumi-teal: 90 169 166;             /* #5AA9A6 */
+  --tulumi-teal-soft: 231 245 244;       /* #E7F5F4 */
+  --tulumi-teal-border: 170 218 215;     /* #AADAD7 */
+  --tulumi-teal-text: 32 88 86;          /* #205856 */
 
-  --tulumi-ink: 48 59 56;              /* #303B38 — deep botanical ink */
-  --tulumi-ink-heading: 34 46 43;      /* #222E2B */
-  --tulumi-ink-secondary: 82 96 92;    /* #52605C */
-  --tulumi-ink-muted: 98 112 108;      /* #62706C */
-  --tulumi-ink-label: 60 77 72;        /* #3C4D48 */
+  /* Compatibility mappings — bright blue secondary instead of dark forest green */
+  --tulumi-slatejp: 66 102 145;          /* #426691 — accessible blue for links/icons */
+  --tulumi-slatejp-dark: 40 51 47;       /* #28332F */
+  --tulumi-slatejp-mid: 102 141 187;     /* #668DBB */
 
-  --tulumi-umber: 118 54 44;           /* #76362C */
-  --tulumi-umber-soft: 246 226 221;    /* #F6E2DD */
+  --tulumi-dusty: 162 194 230;           /* #A2C2E6 — bright soft blue button/pill */
+  --tulumi-dusty-strong: 102 141 187;    /* #668DBB */
+  --tulumi-dusty-hover: 140 178 220;     /* #8CB2DC */
+  --tulumi-dusty-deep: 42 74 112;        /* #2A4A70 */
+  --tulumi-dusty-border: 132 168 208;    /* #84A8D0 */
 
-  --tulumi-shadow-subtle: 0 1px 2px rgba(34, 46, 43, 0.05);
-  --tulumi-shadow-layered: 0 1px 2px rgba(34, 46, 43, 0.04), 0 8px 22px -12px rgba(34, 46, 43, 0.10);
-  --tulumi-shadow-layered-lg: 0 4px 12px rgba(34, 46, 43, 0.06), 0 18px 34px -14px rgba(34, 46, 43, 0.14);
-  --tulumi-shadow-dock: 0 -4px 18px -6px rgba(34, 46, 43, 0.08);
-  --tulumi-journal-dot: rgba(49, 92, 76, 0.10);
+  --tulumi-bluejp-muted: 120 154 194;    /* #789AC2 */
+  --tulumi-bluejp-gray: 223 232 242;     /* #DFE8F2 */
+  --tulumi-bluejp-soft: 205 220 238;     /* #CDDCEE */
+  --tulumi-bluejp-pale: 234 241 250;     /* #EAF1FA */
+  --tulumi-bluejp-mist: 243 247 252;     /* #F3F7FC */
+
+  /* Clean white & light gray surfaces */
+  --tulumi-cream: 245 247 250;           /* #F5F7FA — light gray page background */
+  --tulumi-ivory: 255 255 255;           /* #FFFFFF — crisp white main card surface */
+  --tulumi-linen: 252 251 248;           /* #FCFBF8 — warm white surface */
+  --tulumi-grayblue: 238 242 247;        /* #EEF2F7 */
+  --tulumi-warmgray: 229 233 239;        /* #E5E9EF — soft gray border */
+
+  /* Pale mint / soft sage */
+  --tulumi-sage: 232 243 234;            /* #E8F3EA */
+  --tulumi-sage-tile: 209 233 214;       /* #D1E9D6 */
+  --tulumi-sage-accent: 88 166 108;      /* #58A66C */
+  --tulumi-sage-deep: 39 92 56;          /* #275C38 */
+  --tulumi-sage-border: 170 218 182;     /* #AADAB6 */
+
+  /* Soft pink / sakura */
+  --tulumi-tulip: 251 236 239;           /* #FBECEF */
+  --tulumi-tulip-tile: 244 214 220;      /* #F4D6DC */
+  --tulumi-tulip-accent: 232 160 170;    /* #E8A0AA */
+  --tulumi-tulip-deep: 122 48 64;        /* #7A3040 */
+  --tulumi-tulip-border: 239 194 202;    /* #EFC2CA */
+
+  /* Soft purple / lavender */
+  --tulumi-lavender: 242 238 249;        /* #F2EEF9 */
+  --tulumi-lavender-tile: 226 218 242;   /* #E2DAF2 */
+  --tulumi-lavender-border: 208 196 232; /* #D0C4E8 */
+
+  /* Warm yellow */
+  --tulumi-champagne: 248 219 148;       /* #F8DB94 */
+  --tulumi-champagne-accent: 240 198 109;/* #F0C66D */
+  --tulumi-champagne-deep: 105 72 16;    /* #694810 */
+  --tulumi-champagne-soft: 255 245 217;  /* #FFF5D9 */
+  --tulumi-champagne-border: 238 208 134;/* #EED086 */
+
+  /* High-contrast charcoal text */
+  --tulumi-ink: 40 51 47;                /* #28332F */
+  --tulumi-ink-heading: 31 42 38;        /* #1F2A26 */
+  --tulumi-ink-secondary: 92 103 100;    /* #5C6764 */
+  --tulumi-ink-muted: 118 128 126;       /* #76807E */
+  --tulumi-ink-label: 63 76 72;          /* #3F4C48 */
+
+  --tulumi-umber: 146 54 44;             /* #92362C */
+  --tulumi-umber-soft: 252 232 228;      /* #FCE8E4 */
+
+  --tulumi-shadow-subtle: 0 1px 2px rgba(28, 39, 51, 0.04);
+  --tulumi-shadow-layered: 0 1px 3px rgba(28, 39, 51, 0.05), 0 8px 24px -14px rgba(28, 39, 51, 0.12);
+  --tulumi-shadow-layered-lg: 0 4px 14px rgba(28, 39, 51, 0.07), 0 18px 36px -14px rgba(28, 39, 51, 0.16);
+  --tulumi-shadow-dock: 0 -4px 18px -6px rgba(28, 39, 51, 0.08);
+  --tulumi-journal-dot: rgba(102, 141, 187, 0.12);
 }
 
 html.dark {
-  /* Dark Theme — Tulumi Deep Botanical Night */
-  --tulumi-botanical: 143 174 152;     /* #8FAE98 */
-  --tulumi-botanical-hover: 162 191 170;
-  --tulumi-botanical-fg: 19 28 24;     /* #131C18 */
+  /* Dark Theme — Deep Charcoal Navy with Muted Colorful Accents */
+  --tulumi-botanical: 120 204 141;       /* #78CC8D — fresh readable light green */
+  --tulumi-botanical-hover: 142 216 160;
+  --tulumi-botanical-fg: 19 32 24;       /* #132018 */
 
-  --tulumi-slatejp: 205 224 212;       /* #CDE0D4 */
-  --tulumi-slatejp-dark: 234 230 220;  /* #EAE6DC */
-  --tulumi-slatejp-mid: 158 184 168;   /* #9EB8A8 */
+  --tulumi-green: 110 192 132;           /* #6EC084 */
+  --tulumi-green-bright: 130 210 150;
+  --tulumi-green-soft: 27 47 36;         /* #1B2F24 */
+  --tulumi-green-border: 62 114 78;      /* #3E724E */
+  --tulumi-green-deep: 168 228 184;      /* #A8E4B8 */
 
-  --tulumi-dusty: 52 74 68;            /* #344A44 */
-  --tulumi-dusty-strong: 138 165 186;  /* #8AA5BA */
-  --tulumi-dusty-hover: 64 90 83;      /* #405A53 */
-  --tulumi-dusty-deep: 184 205 219;    /* #B8CDDB */
-  --tulumi-dusty-border: 92 122 114;   /* #5C7A72 */
+  --tulumi-blue: 126 164 209;            /* #7EA4D1 */
+  --tulumi-blue-border: 70 100 138;
+  --tulumi-blue-deep: 184 212 244;
 
-  --tulumi-bluejp-muted: 138 165 186;  /* #8AA5BA */
-  --tulumi-bluejp-gray: 46 62 56;      /* #2E3E38 */
-  --tulumi-bluejp-soft: 52 70 64;      /* #344640 */
-  --tulumi-bluejp-pale: 38 53 48;      /* #263530 */
-  --tulumi-bluejp-mist: 31 44 39;      /* #1F2C27 */
+  --tulumi-deepblue: 138 172 214;
+  --tulumi-deepblue-soft: 28 38 56;
+  --tulumi-deepblue-border: 68 92 128;
+  --tulumi-deepblue-text: 188 210 238;
 
-  --tulumi-cream: 19 28 24;            /* #131C18 — deep green-black canvas */
-  --tulumi-ivory: 27 39 34;            /* #1B2722 — primary card surface */
-  --tulumi-linen: 23 34 29;            /* #17221D */
-  --tulumi-grayblue: 25 36 32;         /* #192420 */
-  --tulumi-warmgray: 44 60 53;         /* #2C3C35 */
+  --tulumi-pink: 228 166 176;
+  --tulumi-pink-soft: 56 34 40;
+  --tulumi-pink-border: 126 76 86;
+  --tulumi-pink-text: 242 198 206;
 
-  --tulumi-sage: 32 52 44;             /* #20342C */
-  --tulumi-sage-tile: 40 65 55;        /* #284137 */
-  --tulumi-sage-accent: 143 174 152;   /* #8FAE98 */
-  --tulumi-sage-deep: 174 214 185;     /* #AED6B9 */
-  --tulumi-sage-border: 76 112 91;     /* #4C705B */
+  --tulumi-yellow: 235 200 120;
+  --tulumi-yellow-soft: 54 46 26;
+  --tulumi-yellow-border: 132 108 56;
+  --tulumi-yellow-text: 246 220 158;
 
-  --tulumi-tulip: 58 38 41;            /* #3A2629 */
-  --tulumi-tulip-tile: 72 47 50;       /* #482F32 */
-  --tulumi-tulip-accent: 217 143 121;  /* #D98F79 */
-  --tulumi-tulip-deep: 236 188 192;    /* #ECBCC0 */
-  --tulumi-tulip-border: 145 96 102;   /* #916066 */
+  --tulumi-coral: 230 159 128;
+  --tulumi-coral-soft: 56 37 30;
+  --tulumi-coral-border: 130 82 64;
+  --tulumi-coral-text: 244 196 176;
 
-  --tulumi-lavender: 35 46 52;         /* #232E34 */
-  --tulumi-lavender-tile: 44 58 66;    /* #2C3A42 */
-  --tulumi-lavender-border: 84 106 118;
+  --tulumi-purple: 173 155 214;
+  --tulumi-purple-soft: 42 36 60;
+  --tulumi-purple-border: 98 84 134;
+  --tulumi-purple-text: 214 202 242;
 
-  --tulumi-champagne: 64 56 35;        /* #403823 */
-  --tulumi-champagne-accent: 216 182 108; /* #D8B66C */
-  --tulumi-champagne-deep: 236 213 158;/* #ECD59E */
-  --tulumi-champagne-soft: 47 42 27;   /* #2F2A1B */
-  --tulumi-champagne-border: 146 124 68;
+  --tulumi-teal: 106 184 180;
+  --tulumi-teal-soft: 24 46 46;
+  --tulumi-teal-border: 58 108 106;
+  --tulumi-teal-text: 168 224 220;
 
-  --tulumi-ink: 234 230 220;           /* #EAE6DC — soft warm cream text */
-  --tulumi-ink-heading: 244 241 233;   /* #F4F1E9 */
-  --tulumi-ink-secondary: 180 194 186; /* #B4C2BA */
-  --tulumi-ink-muted: 142 158 150;     /* #8E9E96 */
-  --tulumi-ink-label: 196 210 202;     /* #C4D2CA */
+  --tulumi-slatejp: 158 192 232;         /* #9EC0E8 */
+  --tulumi-slatejp-dark: 238 241 245;
+  --tulumi-slatejp-mid: 126 164 209;
 
-  --tulumi-umber: 238 178 166;         /* #EEB2A6 */
-  --tulumi-umber-soft: 58 37 35;       /* #3A2523 */
+  --tulumi-dusty: 44 62 86;
+  --tulumi-dusty-strong: 126 164 209;
+  --tulumi-dusty-hover: 56 78 108;
+  --tulumi-dusty-deep: 188 214 242;
+  --tulumi-dusty-border: 78 108 144;
 
-  --tulumi-shadow-subtle: 0 1px 2px rgba(5, 10, 8, 0.40);
-  --tulumi-shadow-layered: 0 2px 6px rgba(5, 10, 8, 0.34), 0 10px 24px -12px rgba(5, 10, 8, 0.52);
-  --tulumi-shadow-layered-lg: 0 6px 16px rgba(5, 10, 8, 0.40), 0 20px 36px -14px rgba(5, 10, 8, 0.62);
-  --tulumi-shadow-dock: 0 -4px 20px -6px rgba(5, 10, 8, 0.52);
-  --tulumi-journal-dot: rgba(143, 174, 152, 0.10);
+  --tulumi-bluejp-muted: 126 164 209;
+  --tulumi-bluejp-gray: 38 48 64;
+  --tulumi-bluejp-soft: 48 60 80;
+  --tulumi-bluejp-pale: 34 44 60;
+  --tulumi-bluejp-mist: 28 36 50;
+
+  /* Deep navy-charcoal surfaces */
+  --tulumi-cream: 18 22 30;              /* #12161E — page canvas */
+  --tulumi-ivory: 27 33 45;              /* #1B212D — primary card surface */
+  --tulumi-linen: 23 28 38;              /* #171C26 */
+  --tulumi-grayblue: 32 40 54;           /* #202836 */
+  --tulumi-warmgray: 46 56 74;           /* #2E384A — clean dark border */
+
+  --tulumi-sage: 27 47 36;               /* #1B2F24 */
+  --tulumi-sage-tile: 35 62 46;
+  --tulumi-sage-accent: 110 192 132;
+  --tulumi-sage-deep: 168 228 184;
+  --tulumi-sage-border: 62 114 78;
+
+  --tulumi-tulip: 56 34 40;
+  --tulumi-tulip-tile: 72 44 52;
+  --tulumi-tulip-accent: 228 166 176;
+  --tulumi-tulip-deep: 242 198 206;
+  --tulumi-tulip-border: 126 76 86;
+
+  --tulumi-lavender: 42 36 60;
+  --tulumi-lavender-tile: 54 46 76;
+  --tulumi-lavender-border: 98 84 134;
+
+  --tulumi-champagne: 68 58 32;
+  --tulumi-champagne-accent: 235 200 120;
+  --tulumi-champagne-deep: 246 220 158;
+  --tulumi-champagne-soft: 54 46 26;
+  --tulumi-champagne-border: 132 108 56;
+
+  --tulumi-ink: 232 236 242;             /* #E8ECF2 */
+  --tulumi-ink-heading: 244 246 250;     /* #F4F6FA */
+  --tulumi-ink-secondary: 176 188 204;   /* #B0BCCC */
+  --tulumi-ink-muted: 138 150 166;       /* #8A96A6 */
+  --tulumi-ink-label: 196 206 220;       /* #C4CEDC */
+
+  --tulumi-umber: 242 178 166;
+  --tulumi-umber-soft: 58 36 34;
+
+  --tulumi-shadow-subtle: 0 1px 2px rgba(4, 8, 16, 0.42);
+  --tulumi-shadow-layered: 0 2px 8px rgba(4, 8, 16, 0.36), 0 10px 24px -12px rgba(4, 8, 16, 0.56);
+  --tulumi-shadow-layered-lg: 0 6px 18px rgba(4, 8, 16, 0.42), 0 20px 36px -14px rgba(4, 8, 16, 0.64);
+  --tulumi-shadow-dock: 0 -4px 20px -6px rgba(4, 8, 16, 0.55);
+  --tulumi-journal-dot: rgba(126, 164, 209, 0.11);
 }
 
 @layer base {
@@ -172,7 +261,7 @@ html.dark {
   select,
   textarea {
     touch-action: manipulation;
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bluejp-muted/50 focus-visible:ring-offset-1 focus-visible:ring-offset-cream;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bluejp/50 focus-visible:ring-offset-1 focus-visible:ring-offset-cream;
   }
 }
 
@@ -257,10 +346,10 @@ html.dark {
 
 @keyframes nodeBeacon {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(145, 169, 197, 0.38);
+    box-shadow: 0 0 0 0 rgba(116, 201, 137, 0.45);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(145, 169, 197, 0);
+    box-shadow: 0 0 0 10px rgba(116, 201, 137, 0);
   }
 }
 

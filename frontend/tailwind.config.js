@@ -7,13 +7,74 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Botanical green primary action token (high-contrast light & dark)
+        // Primary fresh light green action token (accessible dark charcoal fg on light green)
         botanical: {
           DEFAULT: token("botanical"),
           hover: token("botanical-hover"),
           fg: token("botanical-fg"),
         },
-        // Primary Tulumi blue tones
+        brand: {
+          DEFAULT: token("green"),
+          soft: token("green-soft"),
+          border: token("green-border"),
+          deep: token("green-deep"),
+          fg: token("botanical-fg"),
+        },
+        // Explicit multi-color Tulumi accent system
+        greenjp: {
+          DEFAULT: token("green"),
+          bright: token("green-bright"),
+          soft: token("green-soft"),
+          border: token("green-border"),
+          deep: token("green-deep"),
+        },
+        bluejp: {
+          DEFAULT: token("blue"),
+          muted: token("bluejp-muted"),
+          gray: token("bluejp-gray"),
+          soft: token("bluejp-soft"),
+          pale: token("bluejp-pale"),
+          mist: token("bluejp-mist"),
+          border: token("blue-border"),
+          deep: token("blue-deep"),
+        },
+        deepblue: {
+          DEFAULT: token("deepblue"),
+          soft: token("deepblue-soft"),
+          border: token("deepblue-border"),
+          text: token("deepblue-text"),
+        },
+        pinkjp: {
+          DEFAULT: token("pink"),
+          soft: token("pink-soft"),
+          border: token("pink-border"),
+          text: token("pink-text"),
+        },
+        yellowjp: {
+          DEFAULT: token("yellow"),
+          soft: token("yellow-soft"),
+          border: token("yellow-border"),
+          text: token("yellow-text"),
+        },
+        coraljp: {
+          DEFAULT: token("coral"),
+          soft: token("coral-soft"),
+          border: token("coral-border"),
+          text: token("coral-text"),
+        },
+        purplejp: {
+          DEFAULT: token("purple"),
+          soft: token("purple-soft"),
+          border: token("purple-border"),
+          text: token("purple-text"),
+        },
+        tealjp: {
+          DEFAULT: token("teal"),
+          soft: token("teal-soft"),
+          border: token("teal-border"),
+          text: token("teal-text"),
+        },
+        // Compatibility aliases mapped to the bright, colorful system
         slatejp: {
           DEFAULT: token("slatejp"),
           dark: token("slatejp-dark"),
@@ -28,24 +89,17 @@ export default {
           border: token("dusty-border"),
         },
         "dusty-blue": token("dusty-strong"),
-        bluejp: {
-          muted: token("bluejp-muted"),
-          gray: token("bluejp-gray"),
-          soft: token("bluejp-soft"),
-          pale: token("bluejp-pale"),
-          mist: token("bluejp-mist"),
-        },
         "pale-blue": token("bluejp-pale"),
         "soft-blue": token("bluejp-soft"),
         mist: token("bluejp-gray"),
-        // Warm paper / night slate neutrals
+        // Clean white & light gray neutrals (charcoal navy in dark mode)
         cream: token("cream"),
         "cream-deep": token("linen"),
         ivory: token("ivory"),
         linen: token("linen"),
         grayblue: token("grayblue"),
         warmgray: token("warmgray"),
-        // Supporting botanical accents
+        // Supporting soft tints mapped cleanly
         sage: {
           DEFAULT: token("sage"),
           tile: token("sage-tile"),
@@ -66,9 +120,9 @@ export default {
           border: token("tulip-border"),
         },
         peach: {
-          DEFAULT: token("tulip"),
-          tile: token("tulip-tile"),
-          border: token("tulip-border"),
+          DEFAULT: token("coral-soft"),
+          tile: token("coral"),
+          border: token("coral-border"),
         },
         lavender: {
           DEFAULT: token("lavender"),
