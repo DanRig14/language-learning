@@ -13,8 +13,15 @@ import {
 } from "../api/immersion";
 import { JapaneseInput } from "../components/JapaneseInput";
 import { AppShell } from "../components/ui/AppShell";
+import {
+  KeyBadge,
+  ShortcutsHelpModal,
+  ShortcutsHintBar,
+} from "../components/ui/KeyboardShortcutsUI";
 import { useJapaneseSpeechRecognition } from "../hooks/useJapaneseSpeechRecognition";
+import { useLearningShortcuts } from "../hooks/useLearningShortcuts";
 import { playTulumiJapanese, stopTulumiAudio } from "../utils/tulumiAudio";
+import { playFeedbackChime } from "../utils/tulumiSfx";
 
 const VERDICT_META: Record<string, { label: string; cls: string }> = {
   correct_natural: {
@@ -61,6 +68,7 @@ export function ImmersionScenarioPage() {
   const [showReading, setShowReading] = useState<boolean>(true);
   const [showHint, setShowHint] = useState<boolean>(false);
   const [showChoices, setShowChoices] = useState<boolean>(true);
+  const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
 
   // Vocabulary inspector drawer state
   const [inspectedVocab, setInspectedVocab] = useState<ImmersionVocabItem | null>(null);
@@ -180,6 +188,11 @@ export function ImmersionScenarioPage() {
       setResponseText("");
       setReplaysThisTurn(0);
       speech.reset();
+      if (res.attempt.status === "completed") {
+        playFeedbackChime("complete");
+      } else {
+        playFeedbackChime(res.turn.passed_stage ? "correct" : "incorrect");
+      }
       // Auto-play the NPC's reaction so the dialogue feels alive
       void playTulumiJapanese({
         text: res.turn.npc_reaction_japanese,
@@ -244,6 +257,28 @@ export function ImmersionScenarioPage() {
     }
   }
 
+  const stage = attempt?.current_stage ?? null;
+
+  useLearningShortcuts({
+    enabled: Boolean(attempt && attempt.status === "in_progress" && stage),
+    isModalOpen: shortcutsOpen,
+    optionCount: showChoices && stage ? stage.options.length : 0,
+    isBusy: submitting,
+    onSelectOption: (idx) => {
+      if (showChoices && stage && !submitting) {
+        const opt = stage.options[idx];
+        if (opt) void handleSendResponse(opt.jp, "choice");
+      }
+    },
+    onReplayAudio:
+      stage ? () => void handlePlayNpcAudio(stage.npc_jp, stage.npc_reading) : undefined,
+    onToggleHint: () => setShowHint((v) => !v),
+    onEscape: () => {
+      if (shortcutsOpen) setShortcutsOpen(false);
+    },
+    onToggleHelp: () => setShortcutsOpen((v) => !v),
+  });
+
   if (loading) {
     return (
       <AppShell>
@@ -270,8 +305,6 @@ export function ImmersionScenarioPage() {
     );
   }
 
-  const stage = attempt.current_stage;
-
   return (
     <AppShell>
       <div className="space-y-5">
@@ -286,6 +319,13 @@ export function ImmersionScenarioPage() {
                 >
                   ← Immersion World
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleReplay(attempt.mode)}
+                  className="rounded-lg border border-warmgray bg-cream px-2.5 py-1 text-[11px] font-extrabold text-ink-secondary hover:text-ink-heading"
+                >
+                  ↺ Restart
+                </button>
                 <span className="rounded-lg border border-bluejp-soft bg-bluejp-mist px-2.5 py-1 text-[11px] font-extrabold text-ink-heading">
                   {attempt.location_tag} · {attempt.jlpt_code}
                 </span>
@@ -397,18 +437,28 @@ export function ImmersionScenarioPage() {
                         )}
                       </div>
 
-                      <div className="rounded-2xl border border-warmgray bg-cream px-3.5 py-2.5 text-xs">
-                        <span className="font-extrabold text-ink-muted">
-                          {attempt.character_name}:{" "}
-                        </span>
-                        <span className="font-jp font-bold text-ink-heading">
-                          {turn.npc_reaction_japanese}
-                        </span>
-                        {showTranslation && (
-                          <div className="mt-0.5 text-[11px] text-ink-secondary">
-                            {turn.npc_reaction_english}
-                          </div>
-                        )}
+                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-warmgray bg-cream px-3.5 py-2.5 text-xs">
+                        <div>
+                          <span className="font-extrabold text-ink-muted">
+                            {attempt.character_name}:{" "}
+                          </span>
+                          <span className="font-jp font-bold text-ink-heading">
+                            {turn.npc_reaction_japanese}
+                          </span>
+                          {showTranslation && (
+                            <div className="mt-0.5 text-[11px] text-ink-secondary">
+                              {turn.npc_reaction_english}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handlePlayNpcAudio(turn.npc_reaction_japanese)}
+                          aria-label="Replay character reaction"
+                          className="shrink-0 rounded-lg border border-bluejp-soft bg-ivory px-2 py-1 text-[11px] font-bold text-ink-heading hover:bg-bluejp-pale"
+                        >
+                          🔊
+                        </button>
                       </div>
                     </div>
                   );
@@ -484,6 +534,30 @@ export function ImmersionScenarioPage() {
                     >
                       Slow (0.8x)
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopTulumiAudio();
+                        setAudioStatus(null);
+                      }}
+                      className="rounded-xl border border-warmgray bg-cream px-2.5 py-1.5 text-xs font-bold text-ink-secondary hover:text-ink-heading"
+                    >
+                      ■ Stop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleSaveVocab({
+                          word: stage.npc_jp,
+                          reading: stage.npc_reading,
+                          meaning: stage.npc_en,
+                          saved_to_srs: false,
+                        })
+                      }
+                      className="rounded-xl border border-sage-border bg-sage/50 px-2.5 py-1.5 text-[11px] font-extrabold text-sage-deep hover:bg-sage"
+                    >
+                      + Save Phrase
+                    </button>
                     <label className="flex items-center gap-1.5 text-[11px] font-bold text-ink-secondary">
                       Vol
                       <input
@@ -549,6 +623,11 @@ export function ImmersionScenarioPage() {
                   {speech.error && (
                     <div className="text-[11px] font-bold text-ink-heading">{speech.error}</div>
                   )}
+                  {speech.supported && (
+                    <p className="text-[10px] text-ink-muted">
+                      Note: Speech-to-text transcribes your Japanese words and does not measure pitch accent or pronunciation quality.
+                    </p>
+                  )}
 
                   <JapaneseInput
                     value={responseText}
@@ -600,19 +679,22 @@ export function ImmersionScenarioPage() {
                           type="button"
                           disabled={submitting}
                           onClick={() => void handleSendResponse(opt.jp, "choice")}
-                          className="rounded-2xl border border-warmgray bg-cream px-4 py-3 text-left transition hover:border-slatejp hover:bg-bluejp-mist"
+                          className="flex items-start justify-between gap-2 rounded-2xl border border-warmgray bg-cream px-4 py-3 text-left transition hover:border-slatejp hover:bg-bluejp-mist"
                         >
-                          <div className="font-jp text-sm font-extrabold text-ink-heading">
-                            {opt.jp}
-                          </div>
-                          {showReading && (
-                            <div className="font-jp text-[11px] text-ink-secondary">
-                              {opt.reading}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-jp text-sm font-extrabold text-ink-heading">
+                              {opt.jp}
                             </div>
-                          )}
-                          {showTranslation && (
-                            <div className="mt-0.5 text-xs text-ink-muted">{opt.en}</div>
-                          )}
+                            {showReading && (
+                              <div className="font-jp text-[11px] text-ink-secondary">
+                                {opt.reading}
+                              </div>
+                            )}
+                            {showTranslation && (
+                              <div className="mt-0.5 text-xs text-ink-muted">{opt.en}</div>
+                            )}
+                          </div>
+                          {idx < 4 && <KeyBadge k={String(idx + 1)} className="mt-0.5" />}
                         </button>
                       ))}
                     </div>
@@ -852,7 +934,23 @@ export function ImmersionScenarioPage() {
             )}
           </aside>
         </div>
+
+        {attempt.status === "in_progress" && stage && (
+          <ShortcutsHintBar
+            items={[
+              { key: "1–3", label: "Suggested Reply" },
+              { key: "R", label: "Replay Audio" },
+              { key: "H", label: "Hint" },
+            ]}
+            onOpenHelp={() => setShortcutsOpen(true)}
+          />
+        )}
       </div>
+
+      <ShortcutsHelpModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </AppShell>
   );
 }

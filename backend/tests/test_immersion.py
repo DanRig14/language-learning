@@ -27,7 +27,7 @@ def test_immersion_overview_categories_and_levels(client):
     assert res.status_code == 200, res.text
     data = res.json()
 
-    assert data["stats"]["total_scenarios"] == 14
+    assert data["stats"]["total_scenarios"] == 15
     assert len(data["categories"]) == 5
     cat_keys = {c["key"] for c in data["categories"]}
     assert cat_keys == {

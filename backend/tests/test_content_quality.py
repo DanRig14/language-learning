@@ -69,7 +69,7 @@ def test_content_quality_curriculum_kana_jlpt_and_immersion():
         assert q["explanation"].strip() != ""
 
     # 4. 14 Immersion World scenarios: >= 5 stages & valid objective links
-    assert len(IMMERSION_SCENARIOS) == 14
+    assert len(IMMERSION_SCENARIOS) == 15
     for sc in IMMERSION_SCENARIOS:
         obj_ids = {o["id"] for o in sc["objectives"]}
         assert len(sc["stages"]) >= 5

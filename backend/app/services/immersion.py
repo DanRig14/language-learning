@@ -845,20 +845,7 @@ def respond_to_immersion_stage(
         attempt.status = "completed"
         attempt.completed_at = _utcnow()
 
-        mode_bonus = {"guided": 25, "immersion": 35, "challenge": 50}.get(attempt.mode, 25)
-        xp_earned = mode_bonus + (10 if attempt.accuracy_pct >= 85 else 0)
-        attempt.xp_awarded = xp_earned
-
-        record_meaningful_activity(
-            db,
-            user_id,
-            source_type="immersion_scenario",
-            source_id=f"{scenario.slug}:{attempt.id}",
-            xp_amount=xp_earned,
-            is_lesson=True,
-        )
-
-        # Update Scenario Progress
+        # Update Scenario Progress & guard against duplicate full XP farming on replays
         prog = db.scalar(
             select(ImmersionScenarioProgress).where(
                 ImmersionScenarioProgress.user_id == user_id,
@@ -867,6 +854,30 @@ def respond_to_immersion_stage(
         )
         prev_best = prog.best_score if prog and prog.completed_count > 0 else None
         improved = prev_best is not None and attempt.accuracy_pct > prev_best
+        mode_rank = {"guided": 1, "immersion": 2, "challenge": 3}
+        is_first_clear = prog is None or prog.completed_count == 0
+        harder_mode = (
+            prog is not None
+            and mode_rank.get(attempt.mode, 1) > mode_rank.get(prog.best_mode, 1)
+        )
+
+        mode_bonus = {"guided": 25, "immersion": 35, "challenge": 50}.get(attempt.mode, 25)
+        if is_first_clear:
+            xp_earned = mode_bonus + (10 if attempt.accuracy_pct >= 85 else 0)
+        elif improved or harder_mode:
+            xp_earned = 15
+        else:
+            xp_earned = 5
+        attempt.xp_awarded = xp_earned
+
+        record_meaningful_activity(
+            db,
+            user_id,
+            source_type="immersion_scenario",
+            source_id=f"{scenario.slug}:{attempt.id}",
+            xp_amount=xp_earned,
+            is_lesson=is_first_clear,
+        )
 
         if prog is None:
             prog = ImmersionScenarioProgress(
@@ -1085,6 +1096,7 @@ def save_immersion_vocab_to_srs(
 
 SOUVENIR_META: dict[str, tuple[str, str, str, str]] = {
     # slug -> (stamp_icon, souvenir_title, jp_title, mission_type)
+    "first-greetings": ("🌸", "First Greeting Card", "はじめまして印", "Greet & Intro"),
     "japanese-restaurant": ("🍜", "Shinjuku Ramen Stamp", "新宿ラーメン印", "Order Food"),
     "convenience-store": ("🍙", "Konbini Onigiri Seal", "コンビニ印", "Buy Item"),
     "coffee-shop": ("☕", "Cafe Latte Postcard", "カフェ葉書", "Order Drink"),
