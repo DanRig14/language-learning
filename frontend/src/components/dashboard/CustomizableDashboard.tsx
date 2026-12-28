@@ -492,7 +492,7 @@ export function CustomizableDashboard({
                 </p>
               </div>
             </div>
-            <Link to="/reviews">
+            <Link to="/review">
               <Button size="sm" variant="outline" className="w-full">
                 Open Review Studio →
               </Button>

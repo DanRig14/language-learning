@@ -271,12 +271,22 @@ function playDirectAudioUrlSync(
         error: null,
       });
     };
-    audio.onended = () => finish(started && token === playbackSeq);
+    audio.onended = () =>
+      finish(
+        token === playbackSeq &&
+          (started ||
+            audio.currentTime > 0 ||
+            (Number.isFinite(audio.duration) && audio.duration > 0))
+      );
     audio.onerror = () => finish(false);
 
     const playPromise = audio.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => finish(false));
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          if (token === playbackSeq) started = true;
+        })
+        .catch(() => finish(false));
     }
   });
 }
@@ -453,10 +463,11 @@ export async function playTulumiJapanese(options: {
       activeText: null,
       error: null,
     });
+    const isKnownNative = Boolean(options.variantOverride?.is_native_human);
     return {
       played: true,
-      isNativeHuman: true,
-      sourceLabel: options.variantOverride?.source_label ?? "Japanese Audio",
+      isNativeHuman: isKnownNative,
+      sourceLabel: options.variantOverride?.source_label ?? "Japanese Audio (Native / Neural)",
       speakerName: options.variantOverride?.speaker_name ?? null,
       licenseName: options.variantOverride?.license_name ?? null,
       attribution: options.variantOverride?.attribution ?? null,

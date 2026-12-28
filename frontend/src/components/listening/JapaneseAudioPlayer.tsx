@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  getDirectPlayAudioUrl,
   getFullAudioStreamUrl,
   type AudioVariant,
 } from "../../api/audio";
 import { type ListeningDialogueLine } from "../../api/listening";
 import {
+  extractSpokenJapanese,
   pickJapaneseSpeechVoice,
   resolveCachedAudio,
+  stopTulumiAudio,
 } from "../../utils/tulumiAudio";
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5] as const;
@@ -140,6 +143,7 @@ export function JapaneseAudioPlayer({
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    stopTulumiAudio();
     setIsPlaying(false);
     setIsPaused(false);
     setActiveLineIndex(null);
@@ -208,13 +212,17 @@ export function JapaneseAudioPlayer({
   );
 
   const playHtmlStream = useCallback(
-    (streamPath: string, rate: number, vol: number): Promise<boolean> => {
+    (streamUrl: string, rate: number, vol: number): Promise<boolean> => {
       return new Promise((resolve) => {
-        const url = getFullAudioStreamUrl(streamPath);
+        const url = streamUrl.startsWith("http")
+          ? streamUrl
+          : getFullAudioStreamUrl(streamUrl);
         const audio = new Audio(url);
+        audio.preload = "auto";
+        audio.setAttribute("playsinline", "true");
         htmlAudioRef.current = audio;
         audio.playbackRate = rate;
-        audio.volume = vol;
+        audio.volume = Math.max(0, Math.min(1, vol));
         const pitchAware = audio as HTMLAudioElement & {
           preservesPitch?: boolean;
           webkitPreservesPitch?: boolean;
@@ -224,6 +232,21 @@ export function JapaneseAudioPlayer({
         if ("webkitPreservesPitch" in pitchAware) pitchAware.webkitPreservesPitch = true;
         if ("mozPreservesPitch" in pitchAware) pitchAware.mozPreservesPitch = true;
 
+        let settled = false;
+        let started = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          audio.onplaying = null;
+          audio.ontimeupdate = null;
+          audio.onended = null;
+          audio.onerror = null;
+          resolve(ok);
+        };
+
+        audio.onplaying = () => {
+          started = true;
+        };
         audio.ontimeupdate = () => {
           if (audio.duration > 0) {
             setProgress(Math.round((audio.currentTime / audio.duration) * 100));
@@ -231,10 +254,19 @@ export function JapaneseAudioPlayer({
         };
         audio.onended = () => {
           setProgress(100);
-          resolve(true);
+          finish(
+            started ||
+              audio.currentTime > 0 ||
+              (Number.isFinite(audio.duration) && audio.duration > 0)
+          );
         };
-        audio.onerror = () => resolve(false);
-        audio.play().catch(() => resolve(false));
+        audio.onerror = () => finish(false);
+        const p = audio.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            started = true;
+          }).catch(() => finish(false));
+        }
       });
     },
     []
@@ -250,38 +282,46 @@ export function JapaneseAudioPlayer({
     ): Promise<boolean> => {
       if (!spokenText.trim()) return false;
       setAudioNotice(null);
+      const safeJapanese = extractSpokenJapanese(spokenText, spokenReading);
 
-      // Priority 1: Verified native human recording
-      let chosen: AudioVariant | null = overrideVariant ?? null;
-      if (!chosen) {
-        const resolved = await resolveCachedAudio({
-          text: spokenText,
-          reading: spokenReading,
-        });
-        if (resolved?.found_native && resolved.selected) {
-          chosen = resolved.selected;
-        }
-      }
-
-      if (chosen && chosen.is_native_human && !cancelledRef.current) {
+      // Priority 1: Explicit selected native speaker recording
+      if (overrideVariant && overrideVariant.is_native_human && !cancelledRef.current) {
         setLastSourceBadge({
           isNative: true,
-          label: chosen.speaker_name
-            ? `Native Speaker · ${chosen.speaker_name}`
-            : chosen.source_label,
-          attribution: chosen.attribution,
+          label: overrideVariant.speaker_name
+            ? `Native Speaker · ${overrideVariant.speaker_name}`
+            : overrideVariant.source_label,
+          attribution: overrideVariant.attribution,
         });
-        const ok = await playHtmlStream(chosen.stream_url, rate, vol);
+        const ok = await playHtmlStream(overrideVariant.stream_url, rate, vol);
         if (ok) return true;
       }
 
       if (cancelledRef.current) return false;
+
+      // Priority 2: Single-request /api/v1/audio/play stream (verified native recording OR cached neural MP3)
+      // Keeps iOS Safari user-gesture playback direct without an intervening resolve fetch.
+      const directPlayUrl = getDirectPlayAudioUrl({
+        text: safeJapanese,
+        reading: spokenReading,
+      });
+      setLastSourceBadge({
+        isNative: false,
+        label: "Japanese Audio (Native / Neural)",
+        attribution: "Streams verified native recording when available, or cached ja-JP neural MP3 audio.",
+      });
+      const streamOk = await playHtmlStream(directPlayUrl, rate, vol);
+      if (streamOk) return true;
+
+      if (cancelledRef.current) return false;
+
+      // Priority 3: Japanese-only Web Speech synthesis fallback (never sends ASCII romaji)
       setLastSourceBadge({
         isNative: false,
         label: "Synthesized Audio (Fallback)",
-        attribution: "Japanese speech synthesis fallback (no verified native recording for this exact line yet).",
+        attribution: "Browser Japanese speech synthesis fallback.",
       });
-      return speakWithWebSpeech(spokenReading || spokenText, rate, vol);
+      return speakWithWebSpeech(safeJapanese, rate, vol);
     },
     [playHtmlStream, speakWithWebSpeech]
   );

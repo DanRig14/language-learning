@@ -79,7 +79,10 @@ def play_native_audio(
             return FileResponse(
                 path=str(file_path),
                 media_type=media_type,
-                headers={"Cache-Control": "public, max-age=604800"},
+                headers={
+                    "Cache-Control": "public, max-age=604800",
+                    "X-Tulumi-Audio-Source": "native_human",
+                },
             )
 
     # Fallback: real cached Japanese MP3 audio (works natively on Desktop + iPhone Safari)
@@ -90,7 +93,10 @@ def play_native_audio(
         return FileResponse(
             path=str(file_path),
             media_type=media_type,
-            headers={"Cache-Control": "public, max-age=604800"},
+            headers={
+                "Cache-Control": "public, max-age=604800",
+                "X-Tulumi-Audio-Source": "neural_tts",
+            },
         )
 
     raise HTTPException(
@@ -115,7 +121,10 @@ def stream_native_audio(
     return FileResponse(
         path=str(file_path),
         media_type=media_type,
-        headers={"Cache-Control": "public, max-age=604800"},
+        headers={
+            "Cache-Control": "public, max-age=604800",
+            "X-Tulumi-Audio-Source": "native_human",
+        },
     )
 
 
