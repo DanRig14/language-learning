@@ -35,59 +35,24 @@ interface NavItem {
 
 const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
-    title: "Start Here",
+    title: "Learn",
     items: [
       { to: "/", label: "Dashboard", icon: HomeIcon },
       {
         to: "/path",
         label: "Learning Path",
-        hint: "Guided",
         matchPrefix: "/path",
         icon: PathIcon,
       },
       {
-        to: "/review",
-        label: "Review Studio",
-        matchPrefix: "/review",
-        icon: ReviewIcon,
-      },
-      {
-        to: "/arcade",
-        label: "Practice Arcade",
-        hint: "9 Games",
-        matchPrefix: "/arcade",
-        icon: ArcadeIcon,
-      },
-      {
-        to: "/jlpt",
-        label: "JLPT Center",
-        hint: "N5–N1",
-        matchPrefix: "/jlpt",
-        icon: JlptIcon,
-      },
-      {
-        to: "/immersion",
-        label: "Immersion World",
-        hint: "実生活",
-        matchPrefix: "/immersion",
-        icon: ImmersionIcon,
-      },
-    ],
-  },
-  {
-    title: "Practice Tools",
-    items: [
-      {
         to: "/kana/hiragana",
         label: "Hiragana",
-        hint: "ひらがな",
         matchPrefix: "/kana/hiragana",
         icon: KanaIcon,
       },
       {
         to: "/kana/katakana",
         label: "Katakana",
-        hint: "カタカナ",
         matchPrefix: "/kana/katakana",
         icon: KanaIcon,
       },
@@ -115,18 +80,52 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         matchPrefix: "/sentences",
         icon: SentenceIcon,
       },
+    ],
+  },
+  {
+    title: "Practice",
+    items: [
       {
-        to: "/dictionary",
-        label: "Dictionary",
-        hint: "辞書",
-        matchPrefix: "/dictionary",
-        icon: LibraryRefIcon,
+        to: "/review",
+        label: "Review Studio",
+        matchPrefix: "/review",
+        icon: ReviewIcon,
+      },
+      {
+        to: "/arcade",
+        label: "Practice Arcade",
+        matchPrefix: "/arcade",
+        icon: ArcadeIcon,
+      },
+      {
+        to: "/listening",
+        label: "Listening",
+        matchPrefix: "/listening",
+        icon: VolumeIcon,
+      },
+      {
+        to: "/speaking",
+        label: "Speaking",
+        matchPrefix: "/speaking",
+        icon: MicIcon,
+      },
+      {
+        to: "/writing",
+        label: "Writing",
+        matchPrefix: "/writing",
+        icon: PenIcon,
       },
     ],
   },
   {
-    title: "Immersion & Progress",
+    title: "Explore",
     items: [
+      {
+        to: "/immersion",
+        label: "Immersion World",
+        matchPrefix: "/immersion",
+        icon: ImmersionIcon,
+      },
       {
         to: "/reading",
         label: "Reading",
@@ -134,37 +133,33 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         icon: BookOpenIcon,
       },
       {
-        to: "/listening",
-        label: "Listening",
-        hint: "聴解",
-        matchPrefix: "/listening",
-        icon: VolumeIcon,
+        to: "/dictionary",
+        label: "Dictionary",
+        matchPrefix: "/dictionary",
+        icon: LibraryRefIcon,
       },
       {
-        to: "/speaking",
-        label: "Speaking",
-        hint: "会話",
-        matchPrefix: "/speaking",
-        icon: MicIcon,
-      },
-      {
-        to: "/writing",
-        label: "Writing",
-        hint: "書く",
-        matchPrefix: "/writing",
-        icon: PenIcon,
-      },
-      {
-        to: "/achievements",
-        label: "Stats & Settings",
-        matchPrefix: "/achievements",
-        icon: ChartIcon,
+        to: "/jlpt",
+        label: "JLPT Center",
+        matchPrefix: "/jlpt",
+        icon: JlptIcon,
       },
       {
         to: "/resources",
         label: "Resources",
         matchPrefix: "/resources",
         icon: LibraryRefIcon,
+      },
+    ],
+  },
+  {
+    title: "Account",
+    items: [
+      {
+        to: "/achievements",
+        label: "Stats & Settings",
+        matchPrefix: "/achievements",
+        icon: ChartIcon,
       },
     ],
   },
@@ -256,16 +251,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                       key={item.to}
                       to={item.to}
                       aria-current={active ? "page" : undefined}
-                      className={`group relative flex items-center justify-between rounded-xl border px-3 py-2 text-[13px] font-bold transition duration-150 ${
+                      className={`group relative flex items-center justify-between rounded-xl border px-3 py-2 text-[13px] font-semibold transition duration-150 ${
                         active
-                          ? "border-dusty-border/80 bg-bluejp-pale text-ink-heading shadow-subtle"
+                          ? "border-sage-border/80 bg-sage text-ink-heading shadow-subtle"
                           : "border-transparent text-ink-secondary hover:bg-cream hover:text-ink-heading"
                       }`}
                     >
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-slatejp"
+                          className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-botanical"
                         />
                       )}
                       <span className="flex items-center gap-2.5">

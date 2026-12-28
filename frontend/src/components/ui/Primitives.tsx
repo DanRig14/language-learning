@@ -76,15 +76,15 @@ export function Button({
 }) {
   const variantCls: Record<ButtonVariant, string> = {
     primary:
-      "border border-dusty-border bg-dusty text-ink-heading hover:bg-dusty-hover active:translate-y-px shadow-subtle",
+      "border border-botanical bg-botanical text-botanical-fg hover:bg-botanical-hover active:translate-y-px shadow-subtle",
     secondary:
-      "border border-bluejp-soft bg-bluejp-pale text-ink-heading hover:bg-bluejp-soft/80 active:translate-y-px",
+      "border border-sage-border bg-sage text-ink-heading hover:bg-sage-tile active:translate-y-px",
     subtle:
       "border border-warmgray bg-cream text-ink-heading hover:bg-linen active:translate-y-px",
     outline:
-      "border border-bluejp-soft bg-ivory text-ink-heading hover:border-dusty-border hover:bg-bluejp-mist",
+      "border border-warmgray bg-ivory text-ink-heading hover:border-sage-border hover:bg-sage/45",
     ghost:
-      "border border-transparent text-ink-label hover:bg-bluejp-pale/75 hover:text-ink-heading",
+      "border border-transparent text-ink-label hover:bg-sage/45 hover:text-ink-heading",
     champagne:
       "border border-champagne-border bg-champagne text-ink-heading hover:bg-champagne-accent/85 active:translate-y-px shadow-subtle",
   };
@@ -177,7 +177,7 @@ export function PageHeader({
         <div className="max-w-2xl">
           {eyebrow && (
             <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.13em] text-ink-label">
-              <span className="h-1.5 w-1.5 rounded-full bg-dusty-strong" />
+              <span className="h-1.5 w-1.5 rounded-full bg-botanical" />
               <span>{eyebrow}</span>
             </div>
           )}
@@ -237,12 +237,12 @@ export function ProgressBar({
 }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const fillCls = {
-    slate: "bg-slatejp",
-    dusty: "bg-dusty-strong",
+    slate: "bg-botanical",
+    dusty: "bg-botanical",
     muted: "bg-bluejp-muted",
     champagne: "bg-champagne-accent",
-    mint: "bg-sage-deep",
-    sage: "bg-sage-deep",
+    mint: "bg-sage-accent",
+    sage: "bg-botanical",
     peach: "bg-tulip-accent",
   }[tone];
 

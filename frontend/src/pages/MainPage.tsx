@@ -228,7 +228,7 @@ export function MainPage() {
         </section>
 
         {/* B. CONTINUE LEARNING — THE MAIN FOCUS */}
-        <section className="rounded-3xl border border-bluejp-soft bg-bluejp-pale/65 p-6 shadow-layered sm:p-7">
+        <section className="rounded-3xl border border-sage-border/80 bg-sage/55 p-6 shadow-layered sm:p-7">
           {loading && !pathData ? (
             <div className="space-y-3 py-4">
               <div className="h-3 w-28 animate-pulse rounded bg-warmgray/70" />
@@ -481,7 +481,7 @@ export function MainPage() {
                     isDone
                       ? "border-sage-border bg-sage text-sage-deep hover:opacity-90"
                       : isCurrent
-                      ? "border-slatejp bg-dusty text-ink-heading shadow-sm ring-1 ring-slatejp/30"
+                      ? "border-botanical bg-botanical text-botanical-fg shadow-sm"
                       : "border-warmgray bg-cream text-ink-muted hover:text-ink-secondary"
                   }`}
                 >

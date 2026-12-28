@@ -7,6 +7,12 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Botanical green primary action token (high-contrast light & dark)
+        botanical: {
+          DEFAULT: token("botanical"),
+          hover: token("botanical-hover"),
+          fg: token("botanical-fg"),
+        },
         // Primary Tulumi blue tones
         slatejp: {
           DEFAULT: token("slatejp"),
