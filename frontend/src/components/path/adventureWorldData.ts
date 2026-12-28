@@ -33,6 +33,8 @@ export interface WorldDestinationMeta {
   terrainNote: string;
   practiceRoute: string;
   practiceLabel: string;
+  missionSlug?: string;
+  souvenirHint?: string;
 }
 
 export const WORLD_WIDTH = 1600;
@@ -64,6 +66,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
     terrainNote: "Cobblestone village road",
     practiceRoute: "/vocab",
     practiceLabel: "Vocabulary Flashcards",
+    missionSlug: "convenience-store",
+    souvenirHint: "Konbini Onigiri Seal",
   },
   3: {
     chapterNumber: 3,
@@ -129,6 +133,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
     terrainNote: "Town crosswalk street",
     practiceRoute: "/immersion",
     practiceLabel: "Immersion World",
+    missionSlug: "japanese-restaurant",
+    souvenirHint: "Shinjuku Ramen Stamp",
   },
   8: {
     chapterNumber: 8,
@@ -155,6 +161,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
     terrainNote: "Mountain stone steps",
     practiceRoute: "/grammar",
     practiceLabel: "N4 Grammar Guide",
+    missionSlug: "train-station",
+    souvenirHint: "Tokyo Station Ticket",
   },
   10: {
     chapterNumber: 10,
@@ -181,6 +189,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
     terrainNote: "Riverside stone bridge",
     practiceRoute: "/sentences",
     practiceLabel: "Complex Clauses",
+    missionSlug: "asking-directions",
+    souvenirHint: "Kyoto Street Compass",
   },
   12: {
     chapterNumber: 12,
@@ -194,6 +204,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
     terrainNote: "Summit ceremonial steps",
     practiceRoute: "/jlpt",
     practiceLabel: "JLPT Preparation Center",
+    missionSlug: "casual-hangout",
+    souvenirHint: "Izakaya Lantern Pin",
   },
 };
 

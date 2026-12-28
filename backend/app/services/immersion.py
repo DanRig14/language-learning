@@ -1081,3 +1081,127 @@ def save_immersion_vocab_to_srs(
         already_existed_in_srs=already_existed_in_srs,
         vocab_item_id=vocab_item_id,
     )
+
+
+SOUVENIR_META: dict[str, tuple[str, str, str, str]] = {
+    # slug -> (stamp_icon, souvenir_title, jp_title, mission_type)
+    "japanese-restaurant": ("🍜", "Shinjuku Ramen Stamp", "新宿ラーメン印", "Order Food"),
+    "convenience-store": ("🍙", "Konbini Onigiri Seal", "コンビニ印", "Buy Item"),
+    "coffee-shop": ("☕", "Cafe Latte Postcard", "カフェ葉書", "Order Drink"),
+    "clothing-store": ("🛍️", "Shibuya Style Tag", "渋谷タグ", "Shop"),
+    "train-station": ("🎫", "Tokyo Station Ticket", "東京駅切符", "Navigate"),
+    "hotel-checkin": ("🔑", "Ryokan Key Charm", "旅館の鍵", "Check In"),
+    "asking-directions": ("🧭", "Kyoto Street Compass", "京都羅針盤", "Find Location"),
+    "making-friends": ("🤝", "Friendship Ribbon", "友情リボン", "Introduce Yourself"),
+    "casual-hangout": ("🏮", "Izakaya Lantern Pin", "提灯ピン", "Conversation"),
+    "workplace-help": ("💼", "Office Meishi Card", "名刺カード", "Ask for Help"),
+    "job-interview": ("📝", "Career Stamp", "就職記念印", "Formal Talk"),
+    "visiting-doctor": ("🍵", "Wellness Charm", "健康お守り", "Ask for Help"),
+    "lost-item-report": ("📋", "Lost & Found Receipt", "届出控え", "Report Issue"),
+    "resolving-misunderstanding": ("🕊️", "Harmony Seal", "和解の印", "Resolve"),
+}
+
+
+def get_travel_journal(db: Session, user_id: Any) -> dict[str, Any]:
+    """Build the learner's Travel Journal, Collectible Souvenirs, and Recurring Cast from real DB records."""
+    ensure_immersion_scenarios_seeded(db)
+    scenarios = db.scalars(
+        select(ImmersionScenario).order_by(ImmersionScenario.sort_order.asc())
+    ).all()
+    prog_by_sid = {
+        p.scenario_id: p
+        for p in db.scalars(
+            select(ImmersionScenarioProgress).where(ImmersionScenarioProgress.user_id == user_id)
+        ).all()
+    }
+    enc_rows = db.scalars(
+        select(ImmersionEncounteredVocab)
+        .where(ImmersionEncounteredVocab.user_id == user_id)
+        .order_by(ImmersionEncounteredVocab.last_seen_at.desc())
+        .limit(80)
+    ).all()
+
+    souvenirs: list[dict[str, Any]] = []
+    phrases_learned: list[dict[str, Any]] = []
+    characters: list[dict[str, Any]] = []
+
+    for sc in scenarios:
+        prog = prog_by_sid.get(sc.id)
+        done = bool(prog and prog.is_completed)
+        mastered = bool(prog and prog.is_mastered)
+        icon, s_title, s_jp, m_type = SOUVENIR_META.get(
+            sc.slug, ("🌸", f"{sc.location_tag} Stamp", sc.jp_title, "Conversation")
+        )
+        souvenirs.append(
+            {
+                "scenario_slug": sc.slug,
+                "title": s_title,
+                "jp_title": s_jp,
+                "location_tag": sc.location_tag,
+                "stamp_icon": icon,
+                "mission_type": m_type,
+                "unlocked": done,
+                "mastered": mastered,
+                "best_score": prog.best_score if prog else 0,
+                "last_played_at": (
+                    prog.last_played_at.isoformat() if prog and prog.last_played_at else None
+                ),
+            }
+        )
+
+        # Pull real useful phrases strictly from completed missions
+        if done:
+            for st in (sc.stages or [])[:3]:
+                model_ans = str(st.get("model_answer") or "").strip()
+                if model_ans:
+                    en_meaning = ""
+                    for opt in st.get("options") or []:
+                        if str(opt.get("jp") or "").strip() == model_ans:
+                            en_meaning = str(opt.get("en") or "")
+                            break
+                    if not en_meaning:
+                        en_meaning = str(st.get("hint") or st.get("title") or "")
+                    phrases_learned.append(
+                        {
+                            "scenario_slug": sc.slug,
+                            "location_tag": sc.location_tag,
+                            "japanese": model_ans,
+                            "meaning": en_meaning,
+                            "stage_title": str(st.get("title") or ""),
+                        }
+                    )
+
+        rel = "trusted" if mastered else ("met" if done else "new")
+        characters.append(
+            {
+                "character_name": sc.character_name,
+                "character_jp_name": sc.character_jp_name,
+                "character_role": sc.character_role,
+                "character_personality": sc.character_personality,
+                "location_tag": sc.location_tag,
+                "scenario_slug": sc.slug,
+                "relationship": rel,
+                "missions_completed": 1 if done else 0,
+                "missions_total": 1,
+            }
+        )
+
+    visited_count = sum(1 for s in souvenirs if s["unlocked"])
+    return {
+        "locations_visited_count": visited_count,
+        "total_locations": len(souvenirs),
+        "souvenirs_unlocked_count": visited_count,
+        "souvenirs": souvenirs,
+        "phrases_learned": phrases_learned[:30],
+        "vocab_discovered": [
+            {
+                "word": r.word,
+                "reading": r.reading,
+                "meaning": r.meaning,
+                "saved_to_srs": r.saved_to_srs,
+                "encounter_count": r.encounter_count,
+            }
+            for r in enc_rows
+        ],
+        "characters": characters,
+    }

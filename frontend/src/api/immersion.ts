@@ -216,8 +216,63 @@ export interface ImmersionVocabSaveResponse {
   vocab_item_id: number | null;
 }
 
+export interface TravelSouvenir {
+  scenario_slug: string;
+  title: string;
+  jp_title: string;
+  location_tag: string;
+  stamp_icon: string;
+  mission_type: string;
+  unlocked: boolean;
+  mastered: boolean;
+  best_score: number;
+  last_played_at: string | null;
+}
+
+export interface TravelPhrase {
+  scenario_slug: string;
+  location_tag: string;
+  japanese: string;
+  meaning: string;
+  stage_title: string;
+}
+
+export interface TravelCharacter {
+  character_name: string;
+  character_jp_name: string;
+  character_role: string;
+  character_personality: string;
+  location_tag: string;
+  scenario_slug: string;
+  relationship: "new" | "met" | "trusted";
+  missions_completed: number;
+  missions_total: number;
+}
+
+export interface TravelVocabDiscovered {
+  word: string;
+  reading: string;
+  meaning: string;
+  saved_to_srs: boolean;
+  encounter_count: number;
+}
+
+export interface TravelJournalResponse {
+  locations_visited_count: number;
+  total_locations: number;
+  souvenirs_unlocked_count: number;
+  souvenirs: TravelSouvenir[];
+  phrases_learned: TravelPhrase[];
+  vocab_discovered: TravelVocabDiscovered[];
+  characters: TravelCharacter[];
+}
+
 export function getImmersionOverview(): Promise<ImmersionOverviewResponse> {
   return apiRequest<ImmersionOverviewResponse>("/immersion/overview");
+}
+
+export function getTravelJournal(): Promise<TravelJournalResponse> {
+  return apiRequest<TravelJournalResponse>("/immersion/journal");
 }
 
 export function startImmersionScenario(

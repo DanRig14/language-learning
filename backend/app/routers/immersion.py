@@ -17,10 +17,12 @@ from app.schemas.immersion import (
     ImmersionStartRequest,
     ImmersionVocabSaveRequest,
     ImmersionVocabSaveResponse,
+    TravelJournalResponse,
 )
 from app.services.immersion import (
     get_immersion_attempt,
     get_immersion_overview,
+    get_travel_journal,
     respond_to_immersion_stage,
     save_immersion_vocab_to_srs,
     start_immersion_attempt,
@@ -37,6 +39,15 @@ def immersion_overview(
 ) -> ImmersionOverviewResponse:
     """Return Immersion World categories, scenarios, and learner progression stats."""
     return get_immersion_overview(db, current_user.id)
+
+
+@router.get("/journal", response_model=TravelJournalResponse)
+def immersion_travel_journal(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TravelJournalResponse:
+    """Return Travel Journal, collectible souvenirs, recurring cast, discovered vocab & phrases."""
+    return get_travel_journal(db, current_user.id)
 
 
 @router.post(

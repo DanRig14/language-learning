@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getImmersionOverview,
+  getTravelJournal,
+  saveImmersionVocab,
   startImmersionScenario,
   type ImmersionMode,
   type ImmersionOverviewResponse,
+  type TravelJournalResponse,
 } from "../api/immersion";
 import { AppShell } from "../components/ui/AppShell";
+import { playTulumiJapanese } from "../utils/tulumiAudio";
 
 const REGISTER_LABELS: Record<string, string> = {
   polite_desu_masu: "Polite (です・ます)",
@@ -35,12 +39,15 @@ const MODE_INFO: Array<{ id: ImmersionMode; title: string; desc: string }> = [
 
 export function ImmersionWorldPage() {
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<"missions" | "journal" | "characters">("missions");
   const [overview, setOverview] = useState<ImmersionOverviewResponse | null>(null);
+  const [journal, setJournal] = useState<TravelJournalResponse | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedLevel, setSelectedLevel] = useState<number | "all">("all");
   const [selectedMode, setSelectedMode] = useState<ImmersionMode>("guided");
   const [loading, setLoading] = useState(true);
   const [launchingSlug, setLaunchingSlug] = useState<string | null>(null);
+  const [savingWord, setSavingWord] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,8 +56,14 @@ export function ImmersionWorldPage() {
       setLoading(true);
       setError(null);
       try {
-        const res = await getImmersionOverview();
-        if (!cancelled) setOverview(res);
+        const [res, jr] = await Promise.all([
+          getImmersionOverview(),
+          getTravelJournal(),
+        ]);
+        if (!cancelled) {
+          setOverview(res);
+          setJournal(jr);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load Immersion World");
@@ -64,6 +77,25 @@ export function ImmersionWorldPage() {
       cancelled = true;
     };
   }, []);
+
+  async function handleSaveVocab(word: string, reading: string, meaning: string) {
+    setSavingWord(word);
+    try {
+      await saveImmersionVocab({ word, reading, meaning });
+      setJournal((prev) =>
+        prev
+          ? {
+              ...prev,
+              vocab_discovered: prev.vocab_discovered.map((v) =>
+                v.word === word ? { ...v, saved_to_srs: true } : v
+              ),
+            }
+          : prev
+      );
+    } finally {
+      setSavingWord(null);
+    }
+  }
 
   const filteredScenarios = useMemo(() => {
     if (!overview) return [];
@@ -214,7 +246,259 @@ export function ImmersionWorldPage() {
           );
         })()}
 
-        {/* Mode Selector & Category/JLPT Filters */}
+        {/* Section Tabs: Missions · Travel Journal · Characters */}
+        <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-warmgray bg-linen p-1.5 shadow-subtle">
+          <button
+            type="button"
+            onClick={() => setActiveTab("missions")}
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              activeTab === "missions"
+                ? "bg-dusty text-ink-heading shadow-sm ring-1 ring-slatejp/30"
+                : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
+            }`}
+          >
+            Explore Missions ({overview?.scenarios.length ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("journal")}
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              activeTab === "journal"
+                ? "bg-champagne-soft text-ink-heading shadow-sm ring-1 ring-champagne-border"
+                : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
+            }`}
+          >
+            Travel Journal ({journal?.souvenirs_unlocked_count ?? 0}/{journal?.total_locations ?? 14})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("characters")}
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              activeTab === "characters"
+                ? "bg-sage text-sage-deep shadow-sm ring-1 ring-sage-border"
+                : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
+            }`}
+          >
+            Japan Cast ({journal?.characters.length ?? 0})
+          </button>
+        </div>
+
+        {/* ===================== TAB 2: TRAVEL JOURNAL & SOUVENIRS ===================== */}
+        {activeTab === "journal" && journal && (
+          <div className="space-y-6">
+            <section className="rounded-3xl border border-champagne-border bg-ivory p-5 shadow-layered">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-extrabold text-ink-heading">
+                    Collectible Destination Souvenirs &amp; Stamps
+                  </h2>
+                  <p className="text-xs text-ink-secondary">
+                    Earn a unique stamp for every real-world Japan mission you complete. Tap any stamp to visit or replay.
+                  </p>
+                </div>
+                <span className="rounded-full border border-champagne-border bg-champagne-soft px-3 py-1 text-xs font-extrabold text-ink-heading">
+                  {journal.souvenirs_unlocked_count} / {journal.total_locations} collected
+                </span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {journal.souvenirs.map((s) => (
+                  <button
+                    key={s.scenario_slug}
+                    type="button"
+                    disabled={launchingSlug !== null}
+                    onClick={() => void handleEnterScenario(s.scenario_slug)}
+                    className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${
+                      s.mastered
+                        ? "border-sage-border bg-sage/45 hover:bg-sage/65"
+                        : s.unlocked
+                        ? "border-champagne-border bg-champagne-soft/65 hover:bg-champagne-soft"
+                        : "border-warmgray bg-cream opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between">
+                      <span className={`text-2xl ${s.unlocked ? "" : "grayscale"}`}>
+                        {s.stamp_icon}
+                      </span>
+                      <span className="rounded-md border border-warmgray bg-ivory px-1.5 py-0.5 text-[10px] font-extrabold text-ink-label">
+                        {s.mission_type}
+                      </span>
+                    </div>
+                    <div className="mt-2 text-xs font-extrabold text-ink-heading">
+                      {s.title}
+                    </div>
+                    <div className="font-jp text-[10px] font-bold text-ink-secondary">
+                      {s.jp_title} · {s.location_tag}
+                    </div>
+                    <div className="mt-2 text-[10px] font-bold text-ink-muted">
+                      {s.mastered
+                        ? `Mastered · Best ${s.best_score}%`
+                        : s.unlocked
+                        ? `Collected · Best ${s.best_score}%`
+                        : "Not visited yet →"}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Learned Phrases from Completed Missions */}
+            <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
+              <h2 className="text-base font-extrabold text-ink-heading">
+                Useful Phrases Learned
+              </h2>
+              <p className="text-xs text-ink-secondary">
+                Practical expressions earned from missions you have completed. Tap Listen to review aloud.
+              </p>
+              {journal.phrases_learned.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-warmgray bg-cream p-4 text-xs text-ink-secondary">
+                  Complete your first mission to start filling your Travel Journal with real-world phrases!
+                </p>
+              ) : (
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {journal.phrases_learned.map((ph, i) => (
+                    <div
+                      key={`${ph.scenario_slug}-${i}`}
+                      className="flex items-start justify-between gap-2 rounded-2xl border border-warmgray bg-cream p-3.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-jp text-sm font-extrabold text-ink-heading">
+                          {ph.japanese}
+                        </div>
+                        <div className="mt-0.5 text-xs text-ink-secondary">{ph.meaning}</div>
+                        <div className="mt-1 text-[10px] font-bold text-ink-muted">
+                          {ph.location_tag} · {ph.stage_title}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void playTulumiJapanese({ text: ph.japanese, reading: ph.japanese })}
+                        className="shrink-0 rounded-xl border border-bluejp-soft bg-ivory px-2.5 py-1.5 text-xs font-extrabold text-ink-heading hover:bg-bluejp-pale"
+                        aria-label={`Play phrase ${ph.japanese}`}
+                      >
+                        🔊
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Discovered Vocabulary */}
+            <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered">
+              <h2 className="text-base font-extrabold text-ink-heading">
+                Vocabulary Discovered ({journal.vocab_discovered.length})
+              </h2>
+              {journal.vocab_discovered.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-warmgray bg-cream p-4 text-xs text-ink-secondary">
+                  Inspect words inside any mission to save them here and into your SRS deck.
+                </p>
+              ) : (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {journal.vocab_discovered.map((v) => (
+                    <div
+                      key={v.word}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-warmgray bg-cream px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-jp text-sm font-extrabold text-ink-heading">
+                          {v.word}{" "}
+                          {v.reading && v.reading !== v.word && (
+                            <span className="text-xs font-bold text-ink-muted">
+                              ({v.reading})
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-xs text-ink-secondary">{v.meaning}</div>
+                      </div>
+                      {v.saved_to_srs ? (
+                        <span className="shrink-0 rounded-lg border border-sage-border bg-sage px-2 py-0.5 text-[10px] font-extrabold text-sage-deep">
+                          In SRS
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={savingWord === v.word}
+                          onClick={() => void handleSaveVocab(v.word, v.reading, v.meaning)}
+                          className="shrink-0 rounded-lg border border-slatejp bg-bluejp-pale px-2.5 py-1 text-[10px] font-extrabold text-ink-heading hover:bg-dusty"
+                        >
+                          {savingWord === v.word ? "Saving…" : "+ Save"}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* ===================== TAB 3: RECURRING JAPAN CAST ===================== */}
+        {activeTab === "characters" && journal && (
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {journal.characters.map((ch) => (
+              <div
+                key={`${ch.scenario_slug}-${ch.character_name}`}
+                className="flex flex-col justify-between rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-bluejp-soft bg-bluejp-pale font-jp text-lg font-extrabold text-ink-heading">
+                        {ch.character_jp_name.slice(0, 1)}
+                      </span>
+                      <div>
+                        <div className="text-sm font-extrabold text-ink-heading">
+                          {ch.character_name}
+                        </div>
+                        <div className="font-jp text-[11px] font-bold text-ink-secondary">
+                          {ch.character_jp_name} · {ch.character_role}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
+                        ch.relationship === "trusted"
+                          ? "border-sage-border bg-sage text-sage-deep"
+                          : ch.relationship === "met"
+                          ? "border-champagne-border bg-champagne-soft text-ink-heading"
+                          : "border-warmgray bg-cream text-ink-muted"
+                      }`}
+                    >
+                      {ch.relationship === "trusted"
+                        ? "Trusted"
+                        : ch.relationship === "met"
+                        ? "Met"
+                        : "New"}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
+                    {ch.character_personality}
+                  </p>
+                  <p className="mt-2 text-[11px] font-bold text-ink-muted">
+                    Found at: {ch.location_tag}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={launchingSlug !== null}
+                  onClick={() => void handleEnterScenario(ch.scenario_slug)}
+                  className="mt-4 w-full rounded-xl border border-slatejp bg-bluejp-pale px-4 py-2 text-xs font-extrabold text-ink-heading hover:bg-dusty"
+                >
+                  {launchingSlug === ch.scenario_slug
+                    ? "Opening…"
+                    : ch.relationship === "new"
+                    ? `Meet ${ch.character_name} →`
+                    : `Talk Again →`}
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Mode Selector & Category/JLPT Filters (Explore Missions tab) */}
+        {activeTab === "missions" && (
+        <>
         <section className="rounded-3xl border border-warmgray bg-ivory p-5 shadow-layered space-y-4">
           <div className="grid gap-3 md:grid-cols-3">
             {MODE_INFO.map((m) => {
@@ -378,6 +662,8 @@ export function ImmersionWorldPage() {
               </article>
             ))}
           </section>
+        )}
+        </>
         )}
       </div>
     </AppShell>

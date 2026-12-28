@@ -211,3 +211,54 @@ class ImmersionVocabSaveResponse(BaseModel):
     saved_to_srs: bool
     already_existed_in_srs: bool
     vocab_item_id: int | None = None
+
+
+class TravelSouvenirOut(BaseModel):
+    scenario_slug: str
+    title: str
+    jp_title: str
+    location_tag: str
+    stamp_icon: str
+    mission_type: str
+    unlocked: bool
+    mastered: bool
+    best_score: int
+    last_played_at: str | None = None
+
+
+class TravelPhraseOut(BaseModel):
+    scenario_slug: str
+    location_tag: str
+    japanese: str
+    meaning: str
+    stage_title: str
+
+
+class TravelCharacterOut(BaseModel):
+    character_name: str
+    character_jp_name: str
+    character_role: str
+    character_personality: str
+    location_tag: str
+    scenario_slug: str
+    relationship: str  # new | met | trusted
+    missions_completed: int
+    missions_total: int
+
+
+class TravelVocabDiscoveredOut(BaseModel):
+    word: str
+    reading: str
+    meaning: str
+    saved_to_srs: bool
+    encounter_count: int
+
+
+class TravelJournalResponse(BaseModel):
+    locations_visited_count: int
+    total_locations: int
+    souvenirs_unlocked_count: int
+    souvenirs: list[TravelSouvenirOut]
+    phrases_learned: list[TravelPhraseOut]
+    vocab_discovered: list[TravelVocabDiscoveredOut]
+    characters: list[TravelCharacterOut]
