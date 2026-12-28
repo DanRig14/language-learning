@@ -5,6 +5,7 @@ import { Button, Card } from "../components/ui/Primitives";
 import { ThemeSwitcher } from "../components/ui/ThemeSwitcher";
 import { CheckIcon } from "../components/ui/TulumiIcons";
 import { useAuth } from "../context/AuthContext";
+import { APP_VERSION } from "../version";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -184,6 +185,13 @@ export function LoginPage() {
             </p>
           </div>
         </Card>
+      </div>
+
+      <div
+        style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        className="fixed right-3.5 z-10 select-none text-[11px] font-bold tracking-wide text-ink-muted"
+      >
+        {APP_VERSION}
       </div>
     </div>
   );
