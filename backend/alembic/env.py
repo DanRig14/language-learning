@@ -45,6 +45,7 @@ from app.models.notifications import (  # noqa: F401
     NotificationDeliveryLog,
     NotificationPreference,
     PushSubscription,
+    SavedNotificationPhrase,
 )
 from app.models.speaking import SpeakingScenarioProgress, SpeakingSessionLog  # noqa: F401
 from app.models.writing import WritingJournalEntry, WritingPracticeLog  # noqa: F401

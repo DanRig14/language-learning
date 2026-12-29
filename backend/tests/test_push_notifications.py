@@ -230,7 +230,7 @@ def test_scheduler_timezone_dedupe_goal_streak_and_review_eligibility(client):
     headers, uid_str = _auth(client, "sched_user", "sched_user@example.com")
     uid = UUID(uid_str)
 
-    # Subscribe user & configure America/New_York at 19:00 local (00:00 UTC next day in winter EST)
+    # Subscribe user & configure America/New_York with 4 daily slots (final slot = 19:15–20:00 EST)
     client.post(
         "/api/v1/notifications/subscriptions",
         headers=headers,
@@ -242,29 +242,29 @@ def test_scheduler_timezone_dedupe_goal_streak_and_review_eligibility(client):
         json={
             "push_enabled": True,
             "daily_reminder_enabled": True,
-            "daily_reminder_time": "19:00",
             "streak_reminder_enabled": True,
             "review_reminder_enabled": True,
             "goal_reminder_enabled": True,
             "weekly_summary_enabled": False,
             "quiet_hours_enabled": True,
-            "quiet_hours_start": "22:00",
-            "quiet_hours_end": "08:00",
+            "quiet_hours_start": "20:00",
+            "quiet_hours_end": "09:00",
             "timezone": "America/New_York",
-            "max_notifications_per_day": 5,
+            "max_notifications_per_day": 4,
+            "japanese_surprises_enabled": False,
         },
     )
 
     db = TestingSessionLocal()
     try:
-        # 2026-12-29 19:05 EST == 2026-12-30 00:05 UTC
-        now_utc = datetime(2026, 12, 30, 0, 5, tzinfo=timezone.utc)
+        # 2026-12-29 19:20 EST == 2026-12-30 00:20 UTC (inside final study reminder slot)
+        now_utc = datetime(2026, 12, 30, 0, 20, tzinfo=timezone.utc)
         profile = db.get(UserLearningProfile, uid)
         profile.current_streak = 7
-        profile.last_active_date = date(2026, 12, 28)  # yesterday EST -> streak active & at risk
+        profile.last_active_date = date(2026, 12, 28)
         profile.daily_xp_goal = 20
 
-        # Add 1 due kana card so review reminder is eligible
+        # Add 1 due kana card so personalized review reminder is chosen
         kana = db.scalar(select(KanaCharacter).limit(1))
         if kana is None:
             kana = KanaCharacter(
@@ -292,20 +292,18 @@ def test_scheduler_timezone_dedupe_goal_streak_and_review_eligibility(client):
             return PushSendResult(ok=True, status_code=201)
 
         res1 = run_notification_dispatch_cycle(db, now_utc=now_utc, sender=fake_sender)
-        assert res1["notifications_sent"] == 3  # streak + daily + review (no goal since 0 XP today)
-        types_sent = {p["type"] for p in captured}
-        assert types_sent == {"streak", "daily", "review"}
-        assert any("7 day streak" in p["body"] for p in captured)
-        assert any("1 Japanese item" in p["body"] for p in captured)
+        assert res1["notifications_sent"] == 1
+        assert captured[0]["type"] == "review"
+        assert "1 Japanese item" in captured[0]["body"]
 
-        # Running the exact same cycle again sends 0 duplicates (DB idempotency)
+        # Running the exact same slot again sends 0 duplicates (DB idempotency)
         captured.clear()
         res2 = run_notification_dispatch_cycle(db, now_utc=now_utc, sender=fake_sender)
         assert res2["notifications_sent"] == 0
         assert captured == []
 
-        # Mark daily goal completed on the NEXT day -> daily & streak must NOT fire
-        next_day_utc = datetime(2026, 12, 31, 0, 5, tzinfo=timezone.utc)  # Dec 30 19:05 EST
+        # Mark meaningful learning completed on the NEXT day -> study reminder must STOP
+        next_day_utc = datetime(2026, 12, 31, 0, 20, tzinfo=timezone.utc)  # Dec 30 19:20 EST
         db.add(
             DailyActivityLog(
                 user_id=uid,
@@ -314,8 +312,6 @@ def test_scheduler_timezone_dedupe_goal_streak_and_review_eligibility(client):
                 meaningful_activity=True,
             )
         )
-        pref = db.get(NotificationPreference, uid)
-        pref.review_reminder_enabled = False
         db.commit()
 
         res3 = run_notification_dispatch_cycle(db, now_utc=next_day_utc, sender=fake_sender)
