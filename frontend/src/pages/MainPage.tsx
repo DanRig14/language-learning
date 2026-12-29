@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  fetchAssessmentsHistory,
   fetchDailyRoutine,
   fetchEngagementSummary,
   fetchGuidedPath,
   recoverStreak,
+  type AssessmentHistoryResponse,
   type DailyRoutineResponse,
   type EngagementSummary,
   type GuidedPathResponse,
@@ -99,6 +101,7 @@ export function MainPage() {
   const [pathData, setPathData] = useState<GuidedPathResponse | null>(null);
   const [routine, setRoutine] = useState<DailyRoutineResponse | null>(null);
   const [weakAreaCount, setWeakAreaCount] = useState<number>(0);
+  const [assessHistory, setAssessHistory] = useState<AssessmentHistoryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [recovering, setRecovering] = useState(false);
@@ -121,12 +124,16 @@ export function MainPage() {
         fetchGuidedPath(),
         fetchDailyRoutine(),
         fetchMistakes({ status: "needs_review" }),
+        fetchAssessmentsHistory(),
       ]);
       if (results[0].status === "fulfilled") setEngagement(results[0].value);
       if (results[1].status === "fulfilled") setPathData(results[1].value);
       if (results[2].status === "fulfilled") setRoutine(results[2].value);
       if (results[3].status === "fulfilled") {
         setWeakAreaCount(results[3].value.summary.needs_review);
+      }
+      if (results[4].status === "fulfilled") {
+        setAssessHistory(results[4].value);
       }
 
       if (results.every((r) => r.status === "rejected")) {
@@ -524,12 +531,19 @@ export function MainPage() {
                 {pathData?.completed_chapters ?? 0} of {pathData?.total_chapters ?? 12} destinations completed · {overallJourneyPct}% overall
               </p>
             </div>
-            <Link
-              to="/path"
-              className="text-xs font-extrabold text-greenjp-deep hover:underline"
-            >
-              Open Adventure Map →
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {assessHistory && assessHistory.total_attempts > 0 && (
+                <span className="rounded-full border border-greenjp-border bg-greenjp-soft px-2.5 py-0.5 text-[11px] font-extrabold text-greenjp-deep">
+                  Latest exam: {assessHistory.latest_score}% · {assessHistory.unique_passed} passed
+                </span>
+              )}
+              <Link
+                to="/path"
+                className="text-xs font-extrabold text-greenjp-deep hover:underline"
+              >
+                Open Adventure Map →
+              </Link>
+            </div>
           </div>
 
           <div

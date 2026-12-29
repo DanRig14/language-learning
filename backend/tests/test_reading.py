@@ -22,7 +22,7 @@ def test_reading_library_seed_and_filters(client):
     res = client.get("/api/v1/reading/books", headers=headers)
     assert res.status_code == 200
     data = res.json()
-    assert len(data["all_books"]) == 47
+    assert len(data["all_books"]) == 50
     assert len(data["featured"]) >= 4
     assert len(data["recommended"]) >= 1
     assert data["user_target_jlpt"] in (1, 2, 3, 4, 5, 6)

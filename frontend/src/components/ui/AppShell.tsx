@@ -1,6 +1,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { usePwa } from "../../hooks/usePwa";
 import { getRouteAccent, SECTION_ACCENTS } from "../../utils/sectionColors";
 import { TulumiLogo, TulumiMark } from "../brand/TulumiBrand";
 import { ThemeSwitcher } from "./ThemeSwitcher";
@@ -122,6 +123,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const {
+    isOnline,
+    updateAvailable,
+    applyUpdate,
+    isStandalone,
+    bannerDismissed,
+    canPromptInstall,
+    platform,
+    promptInstall,
+    dismissBanner,
+  } = usePwa();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -401,6 +413,83 @@ export function AppShell({ children }: { children: ReactNode }) {
         }`}
       >
         <main className="animate-page-enter mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+          {!isOnline && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-yellowjp-border bg-yellowjp-soft px-4 py-2.5 text-xs font-semibold text-ink-heading"
+            >
+              <span>
+                You&apos;re offline. Lessons, reviews, audio, and progress sync need an internet connection.
+              </span>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-lg border border-yellowjp-border bg-ivory px-2.5 py-1 text-[11px] font-bold text-ink-heading hover:bg-cream"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {updateAvailable && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-greenjp-border bg-greenjp-soft px-4 py-2.5 text-xs font-semibold text-ink-heading"
+            >
+              <span>A newer version of Tulumi is ready.</span>
+              <button
+                type="button"
+                onClick={applyUpdate}
+                className="rounded-lg bg-botanical px-3 py-1 text-[11px] font-extrabold text-botanical-fg hover:bg-botanical-hover"
+              >
+                Reload to update
+              </button>
+            </div>
+          )}
+
+          {isOnline &&
+            !updateAvailable &&
+            !isStandalone &&
+            !bannerDismissed &&
+            (canPromptInstall || platform === "ios-safari") && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-bluejp-soft bg-bluejp-mist px-4 py-2.5 text-xs text-ink-heading">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">Install Tulumi</span>
+                  <span className="text-ink-secondary">
+                    {canPromptInstall
+                      ? "Add Tulumi to your device for an app-like experience."
+                      : "In Safari, tap Share → Add to Home Screen."}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {canPromptInstall ? (
+                    <button
+                      type="button"
+                      onClick={() => void promptInstall()}
+                      className="rounded-lg bg-botanical px-3 py-1 text-[11px] font-extrabold text-botanical-fg hover:bg-botanical-hover"
+                    >
+                      Install
+                    </button>
+                  ) : (
+                    <Link
+                      to="/achievements"
+                      className="rounded-lg border border-bluejp-border bg-ivory px-2.5 py-1 text-[11px] font-bold text-ink-heading hover:bg-bluejp-pale"
+                    >
+                      How to install
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={dismissBanner}
+                    aria-label="Dismiss install tip"
+                    className="rounded-lg px-2 py-1 text-[11px] font-bold text-ink-secondary hover:bg-ivory hover:text-ink-heading"
+                  >
+                    Not now
+                  </button>
+                </div>
+              </div>
+            )}
+
           {children}
         </main>
       </div>

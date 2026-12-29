@@ -26,3 +26,15 @@ services:
         sync: false # Set to your Vercel URL, e.g. https://tulumi.vercel.app
       - key: AUDIO_CACHE_DIR
         value: /tmp/tulumi_audio_library
+      - key: VAPID_PUBLIC_KEY
+        sync: false # Generate once with py_vapid / vapid --gen
+      - key: VAPID_PRIVATE_KEY
+        sync: false # Keep secret; never expose to frontend
+      - key: VAPID_CONTACT_EMAIL
+        sync: false # e.g. mailto:you@example.com
+      - key: PUSH_SCHEDULER_ENABLED
+        value: "true"
+      - key: PUSH_SCHEDULER_INTERVAL_SECONDS
+        value: "300"
+      - key: PUSH_CRON_SECRET
+        generateValue: true # Protects POST /api/v1/notifications/cron/dispatch

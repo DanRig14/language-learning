@@ -17,7 +17,7 @@ from app.models.engagement import DailyActivityLog, LearningPathProgress, XpEven
 from app.models.immersion import ImmersionScenarioProgress
 from app.models.kana import KanaCharacter, KanaSrsCard
 from app.models.listening import ListeningAttemptLog, ListeningLessonProgress
-from app.models.reading import ReadingProgress
+from app.models.reading import ReadingBook, ReadingProgress
 from app.models.speaking import SpeakingScenarioProgress
 from app.models.srs_mistakes import GrammarSrsCard, MistakeEntry
 from app.models.vocab_kanji import KanjiSrsCard, VocabSrsCard
@@ -538,15 +538,56 @@ def _select_activities(
         }
     )
 
-    # 4. Reading comprehension slot (core priority ahead of optional speaking)
+    # 4. Reading comprehension slot — smartly resumes unfinished book or recommends appropriate level
+    recommended_book_slug: str | None = None
+    recommended_book_title = "Short Japanese Reading"
+    recommended_book_desc = "Read a level-appropriate passage with optional furigana and lookup."
+    recommended_book_min = _safe_duration(4, goal_minutes, 0.20)
+    try:
+        prog_rows = list(
+            db.scalars(select(ReadingProgress).where(ReadingProgress.user_id == user_id)).all()
+        )
+        completed_ids = {p.book_id for p in prog_rows if p.completed}
+        in_prog = [p for p in prog_rows if not p.completed and p.percent_completed > 0]
+        readable = list(
+            db.scalars(
+                select(ReadingBook).where(ReadingBook.is_external_only.is_(False))
+            ).all()
+        )
+        by_id = {b.id: b for b in readable}
+        chosen_book = None
+        if in_prog:
+            in_prog.sort(key=lambda p: p.last_read_at, reverse=True)
+            chosen_book = by_id.get(in_prog[0].book_id)
+            if chosen_book:
+                recommended_book_desc = f"Resume where you left off ({in_prog[0].percent_completed}% read)."
+        if chosen_book is None and readable:
+            pref_levels = ("beginner", "n5") if signals["hiragana_learned"] < 46 else ("n5", "n4", "beginner")
+            for diff in pref_levels:
+                matches = [b for b in readable if b.difficulty == diff and b.id not in completed_ids]
+                if matches:
+                    chosen_book = matches[0]
+                    break
+            if chosen_book is None:
+                unread = [b for b in readable if b.id not in completed_ids]
+                chosen_book = unread[0] if unread else readable[0]
+        if chosen_book is not None:
+            recommended_book_slug = chosen_book.slug
+            recommended_book_title = f"Read: {chosen_book.english_title or chosen_book.title}"
+            recommended_book_min = max(2, int(chosen_book.estimated_minutes or 3))
+            if not in_prog:
+                recommended_book_desc = f"{chosen_book.title} ({chosen_book.difficulty.upper()}) — furigana & lookup included."
+    except Exception:
+        pass
+
     reading_item = {
         "key": "read_passage",
         "category": "reading",
-        "title": "Short Japanese Reading",
-        "description": "Read a level-appropriate passage with optional furigana and lookup.",
-        "estimated_minutes": _safe_duration(4, goal_minutes, 0.20),
+        "title": recommended_book_title,
+        "description": recommended_book_desc,
+        "estimated_minutes": recommended_book_min,
         "xp_reward": 8,
-        "route": "/reading",
+        "route": f"/reading/{recommended_book_slug}" if recommended_book_slug else "/reading",
         "action_label": "Read",
         "accent": "pink",
         "completed": signals["reading_today"] > 0,

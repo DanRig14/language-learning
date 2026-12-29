@@ -517,11 +517,23 @@ export interface StageAssessmentQuestion {
   id: string;
   lesson_slug: string;
   lesson_title: string;
+  source_stage?: number;
   question_type: string;
+  skill?: string;
+  difficulty?: string;
   prompt: string;
   reading_hint: string;
   passage: string | null;
   options: string[];
+  tiles?: string[];
+  audio_text?: string | null;
+}
+
+export interface StageAssessmentAttemptSummary {
+  attempt_number: number;
+  score: number;
+  passed: boolean;
+  created_at: string;
 }
 
 export interface StageAssessmentPayload {
@@ -532,31 +544,77 @@ export interface StageAssessmentPayload {
   passing_score: number;
   xp_reward: number;
   completed: boolean;
+  status_label?: "not_started" | "attempted" | "passed";
   best_score: number | null;
+  attempt_count?: number;
+  attempts_history?: StageAssessmentAttemptSummary[];
+  skills_tested?: Array<{ skill: string; label: string; count: number }>;
   questions: StageAssessmentQuestion[];
+}
+
+export interface SkillBreakdownItem {
+  skill: string;
+  label: string;
+  correct: number;
+  total: number;
+  pct: number;
+  route: string;
+  action: string;
 }
 
 export interface StageAssessmentResult {
   stage_number: number;
   stage_title: string;
+  attempt_number?: number;
   score: number;
+  previous_score?: number | null;
+  score_delta?: number | null;
   best_score: number;
   passing_score: number;
   passed: boolean;
   correct_count: number;
   total_questions: number;
   xp_gained: number;
+  skill_breakdown?: SkillBreakdownItem[];
+  strongest_skills?: SkillBreakdownItem[];
+  weakest_skills?: SkillBreakdownItem[];
   weak_lessons: Array<{ slug: string; title: string }>;
+  remediation_links?: Array<{ label: string; route: string }>;
+  attempts_history?: StageAssessmentAttemptSummary[];
   results: Array<{
     id: string;
     lesson_slug: string;
     lesson_title: string;
+    question_type?: string;
+    skill?: string;
     prompt: string;
     user_answer: string;
     correct_answer: string;
     is_correct: boolean;
     explanation: string;
   }>;
+}
+
+export interface AssessmentHistoryItem {
+  id: string;
+  assessment_type: "stage" | "destination";
+  number: number;
+  slug: string;
+  title: string;
+  score: number;
+  passed: boolean;
+  created_at: string;
+}
+
+export interface AssessmentHistoryResponse {
+  total_attempts: number;
+  unique_passed: number;
+  latest_score: number | null;
+  attempts: AssessmentHistoryItem[];
+}
+
+export function fetchAssessmentsHistory(): Promise<AssessmentHistoryResponse> {
+  return apiRequest<AssessmentHistoryResponse>("/path/assessments/history");
 }
 
 export function fetchStageAssessment(

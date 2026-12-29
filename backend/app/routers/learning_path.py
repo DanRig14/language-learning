@@ -13,6 +13,7 @@ from app.data.curriculum_stages import compute_stage_progress
 from app.data.grammar_seeder import seed_grammar_knowledge_base
 from app.data.learning_path_seed import CHALLENGE_BY_SLUG, GUIDED_CHAPTERS, LESSON_BY_SLUG
 from app.services.stage_assessments import (
+    get_all_assessments_history,
     get_stage_assessment_payload,
     grade_stage_assessment,
 )
@@ -350,6 +351,15 @@ def get_guided_learning_path(
 
 class StageAssessmentSubmitRequest(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/assessments/history")
+def get_assessments_history_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return persistent assessment history across all Destination and Stage examinations."""
+    return get_all_assessments_history(db, current_user.id)
 
 
 @router.get("/stages/{stage_number}/assessment")

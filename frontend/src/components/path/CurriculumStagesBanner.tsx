@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { CurriculumStage } from "../../api/engagement";
+import {
+  fetchAssessmentsHistory,
+  type AssessmentHistoryResponse,
+  type CurriculumStage,
+} from "../../api/engagement";
 import { CheckIcon } from "../ui/TulumiIcons";
 import { ProgressBar } from "../ui/Primitives";
 import { StageAssessmentModal } from "./StageAssessmentModal";
@@ -26,7 +30,17 @@ export function CurriculumStagesBanner({
   onJumpToChapter: (chapterNumber: number) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<AssessmentHistoryResponse | null>(null);
   const [assessmentStage, setAssessmentStage] = useState<number | null>(null);
+
+  function loadHistory() {
+    fetchAssessmentsHistory().then(setHistory).catch(() => {});
+  }
+
+  useEffect(() => {
+    loadHistory();
+  }, []);
 
   if (!stages || stages.length === 0) return null;
 
@@ -114,6 +128,15 @@ export function CurriculumStagesBanner({
           >
             Stage {currentStage.stage_number} Check →
           </button>
+          {history && history.total_attempts > 0 && (
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((v) => !v)}
+              className="rounded-xl border border-yellowjp-border bg-yellowjp-soft px-3 py-1.5 text-xs font-extrabold text-yellowjp-text transition hover:border-yellowjp"
+            >
+              History ({history.unique_passed} passed)
+            </button>
+          )}
         </div>
       </div>
 
@@ -170,10 +193,39 @@ export function CurriculumStagesBanner({
         </div>
       )}
 
+      {historyOpen && history && history.attempts.length > 0 && (
+        <div className="mt-4 space-y-2 border-t border-warmgray pt-4">
+          <div className="flex items-center justify-between text-xs font-extrabold text-ink-heading">
+            <span>Recent Assessment History</span>
+            <span className="text-ink-secondary">
+              {history.total_attempts} attempt{history.total_attempts === 1 ? "" : "s"} · {history.unique_passed} passed
+            </span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {history.attempts.slice(0, 6).map((a) => (
+              <div
+                key={a.id}
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                  a.passed
+                    ? "border-greenjp-border bg-greenjp-soft/45"
+                    : "border-yellowjp-border bg-yellowjp-soft/45"
+                }`}
+              >
+                <span className="truncate font-bold text-ink-heading">{a.title}</span>
+                <span className="shrink-0 font-extrabold text-ink-heading">
+                  {a.score}% {a.passed ? "✓" : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {assessmentStage !== null && (
         <StageAssessmentModal
           stageNumber={assessmentStage}
           onClose={() => setAssessmentStage(null)}
+          onCompleted={loadHistory}
         />
       )}
     </section>

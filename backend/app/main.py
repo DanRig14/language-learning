@@ -1,12 +1,16 @@
 """FastAPI application entry point."""
 
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import SessionLocal, engine
 from app.routers.arcade import router as arcade_router
 from app.routers.audio import router as audio_router
 from app.routers.auth import router as auth_router
@@ -20,6 +24,7 @@ from app.routers.kanji import router as kanji_router
 from app.routers.learning_path import router as path_router
 from app.routers.listening import router as listening_router
 from app.routers.mistakes import router as mistakes_router
+from app.routers.notifications import router as notifications_router
 from app.routers.personalized import router as personalized_router
 from app.routers.reading import router as reading_router
 from app.routers.sentences import router as sentences_router
@@ -28,9 +33,53 @@ from app.routers.srs import router as srs_router
 from app.routers.vocab import router as vocab_router
 from app.routers.writing import router as writing_router
 
+from app.services.notification_scheduler import run_notification_dispatch_cycle
+from app.services.web_push import is_vapid_configured
+
+_logger = logging.getLogger(__name__)
+
+
+async def _push_scheduler_loop() -> None:
+    interval = max(60, int(settings.push_scheduler_interval_seconds or 300))
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            def _run_once() -> None:
+                db = SessionLocal()
+                try:
+                    run_notification_dispatch_cycle(db)
+                finally:
+                    db.close()
+
+            await asyncio.to_thread(_run_once)
+        except Exception:
+            _logger.exception("Scheduled push notification dispatch cycle failed")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task: asyncio.Task[None] | None = None
+    if (
+        settings.push_scheduler_enabled
+        and is_vapid_configured()
+        and settings.environment.strip().lower() != "test"
+    ):
+        task = asyncio.create_task(_push_scheduler_loop())
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+
 app = FastAPI(
     title="Tulumi Japanese Learning API",
-    version="1.15.14",
+    version="1.15.18",
+    lifespan=lifespan,
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
     openapi_url=None if settings.is_production else "/openapi.json",
@@ -79,6 +128,7 @@ app.include_router(speaking_router, prefix="/api/v1")
 app.include_router(writing_router, prefix="/api/v1")
 app.include_router(srs_router, prefix="/api/v1")
 app.include_router(mistakes_router, prefix="/api/v1")
+app.include_router(notifications_router, prefix="/api/v1")
 app.include_router(personalized_router, prefix="/api/v1")
 
 

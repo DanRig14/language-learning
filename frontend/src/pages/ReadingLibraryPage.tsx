@@ -50,6 +50,7 @@ const GENRE_OPTIONS: Array<{ value: string; label: string }> = [
 ];
 
 type StatusFilter = "all" | "unread" | "in_progress" | "completed";
+type LengthFilter = "all" | "very_short" | "short" | "medium";
 type SortOption = "default" | "easiest" | "hardest" | "shortest" | "recent";
 
 const DIFFICULTY_RANK: Record<string, number> = {
@@ -207,6 +208,7 @@ export function ReadingLibraryPage() {
   const [selectedDifficulties, setSelectedDifficulties] = useState<string[]>([]);
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [lengthFilter, setLengthFilter] = useState<LengthFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchQuery, setSearchQuery] = useState("");
   const [showStatsPanel, setShowStatsPanel] = useState(false);
@@ -228,6 +230,7 @@ export function ReadingLibraryPage() {
     selectedDifficulties.length > 0 ||
     selectedGenres.length > 0 ||
     statusFilter !== "all" ||
+    lengthFilter !== "all" ||
     sortBy !== "default" ||
     searchQuery.trim().length > 0;
 
@@ -287,6 +290,7 @@ export function ReadingLibraryPage() {
     setSelectedDifficulties([]);
     setSelectedGenres([]);
     setStatusFilter("all");
+    setLengthFilter("all");
     setSortBy("default");
     setSearchQuery("");
   }
@@ -333,6 +337,14 @@ export function ReadingLibraryPage() {
     if (statusFilter !== "all") {
       list = list.filter((b) => getBookStatus(b) === statusFilter);
     }
+    if (lengthFilter !== "all") {
+      list = list.filter((b) => {
+        const mins = b.estimated_minutes || 0;
+        if (lengthFilter === "very_short") return mins <= 2;
+        if (lengthFilter === "short") return mins >= 3 && mins <= 4;
+        return mins >= 5;
+      });
+    }
     if (sortBy === "easiest") {
       list.sort(
         (a, b) =>
@@ -351,7 +363,7 @@ export function ReadingLibraryPage() {
       list.sort((a, b) => b.id - a.id);
     }
     return list;
-  }, [library, statusFilter, sortBy]);
+  }, [library, statusFilter, lengthFilter, sortBy]);
 
   const beginnerBooks = useMemo(() => {
     if (!library) return [];
@@ -601,6 +613,18 @@ export function ReadingLibraryPage() {
             <option value="unread">Unread</option>
             <option value="in_progress">In Progress</option>
             <option value="completed">Completed</option>
+          </select>
+
+          <select
+            aria-label="Filter by reading length"
+            value={lengthFilter}
+            onChange={(e) => setLengthFilter(e.target.value as LengthFilter)}
+            className="rounded-xl border border-bluejp-muted bg-cream px-3 py-2.5 text-xs font-bold text-ink-heading"
+          >
+            <option value="all">All Lengths</option>
+            <option value="very_short">Very Short (≤2m)</option>
+            <option value="short">Short (3–4m)</option>
+            <option value="medium">Medium+ (5m+)</option>
           </select>
 
           <select

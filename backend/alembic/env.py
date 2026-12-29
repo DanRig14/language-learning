@@ -41,6 +41,11 @@ from app.models.jlpt import (  # noqa: F401
 )
 from app.models.kana import KanaCharacter, KanaReviewLog, KanaSrsCard  # noqa: F401
 from app.models.listening import ListeningAttemptLog, ListeningLessonProgress  # noqa: F401
+from app.models.notifications import (  # noqa: F401
+    NotificationDeliveryLog,
+    NotificationPreference,
+    PushSubscription,
+)
 from app.models.speaking import SpeakingScenarioProgress, SpeakingSessionLog  # noqa: F401
 from app.models.writing import WritingJournalEntry, WritingPracticeLog  # noqa: F401
 from app.models.reading import (  # noqa: F401

@@ -9,6 +9,8 @@ import {
   type PersonalStatsResponse,
 } from "../api/engagement";
 import { TulumiGardenCard } from "../components/brand/TulumiGardenCard";
+import { InstallAppCard } from "../components/settings/InstallAppCard";
+import { NotificationSettingsCard } from "../components/settings/NotificationSettingsCard";
 import { RealWorldSkillsPanel } from "../components/dashboard/RealWorldSkillsPanel";
 import { fetchGrammarPoints } from "../api/grammar";
 import { VocabDisplayToggle } from "../components/VocabDisplayToggle";
@@ -352,6 +354,14 @@ export function AchievementsPage() {
               </div>
             </Card>
           )}
+
+          {/* PWA Installation & App Updates */}
+          <InstallAppCard />
+
+          {/* Web Push Notification Settings */}
+          <div id="notifications" className="scroll-mt-20">
+            <NotificationSettingsCard />
+          </div>
 
           {/* XP Breakdown */}
           {stats.xp_by_source.length > 0 && (

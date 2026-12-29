@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     audio_cache_dir: str | None = None
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_contact_email: str = "mailto:notifications@tulumi.app"
+    push_scheduler_enabled: bool = True
+    push_scheduler_interval_seconds: int = 300
+    push_cron_secret: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

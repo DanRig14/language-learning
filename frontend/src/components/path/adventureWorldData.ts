@@ -166,8 +166,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
   },
   10: {
     chapterNumber: 10,
-    name: "Timber Highlands",
-    jpRegion: "杉の高原",
+    name: "Expression Highlands",
+    jpRegion: "表現の高原",
     biome: "highlands",
     worldX: 255,
     worldY: 235,
@@ -179,8 +179,8 @@ export const WORLD_DESTINATIONS: Record<number, WorldDestinationMeta> = {
   },
   11: {
     chapterNumber: 11,
-    name: "Clover River",
-    jpRegion: "四つ葉川",
+    name: "Nuance River",
+    jpRegion: "ニュアンス川",
     biome: "river",
     worldX: 695,
     worldY: 215,

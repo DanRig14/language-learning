@@ -161,8 +161,8 @@ export const ISLAND_THEMES: Record<number, IslandTheme> = {
   },
   10: {
     chapterNumber: 10,
-    islandName: "Timber Highlands",
-    jpRegion: "杉の高原",
+    islandName: "Expression Highlands",
+    jpRegion: "表現の高原",
     landmark: "Cedar Shrine & Onsen",
     rewardBadge: "Highland Artisan Crest",
     terrainBg: "from-[#E6EFE9] via-[#F4F3EC] to-[#DCE6E1] dark:from-[#1C2A25] dark:via-[#202A36] dark:to-[#1B2624]",
@@ -176,8 +176,8 @@ export const ISLAND_THEMES: Record<number, IslandTheme> = {
   },
   11: {
     chapterNumber: 11,
-    islandName: "Clover River",
-    jpRegion: "四つ葉川",
+    islandName: "Nuance River",
+    jpRegion: "ニュアンス川",
     landmark: "Arched Terracotta Bridge",
     rewardBadge: "River Crossing Crest",
     terrainBg: "from-[#F3EAE6] via-[#F9F6F0] to-[#E2EBF0] dark:from-[#2A2327] dark:via-[#202A36] dark:to-[#1D2733]",

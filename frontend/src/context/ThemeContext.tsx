@@ -44,6 +44,10 @@ function applyThemeToDocument(resolved: ResolvedTheme) {
   root.classList.toggle("dark", resolved === "dark");
   root.dataset.theme = resolved;
   root.style.colorScheme = resolved;
+  const themeColor = resolved === "dark" ? "#171E27" : "#F5F7FA";
+  document
+    .querySelectorAll('meta[name="theme-color"]')
+    .forEach((meta) => meta.setAttribute("content", themeColor));
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

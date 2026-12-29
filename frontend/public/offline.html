@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#F5F7FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171E27" media="(prefers-color-scheme: dark)" />
+    <title>Offline — Tulumi</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <style>
+      :root {
+        --bg: #f5f7fa;
+        --card: #ffffff;
+        --border: #e5e9ef;
+        --ink: #1f2a26;
+        --ink-secondary: #5c6764;
+        --green: #74c989;
+        --green-hover: #60b977;
+        --green-soft: #e8f3ea;
+        --green-border: #aadab6;
+        --green-fg: #1b2e24;
+        --blue-soft: #eaf1fa;
+        --blue-border: #b6cee8;
+        --blue-text: #2a4a70;
+        --pink-soft: #fbecef;
+        --pink-border: #efc2ca;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171e27;
+          --card: #1f2833;
+          --border: #2f3b4a;
+          --ink: #eef2f6;
+          --ink-secondary: #a8b4c2;
+          --green: #74c989;
+          --green-hover: #86d39a;
+          --green-soft: #1f3328;
+          --green-border: #3c6b4d;
+          --green-fg: #16241c;
+          --blue-soft: #213044;
+          --blue-border: #3c5472;
+          --blue-text: #b7d0ec;
+          --pink-soft: #38252b;
+          --pink-border: #633d47;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+        background:
+          radial-gradient(circle at 15% 15%, var(--green-soft), transparent 45%),
+          radial-gradient(circle at 85% 20%, var(--blue-soft), transparent 45%),
+          radial-gradient(circle at 50% 90%, var(--pink-soft), transparent 50%),
+          var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Segoe UI", Roboto, sans-serif;
+        line-height: 1.5;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 28rem;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 1.5rem;
+        padding: 2rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(28, 39, 51, 0.05), 0 12px 28px -14px rgba(28, 39, 51, 0.14);
+      }
+
+      .logo {
+        width: 4.5rem;
+        height: 4.5rem;
+        margin: 0 auto 1rem;
+        display: block;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        background: var(--blue-soft);
+        border: 1px solid var(--blue-border);
+        color: var(--blue-text);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        margin-bottom: 0.75rem;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0 0 1.25rem;
+        font-size: 0.9375rem;
+        color: var(--ink-secondary);
+      }
+
+      .note {
+        text-align: left;
+        background: var(--green-soft);
+        border: 1px solid var(--green-border);
+        border-radius: 1rem;
+        padding: 0.875rem 1rem;
+        margin-bottom: 1.5rem;
+        font-size: 0.8125rem;
+        color: var(--ink);
+      }
+
+      .note strong {
+        display: block;
+        margin-bottom: 0.25rem;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.625rem;
+        justify-content: center;
+      }
+
+      button,
+      a.btn {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 0.875rem;
+        padding: 0.75rem 1.25rem;
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.15s ease, transform 0.1s ease;
+      }
+
+      .btn-primary {
+        background: var(--green);
+        color: var(--green-fg);
+      }
+
+      .btn-primary:hover {
+        background: var(--green-hover);
+      }
+
+      .btn-secondary {
+        background: var(--card);
+        color: var(--ink);
+        border-color: var(--border);
+      }
+
+      .btn-secondary:hover {
+        background: var(--blue-soft);
+      }
+
+      .status {
+        margin-top: 1rem;
+        font-size: 0.75rem;
+        color: var(--ink-secondary);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="18" fill="#FAF8F3" stroke="#6E89A3" stroke-width="2.5" />
+        <path d="M32 54V37" stroke="#4D7A64" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M32 50C24 50 18 45 18 38C24 38 29 42 32 50Z" fill="#CEE1D5" stroke="#4D7A64" stroke-width="2" stroke-linejoin="round" />
+        <path d="M32 50C40 50 46 45 46 38C40 38 35 42 32 50Z" fill="#CEE1D5" stroke="#4D7A64" stroke-width="2" stroke-linejoin="round" />
+        <path d="M32 39C22 38 17 29 19 18C25 20 29 25 32 32C35 25 39 20 45 18C47 29 42 38 32 39Z" fill="#9EB6CC" stroke="#34495E" stroke-width="2.3" stroke-linejoin="round" />
+        <path d="M32 37C27 32 26 22 32 14C38 22 37 32 32 37Z" fill="#EAD2D6" stroke="#34495E" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M32 28V38" stroke="#34495E" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+
+      <div class="badge">You're Offline</div>
+      <h1>Waiting for a connection</h1>
+      <p>
+        Tulumi needs an internet connection to load your lessons, spaced-repetition reviews, audio recordings, and synced progress.
+      </p>
+
+      <div class="note">
+        <strong>Your saved progress is safe</strong>
+        Nothing has been lost or overwritten. Reconnect to Wi-Fi or cellular data and retry to pick up right where you left off.
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-primary" onclick="window.location.reload()">Try Again</button>
+        <a class="btn btn-secondary" href="/">Back to Home</a>
+      </div>
+
+      <div class="status" id="net-status">Checking connection…</div>
+    </main>
+
+    <script>
+      (function () {
+        var el = document.getElementById("net-status");
+        function update() {
+          if (navigator.onLine) {
+            el.textContent = "Back online — tap Try Again to continue.";
+          } else {
+            el.textContent = "No internet connection detected.";
+          }
+        }
+        update();
+        window.addEventListener("online", function () {
+          el.textContent = "Reconnected! Refreshing…";
+          window.setTimeout(function () {
+            window.location.reload();
+          }, 400);
+        });
+        window.addEventListener("offline", update);
+      })();
+    </script>
+  </body>
+</html>

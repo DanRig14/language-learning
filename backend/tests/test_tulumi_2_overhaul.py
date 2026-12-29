@@ -72,11 +72,15 @@ def test_vocab_intelligence_six_dimensions_and_weak_words(client: TestClient) ->
 def test_all_ten_stage_assessments_build_valid_unique_questions() -> None:
     for stage_num in range(1, 11):
         qs = build_stage_questions(stage_num)
-        assert len(qs) >= 5, f"Stage {stage_num} has too few questions: {len(qs)}"
+        min_expected = 10 if stage_num == 1 else 15
+        assert len(qs) >= min_expected, f"Stage {stage_num} has too few questions: {len(qs)}"
         prompts = [q["prompt"] for q in qs]
         assert len(prompts) == len(set(prompts)), f"Duplicate prompts in Stage {stage_num}"
         for q in qs:
-            assert q["correct_answer"] in q["options"]
+            if q["question_type"] == "sentence_order":
+                assert len(q["tiles"]) >= 2
+            else:
+                assert q["correct_answer"] in q["options"]
 
 
 def test_stage_assessment_grading_mistake_capture_and_idempotent_xp(client: TestClient) -> None:  # noqa: F811
@@ -135,7 +139,35 @@ def test_stage_assessment_grading_mistake_capture_and_idempotent_xp(client: Test
     ).json()
     assert fail_res["passed"] is False
     assert fail_res["xp_gained"] == 0
+    assert fail_res["attempt_number"] == 1
+    assert len(fail_res["skill_breakdown"]) >= 1
+    assert len(fail_res["remediation_links"]) >= 1
     assert len(fail_res["weak_lessons"]) >= 1
+
+    # Retake Stage 2 passing -> verify score_delta & persistent history
+    with TestingSessionLocal() as db:
+        u = db.scalar(select(User).where(User.email == "stage_assess@example.com"))
+        assert u is not None
+        s2_truth = {q["id"]: q["correct_answer"] for q in build_stage_questions(2, db=db, user_id=u.id)}
+    retake_res = client.post(
+        "/api/v1/path/stages/2/assessment/submit",
+        json={"answers": s2_truth},
+        headers=headers,
+    ).json()
+    assert retake_res["passed"] is True
+    assert retake_res["attempt_number"] == 2
+    assert retake_res["score_delta"] == 100
+
+    # Global history endpoint returns all 4 attempts across Stages 1 and 2
+    hist = client.get("/api/v1/path/assessments/history", headers=headers).json()
+    assert hist["total_attempts"] == 4
+    assert hist["unique_passed"] == 2
+    assert hist["latest_score"] == 100
+
+    # User isolation: a second user sees 0 attempts
+    other_headers = _register_headers(client, "stage_other@example.com")
+    other_hist = client.get("/api/v1/path/assessments/history", headers=other_headers).json()
+    assert other_hist["total_attempts"] == 0
 
     mistakes = client.get("/api/v1/mistakes", headers=headers).json()
     assert mistakes["summary"]["needs_review"] >= 1

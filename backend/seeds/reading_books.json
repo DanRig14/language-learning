@@ -1,5 +1,480 @@
 [
   {
+    "slug": "tulumi-beg-03-station-signs",
+    "title": "えきの あんない",
+    "english_title": "At the Train Station",
+    "romaji_title": "Eki no Annai",
+    "author": "Tulumi Curriculum",
+    "difficulty": "beginner",
+    "jlpt_level": 6,
+    "genre": "everyday_life",
+    "genres": [
+      "everyday_life",
+      "culture"
+    ],
+    "description": "Read practical train station signs, exits, restrooms, and polite directions.",
+    "estimated_minutes": 2,
+    "word_count": 49,
+    "cover_theme": "dusty",
+    "cover_image_url": null,
+    "source_name": "Tulumi Originals",
+    "source_url": "https://tulumi-learning.vercel.app/reading/tulumi-beg-03-station-signs",
+    "source_id": "tulumi-beg-03",
+    "copyright_notice": "Original educational passage authored for Tulumi.",
+    "license": "CC0 1.0",
+    "is_featured": true,
+    "is_external_only": false,
+    "external_url": null,
+    "audio_url": null,
+    "has_audio": false,
+    "has_furigana": true,
+    "has_translation": true,
+    "vocab_keywords": [
+      "えき",
+      "でんしゃ",
+      "きっぷ",
+      "トイレ",
+      "でぐち"
+    ],
+    "chapters": [
+      {
+        "chapter_index": 0,
+        "title": "Chapter 1",
+        "pages": [
+          {
+            "page_index": 0,
+            "paragraphs": [
+              {
+                "japanese": "ここは 大きな えきです。でんしゃが たくさん きます。",
+                "reading_segments": [
+                  {
+                    "surface": "ここは ",
+                    "reading": null
+                  },
+                  {
+                    "surface": "大",
+                    "reading": "おお"
+                  },
+                  {
+                    "surface": "きな えきです。でんしゃが たくさん きます。",
+                    "reading": null
+                  }
+                ],
+                "english": "This is a big station. Many trains come here.",
+                "romanization": "Koko wa ookina eki desu. Densha ga takusan kimasu.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "ここは 大きな えきです。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "でんしゃが たくさん きます。",
+                    "audio_url": null
+                  }
+                ]
+              },
+              {
+                "japanese": "「すみません、トイレは どこですか。」「みぎの ほうが トイレです。」",
+                "reading_segments": [
+                  {
+                    "surface": "「すみません、トイレは どこですか。」「みぎの ほうが トイレです。」",
+                    "reading": null
+                  }
+                ],
+                "english": "'Excuse me, where is the restroom?' 'The restroom is on the right.'",
+                "romanization": "'Sumimasen, toire wa doko desu ka.' 'Migi no hou ga toire desu.'",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "「すみません、トイレは どこですか。」",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "「みぎの ほうが トイレです。」",
+                    "audio_url": null
+                  }
+                ]
+              },
+              {
+                "japanese": "でぐちは まっすぐです。きっぷを かって、でんしゃに のります。",
+                "reading_segments": [
+                  {
+                    "surface": "でぐちは まっすぐです。きっぷを かって、でんしゃに のります。",
+                    "reading": null
+                  }
+                ],
+                "english": "The exit is straight ahead. I buy a ticket and get on the train.",
+                "romanization": "Deguchi wa massugu desu. Kippu o katte, densha ni norimasu.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "でぐちは まっすぐです。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "きっぷを かって、でんしゃに のります。",
+                    "audio_url": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "quiz": [
+      {
+        "question_type": "detail",
+        "question": "Where is the restroom (トイレ)?",
+        "options": [
+          "On the right (みぎ)",
+          "On the left (ひだり)",
+          "Straight ahead (まっすぐ)",
+          "Outside the station"
+        ],
+        "correct_answer": "On the right (みぎ)",
+        "explanation": "The reply says 「みぎの ほうが トイレです。」 ('On the right side.')."
+      },
+      {
+        "question_type": "vocabulary",
+        "question": "What does 「でぐち」 mean?",
+        "options": [
+          "exit",
+          "ticket",
+          "train",
+          "map"
+        ],
+        "correct_answer": "exit",
+        "explanation": "でぐち (出口) means 'exit'; いりぐち (入口) means 'entrance'."
+      },
+      {
+        "question_type": "sequence",
+        "question": "What does the speaker do before getting on the train?",
+        "options": [
+          "Buys a ticket (きっぷを かって)",
+          "Eats lunch",
+          "Calls a taxi",
+          "Studies kanji"
+        ],
+        "correct_answer": "Buys a ticket (きっぷを かって)",
+        "explanation": "「きっぷを かって、でんしゃに のります。」 uses て-form to show buying the ticket first."
+      }
+    ]
+  },
+  {
+    "slug": "tulumi-beg-02-cafe-menu",
+    "title": "カフェの メニュー",
+    "english_title": "At the Café",
+    "romaji_title": "Kafe no Menyuu",
+    "author": "Tulumi Curriculum",
+    "difficulty": "beginner",
+    "jlpt_level": 6,
+    "genre": "everyday_life",
+    "genres": [
+      "everyday_life"
+    ],
+    "description": "Practice reading katakana drink names, yen prices, and a polite café order.",
+    "estimated_minutes": 2,
+    "word_count": 52,
+    "cover_theme": "champagne",
+    "cover_image_url": null,
+    "source_name": "Tulumi Originals",
+    "source_url": "https://tulumi-learning.vercel.app/reading/tulumi-beg-02-cafe-menu",
+    "source_id": "tulumi-beg-02",
+    "copyright_notice": "Original educational passage authored for Tulumi.",
+    "license": "CC0 1.0",
+    "is_featured": true,
+    "is_external_only": false,
+    "external_url": null,
+    "audio_url": null,
+    "has_audio": false,
+    "has_furigana": true,
+    "has_translation": true,
+    "vocab_keywords": [
+      "コーヒー",
+      "ジュース",
+      "パン",
+      "いくら",
+      "ください"
+    ],
+    "chapters": [
+      {
+        "chapter_index": 0,
+        "title": "Chapter 1",
+        "pages": [
+          {
+            "page_index": 0,
+            "paragraphs": [
+              {
+                "japanese": "カフェに きました。メニューに コーヒーと ジュースと パンが あります。",
+                "reading_segments": [
+                  {
+                    "surface": "カフェに きました。メニューに コーヒーと ジュースと パンが あります。",
+                    "reading": null
+                  }
+                ],
+                "english": "I came to a café. On the menu there is coffee, juice, and bread.",
+                "romanization": "Kafe ni kimashita. Menyuu ni koohii to juusu to pan ga arimasu.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "カフェに きました。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "メニューに コーヒーと ジュースと パンが あります。",
+                    "audio_url": null
+                  }
+                ]
+              },
+              {
+                "japanese": "コーヒーは 400えんです。オレンジジュースは 350えんです。パンは 200えんです。",
+                "reading_segments": [
+                  {
+                    "surface": "コーヒーは 400えんです。オレンジジュースは 350えんです。パンは 200えんです。",
+                    "reading": null
+                  }
+                ],
+                "english": "Coffee is 400 yen. Orange juice is 350 yen. Bread is 200 yen.",
+                "romanization": "Koohii wa yonhyaku-en desu. Orenjijuusu wa sanbyakugojuu-en desu. Pan wa nihyaku-en desu.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "コーヒーは 400えんです。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "オレンジジュースは 350えんです。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "パンは 200えんです。",
+                    "audio_url": null
+                  }
+                ]
+              },
+              {
+                "japanese": "「すみません、コーヒーと パンを ひとつずつ ください。」",
+                "reading_segments": [
+                  {
+                    "surface": "「すみません、コーヒーと パンを ひとつずつ ください。」",
+                    "reading": null
+                  }
+                ],
+                "english": "'Excuse me, one coffee and one bread, please.'",
+                "romanization": "'Sumimasen, koohii to pan o hitotsu-zutsu kudasai.'",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "「すみません、コーヒーと パンを ひとつずつ ください。」",
+                    "audio_url": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "quiz": [
+      {
+        "question_type": "detail",
+        "question": "How much is orange juice (オレンジジュース)?",
+        "options": [
+          "350 yen",
+          "400 yen",
+          "200 yen",
+          "500 yen"
+        ],
+        "correct_answer": "350 yen",
+        "explanation": "The menu lists 「オレンジジュースは 350えんです。」."
+      },
+      {
+        "question_type": "vocabulary",
+        "question": "Which katakana word means 'coffee'?",
+        "options": [
+          "コーヒー",
+          "ジュース",
+          "メニュー",
+          "カフェ"
+        ],
+        "correct_answer": "コーヒー",
+        "explanation": "コーヒー uses the long vowel mark ー twice for 'koohii'."
+      },
+      {
+        "question_type": "detail",
+        "question": "How much is the total order (1 coffee + 1 bread)?",
+        "options": [
+          "600 yen",
+          "550 yen",
+          "750 yen",
+          "400 yen"
+        ],
+        "correct_answer": "600 yen",
+        "explanation": "Coffee (400 yen) + bread (200 yen) = 600 yen."
+      }
+    ]
+  },
+  {
+    "slug": "tulumi-beg-01-morning-greetings",
+    "title": "あさの あいさつ",
+    "english_title": "Morning Greetings",
+    "romaji_title": "Asa no Aisatsu",
+    "author": "Tulumi Curriculum",
+    "difficulty": "beginner",
+    "jlpt_level": 6,
+    "genre": "everyday_life",
+    "genres": [
+      "everyday_life"
+    ],
+    "description": "A gentle kana-only beginner passage teaching morning greetings, names, and polite self-introductions.",
+    "estimated_minutes": 2,
+    "word_count": 46,
+    "cover_theme": "mint",
+    "cover_image_url": null,
+    "source_name": "Tulumi Originals",
+    "source_url": "https://tulumi-learning.vercel.app/reading/tulumi-beg-01-morning-greetings",
+    "source_id": "tulumi-beg-01",
+    "copyright_notice": "Original educational passage authored for Tulumi.",
+    "license": "CC0 1.0",
+    "is_featured": true,
+    "is_external_only": false,
+    "external_url": null,
+    "audio_url": null,
+    "has_audio": false,
+    "has_furigana": true,
+    "has_translation": true,
+    "vocab_keywords": [
+      "おはよう",
+      "わたし",
+      "ともだち",
+      "がくせい",
+      "いってきます"
+    ],
+    "chapters": [
+      {
+        "chapter_index": 0,
+        "title": "Chapter 1",
+        "pages": [
+          {
+            "page_index": 0,
+            "paragraphs": [
+              {
+                "japanese": "おはようございます。わたしは さくらです。がくせいです。",
+                "reading_segments": [
+                  {
+                    "surface": "おはようございます。わたしは さくらです。がくせいです。",
+                    "reading": null
+                  }
+                ],
+                "english": "Good morning. I am Sakura. I am a student.",
+                "romanization": "Ohayou gozaimasu. Watashi wa Sakura desu. Gakusei desu.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "おはようございます。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "わたしは さくらです。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "がくせいです。",
+                    "audio_url": null
+                  }
+                ]
+              },
+              {
+                "japanese": "あさ、ともだちの けんさんに あいました。「けんさん、おはよう！」と いいました。",
+                "reading_segments": [
+                  {
+                    "surface": "あさ、ともだちの けんさんに あいました。「けんさん、おはよう！」と いいました。",
+                    "reading": null
+                  }
+                ],
+                "english": "In the morning, I met my friend Ken. I said, 'Good morning, Ken!'",
+                "romanization": "Asa, tomodachi no Ken-san ni aimashita. 'Ken-san, ohayou!' to iimashita.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "あさ、ともだちの けんさんに あいました。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "「けんさん、おはよう！」と いいました。",
+                    "audio_url": null
+                  }
+                ]
+              },
+              {
+                "japanese": "きょうは いい てんきです。いっしょに がっこうへ いきます。",
+                "reading_segments": [
+                  {
+                    "surface": "きょうは いい てんきです。いっしょに がっこうへ いきます。",
+                    "reading": null
+                  }
+                ],
+                "english": "Today the weather is nice. We go to school together.",
+                "romanization": "Kyou wa ii tenki desu. Issho ni gakkou e ikimasu.",
+                "audio_url": null,
+                "sentences": [
+                  {
+                    "japanese": "きょうは いい てんきです。",
+                    "audio_url": null
+                  },
+                  {
+                    "japanese": "いっしょに がっこうへ いきます。",
+                    "audio_url": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "quiz": [
+      {
+        "question_type": "detail",
+        "question": "Who is the speaker in this passage?",
+        "options": [
+          "Sakura (さくら)",
+          "Ken (けん)",
+          "A teacher (せんせい)",
+          "A shopkeeper"
+        ],
+        "correct_answer": "Sakura (さくら)",
+        "explanation": "The passage opens with 「わたしは さくらです。」 ('I am Sakura.')."
+      },
+      {
+        "question_type": "sentence_meaning",
+        "question": "What does 「きょうは いい てんきです。」 mean?",
+        "options": [
+          "Today the weather is nice.",
+          "Today is Monday.",
+          "Today I am tired.",
+          "Today is rainy."
+        ],
+        "correct_answer": "Today the weather is nice.",
+        "explanation": "きょう = today, いい = good/nice, てんき = weather."
+      },
+      {
+        "question_type": "detail",
+        "question": "Where are Sakura and Ken going together?",
+        "options": [
+          "To school (がっこう)",
+          "To the station (えき)",
+          "To a café (カフェ)",
+          "Home (うち)"
+        ],
+        "correct_answer": "To school (がっこう)",
+        "explanation": "The final sentence says 「いっしょに がっこうへ いきます。」 ('We go to school together.')."
+      }
+    ]
+  },
+  {
     "slug": "hanabira-jlpt_n2_reading_01",
     "title": "侍の末裔",
     "english_title": "The Samurai’s Descendant",

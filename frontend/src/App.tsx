@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { TypographyProvider } from "./context/TypographyContext";
+import { PwaProvider } from "./hooks/usePwa";
 import { AchievementsPage } from "./pages/AchievementsPage";
 import { BookReaderPage } from "./pages/BookReaderPage";
 import { DictionaryPage } from "./pages/DictionaryPage";
@@ -41,6 +42,7 @@ import { WritingStudioPage } from "./pages/WritingStudioPage";
 export function App() {
   return (
     <ThemeProvider>
+      <PwaProvider>
       <AuthProvider>
         <TypographyProvider>
         <BrowserRouter>
@@ -331,7 +333,8 @@ export function App() {
         </ErrorBoundary>
       </BrowserRouter>
         </TypographyProvider>
-    </AuthProvider>
+      </AuthProvider>
+      </PwaProvider>
     </ThemeProvider>
   );
 }
