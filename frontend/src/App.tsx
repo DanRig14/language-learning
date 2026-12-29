@@ -27,6 +27,7 @@ import { ListeningPage } from "./pages/ListeningPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MainPage } from "./pages/MainPage";
 import { PathLessonPage } from "./pages/PathLessonPage";
+import { PhraseDetailPage } from "./pages/PhraseDetailPage";
 import { PracticeArcadePage } from "./pages/PracticeArcadePage";
 import { ReadingLibraryPage } from "./pages/ReadingLibraryPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -309,6 +310,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AchievementsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/phrases/:phraseId"
+            element={
+              <ProtectedRoute>
+                <PhraseDetailPage />
               </ProtectedRoute>
             }
           />

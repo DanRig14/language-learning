@@ -17,6 +17,12 @@ export interface PushSubscriptionOut {
   created_at: string;
 }
 
+export type NotificationLanguageMode =
+  | "auto"
+  | "english"
+  | "japanese_only"
+  | "mixed";
+
 export interface NotificationPreferences {
   push_enabled: boolean;
   daily_reminder_enabled: boolean;
@@ -32,6 +38,15 @@ export interface NotificationPreferences {
   quiet_hours_end: string;
   timezone: string;
   max_notifications_per_day: number;
+  japanese_surprises_enabled: boolean;
+  japanese_only_enabled: boolean;
+  mixed_enabled: boolean;
+  language_mode: NotificationLanguageMode;
+  english_weight: number;
+  mixed_weight: number;
+  japanese_only_weight: number;
+  enabled_categories: string[];
+  hemisphere: "north" | "south";
   active_subscription_count: number;
 }
 
@@ -45,6 +60,54 @@ export interface TestNotificationResponse {
   failed_count: number;
   removed_count: number;
   message: string;
+}
+
+export interface NotificationCategoryMeta {
+  key: string;
+  label: string;
+}
+
+export interface NotificationLibraryMetaResponse {
+  total_messages: number;
+  kana_only_verified: boolean;
+  categories: NotificationCategoryMeta[];
+}
+
+export interface NotificationPreviewOut {
+  kind: "english" | "japanese_only" | "mixed" | "vocabulary" | "learning_reminder";
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  language_mode: string;
+  deep_link: string;
+}
+
+export interface NotificationPhraseDetailOut {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  language_mode: string;
+  japanese: string;
+  hiragana_reading: string;
+  romaji: string;
+  english: string;
+  explanation: string;
+  jlpt_level: string;
+  deep_link: string;
+  audio_text: string;
+  saved: boolean;
+}
+
+export interface LearningCompletionStatusOut {
+  local_date: string;
+  timezone: string;
+  meaningful_learning_completed: boolean;
+  study_reminders_stopped_today: boolean;
+  japanese_surprises_enabled: boolean;
+  notifications_sent_today: number;
+  max_notifications_per_day: number;
 }
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -76,6 +139,40 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
 
 export function fetchPushConfig(): Promise<PushConfigResponse> {
   return apiRequest<PushConfigResponse>("/notifications/config");
+}
+
+export function fetchNotificationLibraryMeta(): Promise<NotificationLibraryMetaResponse> {
+  return apiRequest<NotificationLibraryMetaResponse>("/notifications/library/meta");
+}
+
+export function fetchNotificationPreviews(): Promise<NotificationPreviewOut[]> {
+  return apiRequest<NotificationPreviewOut[]>("/notifications/previews");
+}
+
+export function fetchNotificationPhraseDetail(
+  phraseId: string
+): Promise<NotificationPhraseDetailOut> {
+  return apiRequest<NotificationPhraseDetailOut>(
+    `/notifications/phrases/${encodeURIComponent(phraseId)}`
+  );
+}
+
+export function saveNotificationPhrase(phraseId: string): Promise<{ saved: boolean }> {
+  return apiRequest<{ saved: boolean }>(
+    `/notifications/phrases/${encodeURIComponent(phraseId)}/save`,
+    { method: "POST" }
+  );
+}
+
+export function unsaveNotificationPhrase(phraseId: string): Promise<{ saved: boolean }> {
+  return apiRequest<{ saved: boolean }>(
+    `/notifications/phrases/${encodeURIComponent(phraseId)}/save`,
+    { method: "DELETE" }
+  );
+}
+
+export function fetchLearningCompletionStatus(): Promise<LearningCompletionStatusOut> {
+  return apiRequest<LearningCompletionStatusOut>("/notifications/completion-status");
 }
 
 export function fetchNotificationPreferences(): Promise<NotificationPreferences> {
