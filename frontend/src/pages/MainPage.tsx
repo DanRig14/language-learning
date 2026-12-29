@@ -9,6 +9,7 @@ import {
   type EngagementSummary,
   type GuidedPathResponse,
 } from "../api/engagement";
+import { fetchMistakes } from "../api/phases";
 import { TulumiMascot, type MascotMood } from "../components/brand/TulumiBrand";
 import { DailyRoutineCard } from "../components/dashboard/DailyRoutineCard";
 import { getWorldDestination } from "../components/path/adventureWorldData";
@@ -97,6 +98,7 @@ export function MainPage() {
   const [engagement, setEngagement] = useState<EngagementSummary | null>(null);
   const [pathData, setPathData] = useState<GuidedPathResponse | null>(null);
   const [routine, setRoutine] = useState<DailyRoutineResponse | null>(null);
+  const [weakAreaCount, setWeakAreaCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [recovering, setRecovering] = useState(false);
@@ -118,10 +120,14 @@ export function MainPage() {
         fetchEngagementSummary(),
         fetchGuidedPath(),
         fetchDailyRoutine(),
+        fetchMistakes({ status: "needs_review" }),
       ]);
       if (results[0].status === "fulfilled") setEngagement(results[0].value);
       if (results[1].status === "fulfilled") setPathData(results[1].value);
       if (results[2].status === "fulfilled") setRoutine(results[2].value);
+      if (results[3].status === "fulfilled") {
+        setWeakAreaCount(results[3].value.summary.needs_review);
+      }
 
       if (results.every((r) => r.status === "rejected")) {
         setLoadError("Could not load your study progress right now. Please try again.");
@@ -487,7 +493,27 @@ export function MainPage() {
           </section>
         </div>
 
-        {/* E. LEARNING JOURNEY — 12-DESTINATION PREVIEW */}
+        {/* E. WEAK AREAS ALERT (only displayed when real mistakes need reinforcement) */}
+        {weakAreaCount > 0 && (
+          <Link
+            to="/review"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-coraljp-border bg-coraljp-soft/75 px-5 py-3.5 transition hover:border-coraljp"
+          >
+            <div>
+              <div className="text-sm font-extrabold text-coraljp-text">
+                {weakAreaCount} weak item{weakAreaCount === 1 ? "" : "s"} ready to reinforce
+              </div>
+              <div className="text-xs text-ink-secondary">
+                Collected automatically from missed lessons, reading, listening, and reviews.
+              </div>
+            </div>
+            <span className="shrink-0 text-xs font-extrabold text-coraljp-text">
+              Practice in Review Studio →
+            </span>
+          </Link>
+        )}
+
+        {/* F. LEARNING JOURNEY — 12-DESTINATION PREVIEW */}
         <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>

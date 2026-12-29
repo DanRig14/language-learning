@@ -296,7 +296,7 @@ CHAPTER_10: dict[str, Any] = {
                 match_q("Match each scenario to てくる vs. ていく:", [("Grab coffee & come right back to desk", "コーヒーを　かってきます"), ("It suddenly started snowing!", "ゆきが　ふってきました"), ("Take umbrella with you when leaving", "かさを　もっていきます"), ("Keep studying Japanese in future years", "べんきょうを　つづけていきます")], "てくる vs. ていく directionality."),
             ],
             quiz=[
-                q("fill_blank", "（友人同士で）ちょっと　トイレに　（　）！Wait: ちょっと　じはんきで　おちゃを　（　）ね。(go buy tea and come back)", ["かっていく", "かってくる", "かっておく", "かってある"], "かってくる", "Errands where you return right back to the speaker/place use `〜てくる` (`買ってくるね`)."),
+                q("fill_blank", "（友人同士で）ちょっと　じはんきで　おちゃを　（　）ね。(go buy tea and come back)", ["かっていく", "かってくる", "かっておく", "かってある"], "かってくる", "Errands where you return right back to the speaker/place use `〜てくる` (`買ってくるね`)."),
                 q("fill_blank", "１か月　れんしゅうして、だいぶ　じょうずに　ひけるように　（　）。(progression up to now)", ["なっていきました", "なってきました", "なっておきました", "なってしまいました"], "なってきました", "Changes building up from the past to the present moment take `〜てきました`."),
                 q("fill_blank", "これから　世界は　もっと　べんりに　（　）でしょう。(future ongoing change)", ["なってくる", "なっていく", "なってみる", "なってしまう"], "なっていく", "Future continuous progression uses `〜ていく`."),
                 q("jp_to_en", "You are at a friend's house leaving for a picnic. Your friend says 『サラダは　わたしが　もっていきますよ』. What does that mean?", ["Please bring salad to my house.", "I'll take the salad along (to the picnic).", "I forgot the salad at the picnic.", "I'll come back with salad soon."], "I'll take the salad along (to the picnic).", "Moving AWAY from the current location toward the picnic uses `もっていきます`."),

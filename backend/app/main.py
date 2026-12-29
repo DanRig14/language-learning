@@ -30,7 +30,7 @@ from app.routers.writing import router as writing_router
 
 app = FastAPI(
     title="Tulumi Japanese Learning API",
-    version="1.15.9",
+    version="1.15.14",
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
     openapi_url=None if settings.is_production else "/openapi.json",

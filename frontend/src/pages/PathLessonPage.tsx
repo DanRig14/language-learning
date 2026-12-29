@@ -10,6 +10,7 @@ import {
   type PathLessonExample,
   type PathQuizQuestion,
 } from "../api/engagement";
+import { logMistake } from "../api/phases";
 import { TulumiMark, TulumiMascot } from "../components/brand/TulumiBrand";
 import {
   KanaMnemonicIllustration,
@@ -538,6 +539,32 @@ export function PathLessonPage() {
     setPracticeAnswers(nextPractice);
 
     const shouldAward = isCorrect && !awardedSteps.includes(practiceIndex);
+    if (!isCorrect && detail?.lesson) {
+      const qType = q.question_type || "grammar";
+      const mappedType =
+        qType.includes("kana") || qType.includes("character")
+          ? "kana"
+          : qType.includes("kanji")
+          ? "kanji"
+          : qType.includes("jp_to_en") || qType.includes("en_to_jp")
+          ? "sentence"
+          : "grammar";
+      void logMistake({
+        item_type: mappedType,
+        item_key: `lesson:${detail.lesson.slug}:p${practiceIndex}`,
+        source_item_id: `${detail.lesson.slug}:p${practiceIndex}`,
+        prompt: q.question,
+        japanese: q.reading_hint || q.correct_answer,
+        reading: q.reading_hint || "",
+        expected_answer: q.correct_answer,
+        user_answer: draftPracticeOption,
+        explanation: q.explanation || "",
+        jlpt_level: detail.chapter_number <= 8 ? 5 : 4,
+        category: detail.lesson.slug,
+      }).catch(() => {
+        /* non-blocking: never interrupt lesson flow if logging fails */
+      });
+    }
     await persistProgress(
       stepIdx,
       nextPractice,
@@ -827,9 +854,39 @@ export function PathLessonPage() {
             <Card tone="pale" className="animate-soft-pop space-y-5 p-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <Badge tone="champagne">
-                    Lesson Overview · ~{lesson.estimated_minutes} min · Pass ≥ {lesson.passing_score}%
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="champagne">
+                      Lesson Overview · ~{lesson.estimated_minutes} min · Pass ≥ {lesson.passing_score}%
+                    </Badge>
+                    <Badge
+                      tone={
+                        detail.chapter_number === 1
+                          ? "pink"
+                          : detail.chapter_number === 2
+                          ? "yellow"
+                          : detail.chapter_number === 3
+                          ? "slate"
+                          : detail.chapter_number === 8 || detail.chapter_number === 12
+                          ? "teal"
+                          : "purple"
+                      }
+                    >
+                      {detail.chapter_number === 1
+                        ? "Kana Lesson"
+                        : detail.chapter_number === 2
+                        ? "Vocabulary Lesson"
+                        : detail.chapter_number === 3
+                        ? "Kanji Lesson"
+                        : detail.chapter_number === 8 || detail.chapter_number === 12
+                        ? "Reading Lesson"
+                        : "Grammar Lesson"}
+                    </Badge>
+                    {detail.prerequisite_title && (
+                      <Badge tone="blue">
+                        Builds on: {detail.prerequisite_title}
+                      </Badge>
+                    )}
+                  </div>
                   <h2 className="mt-2 text-2xl font-extrabold text-ink-heading">
                     {lesson.title}
                   </h2>
@@ -1605,6 +1662,21 @@ export function PathLessonPage() {
                       <p className="mt-1 text-ink-secondary">{m.q.explanation}</p>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Link directly to Review Studio when mistakes need reinforcement */}
+              {((lesson.practice ?? []).length > practiceCorrectCount ||
+                missedAssessmentItems.length > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-bluejp-border bg-bluejp-pale/70 p-4">
+                  <div className="text-xs font-semibold text-ink-heading">
+                    Missed questions were saved to your Mistake Notebook so you can reinforce them later.
+                  </div>
+                  <Link to="/review">
+                    <Button variant="outline" size="sm">
+                      Open Review Studio →
+                    </Button>
+                  </Link>
                 </div>
               )}
 

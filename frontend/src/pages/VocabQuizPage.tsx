@@ -121,7 +121,12 @@ export function VocabQuizPage({ mode }: { mode: "learn" | "test" }) {
     if (isCorrect) setCorrectCount((prev) => prev + 1);
 
     if (mode === "learn") {
-      submitVocabReview(currentQuestion.vocab_id, isCorrect).catch(() => {});
+      const practicedSkill = isTypingCard
+        ? "recall"
+        : currentQuestion.direction === "word_to_meaning"
+        ? "recognition"
+        : "meaning";
+      submitVocabReview(currentQuestion.vocab_id, isCorrect, practicedSkill).catch(() => {});
       if (!isCorrect) {
         setQueue((prev) => [...prev, currentQuestion]);
       }

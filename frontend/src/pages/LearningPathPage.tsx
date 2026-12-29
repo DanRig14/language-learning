@@ -11,6 +11,7 @@ import {
 import { TulumiMascot } from "../components/brand/TulumiBrand";
 import { AdventureWorldMap } from "../components/path/AdventureWorldMap";
 import { ChapterGuidePanel } from "../components/path/ChapterGuidePanel";
+import { CurriculumStagesBanner } from "../components/path/CurriculumStagesBanner";
 import { getWorldDestination } from "../components/path/adventureWorldData";
 import { IslandWindingPath } from "../components/path/IslandWindingPath";
 import { IslandArtwork, getIslandTheme } from "../components/path/islandThemes";
@@ -710,6 +711,22 @@ export function LearningPathPage() {
 
       {data && (
         <div className="space-y-6">
+          {data.stages && data.stages.length > 0 && (
+            <CurriculumStagesBanner
+              stages={data.stages}
+              onJumpToChapter={(chNum) => {
+                setSelectedChapterNum(chNum);
+                setExpandedChapters((prev) => ({ ...prev, [chNum]: true }));
+                if (viewMode === "list") {
+                  document
+                    .getElementById(`chapter-island-${chNum}`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                } else {
+                  handleSelectIsland(chNum);
+                }
+              }}
+            />
+          )}
           {viewMode === "map" ? (
             <>
               {/* 1. EXPANSIVE INTERACTIVE ADVENTURE WORLD + TRAVEL GUIDE PANEL */}

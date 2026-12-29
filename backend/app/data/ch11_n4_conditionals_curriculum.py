@@ -182,7 +182,7 @@ CHAPTER_11: dict[str, Any] = {
                 ex("この　セーター、もうすこし　やすかったら　かうのに。", "もうすこし　やすかったら　かうのに。", "If this sweater were a little cheaper, I'd buy it.", "やすい → やすかった + ら", "い-adj + かったら."),
                 ex("しごとが　おわったら、いっしょに　のみに　いきませんか。", "しごとが　おわったら…", "Once work finishes, won't you go grab a drink together?", "おわる → おわった + ら", "Future sequence + polite invitation."),
                 ex("せんせいに　きいたら、すぐ　わかりましたよ。", "せんせいに　きいたら、すぐ　わかりましたよ。", "When I asked the teacher, I understood right away!", "きく → きいた + ら + past", "Past action leading to an immediate outcome."),
-                ex("わからない　ことばが　なかったら、じしょを　つかわなくてもいい？ Wait: わからない　ことばが　あったら、きいてください。", "あったら、きいてください。", "If there are words you don't understand, please ask.", "あったら + ください", "Requests after a condition love たら."),
+                ex("わからない　ことばが　あったら、きいてください。", "わからない　ことばが　あったら、きいてください。", "If there are words you don't understand, please ask.", "あったら + ください", "Requests after a condition love たら."),
                 ex("ひまだったら、ちょっと　てつだってくれない？", "ひまだったら、ちょっと　てつだってくれない？", "If you're free, could you help me out a bit?", "ひま (な-adj) + だったら", "Natural casual favor request."),
                 ex("あ、くすり　のんだら、ねつが　さがってきました。", "くすり　のんだら…", "Oh, once I took the medicine, my fever started going down.", "のむ → のんだ + ら", "Notice voiced だ verbs keep だ (`のんだら`, `よんだら`)!"),
                 ex("きのう　はこを　あけたら、中から　かわいい　ねこが　でてきた。", "はこを　あけたら…", "Yesterday when I opened the box, a cute cat came out from inside!", "あけた + ら + でてきた", "Unplanned discovery (`〜たら…た`) for a one-time past event."),

@@ -62,6 +62,7 @@ from app.schemas.reading import (
     WordLookupResponse,
 )
 from app.services.engagement import get_or_create_profile, record_meaningful_activity
+from app.services.srs_mistakes import record_mistake_outcome
 from app.services.reading_lookup import (
     build_vocab_index,
     lookup_word_details,
@@ -700,6 +701,23 @@ def submit_reading_quiz(
         is_right = user_ans.lower() == expected.lower() if user_ans else False
         if is_right:
             correct_count += 1
+        else:
+            record_mistake_outcome(
+                db,
+                current_user.id,
+                item_type="sentence",
+                item_key=f"reading:{book.slug}:q{idx}",
+                source_item_id=f"{book.slug}:q{idx}",
+                is_correct=False,
+                prompt=q.get("question") or q.get("prompt") or f"Reading comprehension: {book.title}",
+                japanese=book.title,
+                reading="",
+                expected_answer=expected,
+                user_answer=user_ans,
+                explanation=q.get("explanation", ""),
+                jlpt_level=book.jlpt_level if isinstance(book.jlpt_level, int) else 5,
+                category=f"reading-{book.slug}",
+            )
         results.append(
             {
                 "index": idx,

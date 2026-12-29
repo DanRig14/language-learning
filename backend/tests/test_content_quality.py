@@ -53,7 +53,25 @@ def test_content_quality_curriculum_kana_jlpt_and_immersion():
                     assert q["correct_answer"] in q["options"], (
                         f"Quiz answer missing from options in {les['slug']}: {q['question']}"
                     )
-                assert q.get("explanation", "").strip() != ""
+                expl = q.get("explanation", "")
+                assert expl.strip() != ""
+                assert "wait:" not in expl.lower(), (
+                    f"Draft note leaked into quiz explanation in {les['slug']}: {expl}"
+                )
+                assert "wait:" not in q.get("question", "").lower(), (
+                    f"Draft note leaked into quiz question in {les['slug']}: {q.get('question')}"
+                )
+            # Regression: Ch 2-12 examples must never swap English translations into reading
+            if ch["chapter_number"] >= 2:
+                for ex in les.get("examples", []):
+                    assert "wait:" not in ex.get("japanese", "").lower(), (
+                        f"Draft note leaked into example in {les['slug']}: {ex.get('japanese')}"
+                    )
+                    rd = ex.get("reading", "")
+                    if rd:
+                        assert any("\u3040" <= c <= "\u30ff" or "\u4e00" <= c <= "\u9faf" for c in rd), (
+                            f"Non-Japanese reading field in {les['slug']}: jp={ex.get('japanese')!r} rd={rd!r}"
+                        )
     assert total_lessons == 134
 
     # 3. 75 Curated JLPT questions: valid correct_index, unique options, valid N5..N1

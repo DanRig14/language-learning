@@ -29,6 +29,7 @@ export function VocabDeckPage() {
   const [items, setItems] = useState<VocabItemWithProgress[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "new" | "learning" | "due" | "mastered">("all");
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [displayMode, setDisplayMode] = useState<VocabDisplayMode>("kana_first");
@@ -67,6 +68,22 @@ export function VocabDeckPage() {
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }
+
+  const filteredItems = items.filter((item) => {
+    if (statusFilter === "new") return item.repetitions === 0;
+    if (statusFilter === "learning") return item.repetitions > 0 && item.repetitions < 4;
+    if (statusFilter === "due") return item.is_due;
+    if (statusFilter === "mastered") return item.repetitions >= 4;
+    return true;
+  });
+
+  const counts = {
+    all: items.length,
+    new: items.filter((i) => i.repetitions === 0).length,
+    learning: items.filter((i) => i.repetitions > 0 && i.repetitions < 4).length,
+    due: items.filter((i) => i.is_due).length,
+    mastered: items.filter((i) => i.repetitions >= 4).length,
+  };
 
   return (
     <AppShell>
@@ -110,23 +127,68 @@ export function VocabDeckPage() {
         }
       />
 
-      <Card tone="ivory" className="mb-6 flex flex-wrap items-center justify-between gap-3 p-4">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search word, reading, or meaning..."
-          className="w-full max-w-sm rounded-xl border border-bluejp-soft bg-cream px-3.5 py-2 text-sm text-ink focus:border-dusty focus:outline-none"
-        />
-        <VocabDisplayToggle mode={displayMode} onChange={handleModeChange} />
+      <Card tone="ivory" className="mb-6 space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search word, reading, or meaning..."
+            className="w-full max-w-sm rounded-xl border border-bluejp-soft bg-cream px-3.5 py-2 text-sm text-ink focus:border-dusty focus:outline-none"
+          />
+          <VocabDisplayToggle mode={displayMode} onChange={handleModeChange} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-warmgray pt-3" role="tablist" aria-label="Filter vocabulary status">
+          {(
+            [
+              { id: "all", label: "All", tone: "blue" },
+              { id: "new", label: "New", tone: "neutral" },
+              { id: "learning", label: "Learning", tone: "yellow" },
+              { id: "due", label: "Due", tone: "coral" },
+              { id: "mastered", label: "Mastered", tone: "green" },
+            ] as const
+          ).map((f) => {
+            const active = statusFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStatusFilter(f.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                  active
+                    ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep shadow-xs"
+                    : "border-warmgray bg-cream text-ink-secondary hover:border-bluejp-border hover:text-ink-heading"
+                }`}
+              >
+                {f.label} ({counts[f.id]})
+              </button>
+            );
+          })}
+        </div>
       </Card>
 
       {isLoading ? (
         <LoadingState message="Loading vocabulary cards..." />
+      ) : filteredItems.length === 0 ? (
+        <Card tone="ivory" className="p-8 text-center">
+          <p className="text-sm font-bold text-ink-heading">
+            No vocabulary cards match this filter yet.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => setStatusFilter("all")}
+          >
+            Show All Cards
+          </Button>
+        </Card>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-5">
-            {items.map((item) => {
+            {filteredItems.map((item) => {
               const isSelected = selectedIds.includes(item.id);
               const isLearned = item.repetitions > 0;
               const fmt = formatVocabDisplay(

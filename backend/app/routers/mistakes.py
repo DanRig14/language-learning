@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pydantic import BaseModel, Field
+
 from app.core.database import get_db
 from app.models.srs_mistakes import MistakeEntry
 from app.models.user import User
@@ -50,6 +52,53 @@ def _to_item_out(m: MistakeEntry) -> MistakeItemOut:
         last_missed_at=m.last_missed_at,
         last_reviewed_at=m.last_reviewed_at,
     )
+
+
+class LogMistakeRequest(BaseModel):
+    """Record a missed learning item from Guided Path lessons or reading quizzes."""
+
+    item_type: str = Field(..., min_length=1, max_length=24)
+    item_key: str = Field(..., min_length=1, max_length=128)
+    source_item_id: str = Field(..., min_length=1, max_length=128)
+    prompt: str = Field(..., min_length=1, max_length=1000)
+    japanese: str = Field(default="", max_length=500)
+    reading: str = Field(default="", max_length=500)
+    expected_answer: str = Field(..., min_length=1, max_length=500)
+    user_answer: str = Field(default="", max_length=500)
+    explanation: str = Field(default="", max_length=1500)
+    jlpt_level: int | None = None
+    category: str = Field(default="lesson", max_length=64)
+
+
+@router.post("/log", status_code=status.HTTP_200_OK)
+def log_mistake(
+    payload: LogMistakeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Idempotently capture a missed question into the learner's Mistake Notebook (no XP awarded)."""
+    entry = record_mistake_outcome(
+        db,
+        current_user.id,
+        item_type=payload.item_type,
+        item_key=payload.item_key,
+        source_item_id=payload.source_item_id,
+        is_correct=False,
+        prompt=payload.prompt,
+        japanese=payload.japanese,
+        reading=payload.reading,
+        expected_answer=payload.expected_answer,
+        user_answer=payload.user_answer,
+        explanation=payload.explanation,
+        jlpt_level=payload.jlpt_level,
+        category=payload.category,
+    )
+    db.commit()
+    return {
+        "recorded": entry is not None,
+        "item_key": payload.item_key,
+        "status": entry.status if entry else "needs_review",
+    }
 
 
 @router.get("", response_model=MistakeNotebookResponse)

@@ -453,7 +453,7 @@ CHAPTER_9: dict[str, Any] = {
                 match_q("Match the correct form before `んです`:", [("あめ (noun — raining)", "あめなんです"), ("さむい (い-adj)", "さむいんです"), ("たいへん (な-adj)", "たいへんなんです"), ("いそがしかった (past い-adj)", "いそがしかったんです")], "んです connection check."),
             ],
             quiz=[
-                q("fill_blank", "きょうは　しごとが　（　）ので… Wait: きょうは　しごとが　（　）んです。(is free/off — ひま)", ["ひまだ", "ひまな", "ひま", "ひまで"], "ひまな", "Present な-adjectives and nouns require な before んです (`ひまなんです`)."),
+                q("fill_blank", "きょうは　しごとが　（　）んです。(is free/off — ひま)", ["ひまだ", "ひまな", "ひま", "ひまで"], "ひまな", "Present な-adjectives and nouns require な before んです (`ひまなんです`)."),
                 q("fill_blank", "すみません、ちょっと　ききたいことが　（　）、いま　いいですか。", ["あるんですが", "あるなんです", "あったんですが", "ありんですが"], "あるんですが", "Polite lead-in to ask someone a question: `〜があるんですが、いまいいですか`."),
                 q("jp_to_en", "Why does a friend seeing you carry a huge suitcase ask 『どこかへ　いくんですか』 instead of 『いきますか』?", ["Because んですか makes it past tense", "Because んですか connects the question to what they just noticed (the suitcase!)", "Because いきますか is rude to strangers", "Because んですか means 'must go'"], "Because んですか connects the question to what they just noticed (the suitcase!)", "んですか seeks explanation or confirmation about visible context."),
                 q("correct_sentence", "Which sentence has a connection error with んです?", ["あしたは　にちようびなんです。", "きょうは　あついなんです。", "バスが　おくれたんです。", "ここは　べんりじゃないんです。"], "きょうは　あついなんです。", "い-adjectives attach directly (`あついんです`)—NEVER insert な after an い-adjective!"),

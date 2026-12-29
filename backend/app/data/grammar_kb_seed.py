@@ -287,7 +287,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for schedules (九時から五時まで), travel routes (家から駅まで), and ranges.",
         "when_not_to_use": "Do not confuse particle から (from) with clause connector から (because) attached to a predicate.",
         "nuances_and_exceptions": "まで can also mean 'even' when highlighting an extreme limit (子供まで知っている = even children know).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "九時から五時で働きます。", "right": "九時から五時まで働きます。", "why": "Use まで (not で) to mark the end of a time span ('until 5')."},
+            {"wrong": "駅まで行きますから、遅れます。", "right": "遅れますから、駅までタクシーで行きます。", "why": "Do not mix up noun particle から ('from') with clause connector から ('because')."},
+        ],
         "related_slugs": ["kara-node-reasons"],
         "internal_source_refs": [
             {"source": "intensive-japanese", "ref": "Lesson 1.4.4"},
@@ -593,7 +596,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use in everyday polite speech and workplace/service interactions.",
         "when_not_to_use": "Do not use ます inside relative clauses modifying a noun (食べた人 ○ vs 食べました人 ❌).",
         "nuances_and_exceptions": "〜ましょう means 'Let's ~' or 'Shall I ~?'; 〜ませんか is a polite invitation ('Won't you ~?').",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "昨日、映画を見ます。", "right": "昨日、映画を見ました。", "why": "Use past 〜ました for completed events with past time words like 昨日."},
+            {"wrong": "食べました人は田中さんです。", "right": "食べた人は田中さんです。", "why": "Use plain form—never 〜ます/〜ました—inside a clause modifying a noun."},
+        ],
         "related_slugs": ["da-desu-copula", "verb-classes"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.1"},
@@ -625,7 +631,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use か at the end of polite questions, and rising intonation (without か or with の) in casual questions.",
         "when_not_to_use": "Avoid attaching か directly after だ in casual speech (学生だか ❌ → 学生？ ○).",
         "nuances_and_exceptions": "With 何, reading alternates between なに (何ですか/何か) and なん (何時/何の本).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "昨日、誰も会いませんでした。", "right": "昨日、誰にも会いませんでした。", "why": "Keep the verb's required particle (会う takes に) before も."},
+            {"wrong": "何か食べませんでした。", "right": "何も食べませんでした。", "why": "Use Q-word + も + negative for 'nothing/nobody'—not Q-word + か + negative."},
+        ],
         "related_slugs": ["mo-inclusive-particle"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.3"},
@@ -654,7 +663,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use て-form to sequence events, combine descriptions, or connect to helper verbs like ている, てある, ておく, てみる.",
         "when_not_to_use": "Do not put past tense inside the first clause when sequencing with て (食べたて ❌ → 食べて ○).",
         "nuances_and_exceptions": "Te-form can also express a gentle reason when the result is a feeling or state (遅くなってすみません = Sorry for being late).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "朝起きて、ご飯を食べました、学校へ行きました。", "right": "朝起きて、ご飯を食べて、学校へ行きました。", "why": "Only conjugate the final verb for past tense; intermediate verbs stay in て-form."},
+            {"wrong": "大きいで便利です。", "right": "大きくて便利です。", "why": "い-adjectives chain with 〜くて (not 〜で); な-adjectives and nouns use 〜で."},
+        ],
         "related_slugs": ["te-iru-aspect", "te-aru-te-oku"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.4-4.5.1"},
@@ -712,7 +724,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use 〜ておく for preparation or leaving something as-is; use 〜てある to describe a prepared state caused by someone.",
         "when_not_to_use": "Do not pair 〜てある with intransitive verbs like 落ちる or 開く(intransitive)—use 〜ている for those.",
         "nuances_and_exceptions": "In casual speech, 〜ておく contracts to 〜とく (買っておく → 買っとく) and 〜でおく to 〜どく (読んでおく → 読んどく).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "ドアが開いてある。", "right": "ドアが開けてある。 / ドアが開いている。", "why": "〜てある requires a transitive verb (開ける); intransitive 開く takes 〜ている."},
+            {"wrong": "窓を閉めてあります。", "right": "窓が閉めてあります。", "why": "〜てある describes a resulting state, so the object usually takes が instead of を."},
+        ],
         "related_slugs": ["te-iru-aspect", "transitive-intransitive"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.5.3-4.5.4"},
@@ -741,7 +756,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use 〜てしまう for finality or oops-moments; use 〜てみる when tasting, testing, or trying something new.",
         "when_not_to_use": "Don't confuse 〜てみる (try doing) with 〜ようとする (attempt to do).",
         "nuances_and_exceptions": "Casual contractions: 〜てしまう → 〜ちゃう (忘れちゃった), 〜でしまう → 〜じゃう (飲んじゃった).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "このケーキを食べてみます。(meaning 'ate it all by accident')", "right": "このケーキを食べてしまいました。", "why": "〜てみる means 'try doing'; accidental or complete finality uses 〜てしまう."},
+            {"wrong": "日本に行ってみようとしました。", "right": "日本に行ってみました。", "why": "〜てみる tests an experience; 〜ようとする means attempting right before/without necessarily succeeding."},
+        ],
         "related_slugs": ["te-form-chaining"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 5.4"},
@@ -830,7 +848,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for hypothetical conditions, advice (〜ばいい), and general truths.",
         "when_not_to_use": "Avoid using ば with a past factual event ('when I went home yesterday...')—use たら or と.",
         "nuances_and_exceptions": "With stative predicates or different subjects, requests are fine (雨がやめば、出かけましょう).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "昨日、家に着けば電話しました。", "right": "昨日、家に着いたら電話しました。", "why": "Do not use ば for past factual sequences—use たら or と."},
+            {"wrong": "食べれば、行きます。(same subject volition/request)", "right": "食べたら、行きます。", "why": "Action-verb ば clauses generally avoid commands/requests with the same subject; use たら."},
+        ],
         "related_slugs": ["conditional-to", "conditional-tara", "conditional-nara"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.8.3"},
@@ -857,7 +878,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for one-time future events ('when X finishes'), requests ('if X, please do Y'), and unexpected past discoveries.",
         "when_not_to_use": "Do not use たら when both events are already true right now without waiting—use なら.",
         "nuances_and_exceptions": "〜たらいいですか / 〜たらどうですか are very natural ways to ask for or give suggestions.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "日本へ行くたら、京都へ行ってください。", "right": "日本へ行ったら、京都へ行ってください。", "why": "たら attaches to the plain PAST form (行った), not the dictionary form (行く)."},
+            {"wrong": "安いだら買います。", "right": "安かったら買います。", "why": "い-adjectives drop い and add かったら (never だら)."},
+        ],
         "related_slugs": ["conditional-to", "conditional-ba", "conditional-nara"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.8.4"},
@@ -1008,7 +1032,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for asking/granting permission and stating rules.",
         "when_not_to_use": "When refusing politely to a guest/customer, softer phrases like 〜ないほうがいいです or ちょっと… are preferred over blunt 〜てはいけません.",
         "nuances_and_exceptions": "In casual speech, 〜ては contracts to 〜ちゃ (食べちゃだめ) and 〜では to 〜じゃ (飲んじゃだめ).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "ここで写真を撮るもいいですか。", "right": "ここで写真を撮ってもいいですか。", "why": "Permission requires the verb's て-form (撮って + もいい), not the dictionary form."},
+            {"wrong": "ここで食べてません。(meaning 'must not eat')", "right": "ここで食べてはいけません。", "why": "〜ていません means 'is not eating right now', not prohibition ('must not')."},
+        ],
         "related_slugs": ["te-kudasai-requests"],
         "internal_source_refs": [
             {"source": "irodori", "ref": "Starter L10, Elem 1 L13, Elem 2 L10"},
@@ -1157,7 +1184,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use が/けど for neutral contrast or polite lead-ins; use のに when reality clashes with expectation.",
         "when_not_to_use": "Do not follow のに with a command, invitation, or request (雨なのに、行きましょう ❌).",
         "nuances_and_exceptions": "けど at the end of a sentence trails off politely to leave room for the listener.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "雨なのに、傘を持って行ってください。", "right": "雨なので、傘を持って行ってください。", "why": "のに expresses surprise/frustration and cannot precede commands, requests, or invitations."},
+            {"wrong": "静かのに、眠れません。", "right": "静かなのに、眠れません。", "why": "な-adjectives and nouns require な before のに (静かなのに, 雨なのに)."},
+        ],
         "related_slugs": ["kara-node-reasons"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 4.4.3"},
@@ -1188,7 +1218,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for passive descriptions, indirect annoyance/suffering passive, and formal/historical statements.",
         "when_not_to_use": "Do not confuse passive られる with potential られる or honorific られる; check particles and context.",
         "nuances_and_exceptions": "Inanimate subjects in historical/factual passive often use によって for the creator (この絵はピカソによって描かれた).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "先生からほめられました。", "right": "先生にほめられました。", "why": "The agent performing a passive action is normally marked with に (or によって in formal writing)."},
+            {"wrong": "雨を降られました。", "right": "雨に降られました。", "why": "In suffering/adversative passive, the cause takes に (not を)."},
+        ],
         "related_slugs": ["causative-voice", "keigo-sonkeigo"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 5.9.1"},
@@ -1218,7 +1251,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for parental/workplace instructions or, paired with 〜てください / 〜ていただけませんか, to politely ask permission ('Please let me ~').",
         "when_not_to_use": "Avoid double を: if the verb already has an object with を, mark the person with に.",
         "nuances_and_exceptions": "〜させてください ('Please let me do ~') and 〜させていただきます ('Allow me to humbly do ~') are essential in polite Japanese.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "母は私を野菜を食べさせました。", "right": "母は私に野菜を食べさせました。", "why": "Avoid double を: when the verb already takes an object with を, mark the person with に."},
+            {"wrong": "行かさせる", "right": "行かせる", "why": "Godan verbs change /u/ → /a/ + せる (not させる); ichidan verbs use させる."},
+        ],
         "related_slugs": ["passive-voice", "keigo-kenjougo"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 5.9.2"},
@@ -1279,7 +1315,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for your own actions affecting a customer, boss, or teacher.",
         "when_not_to_use": "Do not use Kenjōgo to describe the respected listener's actions.",
         "nuances_and_exceptions": "ございます (polite ある) and でございます (polite です) are extra-polite Teineigo often paired with Keigo.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "先生はもうお帰りいたしますか。", "right": "先生はもうお帰りになりますか。", "why": "Never use humble Kenjōgo (いたす / お〜する) for a respected listener's actions—use honorific Sonkeigo."},
+            {"wrong": "部長、これを拝見してください。", "right": "部長、これをご覧になってください。", "why": "拝見する is humble (for your own looking); asking a superior to look uses ご覧になる."},
+        ],
         "related_slugs": ["keigo-sonkeigo", "giving-receiving-verbs"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 5.10"},
@@ -1308,7 +1347,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use intransitive when focusing on the state or event itself; use transitive when focusing on who did it.",
         "when_not_to_use": "Do not put を before an intransitive verb (ドアを開きます ❌ → ドアが開きます / ドアを開けます ○).",
         "nuances_and_exceptions": "Common pairs: 開く/開ける, 閉まる/閉める, つく/つける, 消える/消す, 始まる/始める, 終わる/終える, 壊れる/壊す.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "ドアを開きます。", "right": "ドアが開きます。 / ドアを開けます。", "why": "Intransitive 開く takes が (the door opens); transitive 開ける takes を (someone opens it)."},
+            {"wrong": "電気がつけました。", "right": "電気がつきました。 / 電気をつけました。", "why": "Match particle and verb type: が + つく (intransitive) vs. を + つける (transitive)."},
+        ],
         "related_slugs": ["te-iru-aspect", "te-aru-te-oku"],
         "internal_source_refs": [
             {"source": "irodori", "ref": "Elem 1 L12"},
@@ -1337,7 +1379,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use ようになる for skill/habit progression; ことになる for schedules/rules decided externally.",
         "when_not_to_use": "Do not attach ようになる to nouns directly—use になる for nouns/adjectives.",
         "nuances_and_exceptions": "〜なくなる is the negative counterpart ('stopped doing / can no longer do').",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "日本へ出張するようになりました。", "right": "日本へ出張することになりました。", "why": "External decisions or schedules use 〜ことになる; gradual habits/skills use 〜ようになる."},
+            {"wrong": "先生にようになる。", "right": "先生になる。", "why": "Use plain になる for nouns and adjectives—〜ようになる is for verbs."},
+        ],
         "related_slugs": ["potential-form"],
         "internal_source_refs": [
             {"source": "irodori", "ref": "Elem 2 L17, Pre-Int L18"},
@@ -1366,7 +1411,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use はずだ for reasoned expectations; に違いない for confident deductions.",
         "when_not_to_use": "Do not use はずだ for uncertain guesses without basis—use かもしれない or だろう.",
         "nuances_and_exceptions": "はずがない means 'there is no way that ~' (strong impossibility).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "明日、雨が降るはずだ。(random guess with no forecast)", "right": "明日、雨が降るかもしれない。", "why": "Use はずだ only when you have a logical reason/evidence; pure guesses use かもしれない."},
+            {"wrong": "田中さんは来ないはずがない。(meaning 'he definitely won't come')", "right": "田中さんは来ないはずだ。", "why": "はずがない negates the claim ('there is no way he won't come' = he will surely come)."},
+        ],
         "related_slugs": ["rashii-mitai-souda"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 5.6"},
@@ -1425,7 +1473,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use when duty, manners, or consequences block an action.",
         "when_not_to_use": "Do not use for physical inability—use potential negative (できない) instead.",
         "nuances_and_exceptions": "〜ないわけにはいかない = 'cannot NOT do ~' → 'must do ~'.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "足が痛いので、走るわけにはいきません。", "right": "足が痛いので、走れません。", "why": "Physical inability uses potential negative (走れない); わけにはいかない is for social/moral constraints."},
+            {"wrong": "約束だから、行かないわけにはない。", "right": "約束だから、行かないわけにはいかない。", "why": "Keep the full fixed expression わけにはいかない."},
+        ],
         "related_slugs": ["beki-da"],
         "internal_source_refs": [
             {"source": "imabi", "ref": "N3 わけ"},
@@ -1451,7 +1502,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for general principles, civic duties, or firm advice.",
         "when_not_to_use": "Avoid saying 〜べきだ directly to a superior's personal decision—use 〜たほうがいいです or softer phrasing.",
         "nuances_and_exceptions": "する accepts both するべき and すべき.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "部長、もっと早く帰るべきですよ。", "right": "部長、もっと早くお帰りになったほうがいいですよ。", "why": "〜べきだ can sound lecturing toward a superior; soften advice with 〜たほうがいいです."},
+            {"wrong": "寝たべきです。", "right": "寝るべきです。", "why": "〜べきだ attaches to the non-past dictionary form (not past 〜た; past advice uses 〜べきだった)."},
+        ],
         "related_slugs": ["wake-niwa-ikanai"],
         "internal_source_refs": [
             {"source": "imabi", "ref": "N3 べき"},
@@ -1481,7 +1535,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Match the compound particle to perspective (にとって), means/variation (によって), or subject matter (について).",
         "when_not_to_use": "Do not use にとって with actions like 勉強する—use にとって with evaluative predicates (大切だ, 難しい, 必要だ).",
         "nuances_and_exceptions": "Before a noun, attach の: 日本にとっての問題, 文化についての本.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "私にとって毎日勉強します。", "right": "私にとって毎日勉強することは大切です。", "why": "にとって pairs with evaluative predicates ('important/hard for me'), not bare actions."},
+            {"wrong": "日本について問題があります。", "right": "日本についての問題があります。", "why": "Add の when linking にとって / について / によって directly before a noun."},
+        ],
         "related_slugs": ["ni-watatte-ni-oujite"],
         "internal_source_refs": [
             {"source": "irodori", "ref": "Elem 2 L8, Pre-Int L15"},
@@ -1510,7 +1567,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use in news, essays, announcements, and formal explanations.",
         "when_not_to_use": "Do not use にわたって for a single point in time.",
         "nuances_and_exceptions": "Use にわたる / に応じた directly before nouns (三日間にわたる会議).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "三時にわたって会議がある。", "right": "三時間にわたって会議がある。", "why": "にわたって requires a duration or wide span (三時間), never a single point in time (三時)."},
+            {"wrong": "目的にわたってプランを選ぶ。", "right": "目的に応じてプランを選ぶ。", "why": "Use に応じて for 'corresponding to / depending on' (not にわたって)."},
+        ],
         "related_slugs": ["ni-totte-ni-yotte"],
         "internal_source_refs": [
             {"source": "imabi", "ref": "N2 Compound Particles"},
@@ -1539,7 +1599,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use in formal writing, journalism, or serious warnings.",
         "when_not_to_use": "Do not use かねない for positive outcomes—use かもしれない for neutral/good possibilities.",
         "nuances_and_exceptions": "する irregularly becomes せざるを得ない (not しざる).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "時間が足りなくて、しざるを得ない。", "right": "時間が足りなくて、せざるを得ない。", "why": "する takes the irregular stem せ before 〜ざるを得ない."},
+            {"wrong": "この薬で病気が治りかねない。", "right": "この薬で病気が治るかもしれない。", "why": "〜かねない warns of a negative/undesirable risk, not a welcome outcome."},
+        ],
         "related_slugs": ["wake-niwa-ikanai"],
         "internal_source_refs": [
             {"source": "imabi", "ref": "N2 Classical Auxiliaries"},
@@ -1569,7 +1632,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use in essays, formal speeches, and advanced reading comprehension.",
         "when_not_to_use": "Avoid in casual daily conversation where けど, とても, and 十分な sound far more natural.",
         "nuances_and_exceptions": "〜に足りない means 'not worthy of ~' (取るに足りない = trivial).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "友達に「ありがとう、とても極まる」と言った。", "right": "友達に「ありがとう、すごくうれしい」と言った。", "why": "〜極まる is literary/formal and sounds stiff in casual everyday conversation."},
+            {"wrong": "寒いとはいえ、コートがいります。", "right": "春とはいえ、まだ寒いです。", "why": "〜とはいえ contrasts a concession with an unexpected reality ('Even though it's spring, it's still cold')."},
+        ],
         "related_slugs": ["kedo-noni-contrast"],
         "internal_source_refs": [
             {"source": "imabi", "ref": "N1 Literary Expressions"},
@@ -1595,7 +1661,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use naturally in conversation to sound warm and engaged.",
         "when_not_to_use": "Avoid stacking よ after か in polite questions; in formal writing/reports, omit ね/よ.",
         "nuances_and_exceptions": "Soft rising ね softens assertions; falling よ sounds firmer.",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "今日はいい天気ですね。(said to someone who hasn't stepped outside)", "right": "今日はいい天気ですよ。", "why": "Use よ to share new information the listener doesn't know; ね assumes shared experience."},
+            {"wrong": "明日、雨が降りますかよ。", "right": "明日、雨が降りますよ。", "why": "Do not stack よ after question marker か."},
+        ],
         "related_slugs": ["nda-explanatory"],
         "internal_source_refs": [
             {"source": "tae-kim", "ref": "Ch. 3.12"},
@@ -1621,7 +1690,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use for comparing two things, people, or options.",
         "when_not_to_use": "When comparing 3 or more items, use 〜の中で一番 (the most) instead of ほうが.",
         "nuances_and_exceptions": "You can omit より when the baseline is already clear from context (こっちのほうが安い = this one is cheaper).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "夏より冬がほうが好きです。", "right": "夏より冬のほうが好きです。", "why": "Connect noun + の + ほうが (not が + ほうが)."},
+            {"wrong": "電車とバスと車で、電車のほうが速いです。", "right": "電車とバスと車の中で、電車のほうが一番速いです。", "why": "Use 〜の中で一番 for 3 or more items; 〜ほうが is for comparing two."},
+        ],
         "related_slugs": ["de-context-particle"],
         "internal_source_refs": [
             {"source": "irodori", "ref": "Elem 1 L11, Elem 2 L12"},
@@ -1651,7 +1723,10 @@ GRAMMAR_POINTS_SEED: list[dict[str, Any]] = [
         "when_to_use": "Use in casual conversation with friends and family.",
         "when_not_to_use": "Avoid these contractions in formal presentations, essays, or polite business emails.",
         "nuances_and_exceptions": "〜なきゃ alone at the end of a sentence often implies 'I gotta go/do it!' (もう帰らなきゃ！).",
-        "common_mistakes": [],
+        "common_mistakes": [
+            {"wrong": "面接で「もう帰らなきゃ」と言った。", "right": "面接で「もう失礼いたします / 帰らなければなりません」と言った。", "why": "Spoken contractions (〜ちゃう, 〜てる, 〜なきゃ) are casual; avoid them in interviews or formal emails."},
+            {"wrong": "本を読んちゃう。", "right": "本を読んじゃう。", "why": "Voiced でしまう contracts to じゃう (読んでしまう → 読んじゃう), not ちゃう."},
+        ],
         "related_slugs": ["te-iru-aspect", "te-shimau-te-miru"],
         "internal_source_refs": [
             {"source": "irodori", "ref": "Elem 2 L10"},

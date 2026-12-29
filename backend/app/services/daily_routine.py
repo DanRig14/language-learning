@@ -24,7 +24,6 @@ from app.models.vocab_kanji import KanjiSrsCard, VocabSrsCard
 from app.services.engagement import (
     get_or_create_profile,
     local_today,
-    pick_daily_conversation,
     record_meaningful_activity,
 )
 
@@ -539,13 +538,27 @@ def _select_activities(
         }
     )
 
-    # 4. Listening slot (prioritized higher when user has little listening progress)
+    # 4. Reading comprehension slot (core priority ahead of optional speaking)
+    reading_item = {
+        "key": "read_passage",
+        "category": "reading",
+        "title": "Short Japanese Reading",
+        "description": "Read a level-appropriate passage with optional furigana and lookup.",
+        "estimated_minutes": _safe_duration(4, goal_minutes, 0.20),
+        "xp_reward": 8,
+        "route": "/reading",
+        "action_label": "Read",
+        "accent": "pink",
+        "completed": signals["reading_today"] > 0,
+    }
+
+    # 5. Listening slot (independent comprehension ahead of optional speaking)
     listen_item = {
         "key": "listen_audio",
         "category": "listen",
-        "title": "Beginner Japanese Listening",
+        "title": "Japanese Listening Practice",
         "description": "Train your ear on short natural Japanese audio clips.",
-        "estimated_minutes": _safe_duration(3, goal_minutes, 0.20),
+        "estimated_minutes": _safe_duration(3, goal_minutes, 0.18),
         "xp_reward": 8,
         "route": "/listening",
         "action_label": "Listen",
@@ -553,31 +566,8 @@ def _select_activities(
         "completed": signals["listening_today"] > 0,
     }
 
-    # 5. Speaking / Conversation slot
-    daily_conv = pick_daily_conversation(db, user_id, today)
-    speak_item = {
-        "key": "speak_phrases",
-        "category": "speak",
-        "title": f"Speak: {daily_conv['title']}" if daily_conv else "Repeat Simple Phrases",
-        "description": (
-            f"{daily_conv['location_tag']} — practice responding aloud in Japanese."
-            if daily_conv
-            else "Say everyday Japanese phrases aloud to build confidence."
-        ),
-        "estimated_minutes": _safe_duration(2, goal_minutes, 0.16),
-        "xp_reward": 8,
-        "route": "/speaking",
-        "action_label": "Speak",
-        "accent": "coral",
-        "completed": signals["speaking_today"] > 0,
-        "scenario_slug": daily_conv["slug"] if daily_conv else None,
-    }
-
-    # Order listening before speaking if listening lags behind speaking
-    if signals["listening_total_done"] <= signals["speaking_total_done"]:
-        candidates.extend([listen_item, speak_item])
-    else:
-        candidates.extend([speak_item, listen_item])
+    # Prioritize Reading & Listening comprehension over optional speaking
+    candidates.extend([reading_item, listen_item])
 
     selected = candidates[:target_count]
 

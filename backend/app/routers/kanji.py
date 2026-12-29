@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.vocab_kanji import KanjiItem, KanjiReviewLog, KanjiSrsCard
 from app.routers.auth import get_current_user
 from app.services.engagement import record_meaningful_activity
+from app.services.mastery_sync import record_skill_mastery
 from app.services.srs_mistakes import record_mistake_outcome
 from app.schemas.vocab_kanji import (
     CategorySummary,
@@ -407,6 +408,15 @@ def submit_kanji_review(
         )
     )
     readings = " · ".join(p for p in [item.onyomi, item.kunyomi] if p)
+    record_skill_mastery(
+        db,
+        current_user.id,
+        item_type="kanji",
+        item_id=str(item.id),
+        skill="recognition",
+        is_correct=payload.is_correct,
+        now_utc=now,
+    )
     record_mistake_outcome(
         db,
         current_user.id,

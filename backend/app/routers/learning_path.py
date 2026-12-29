@@ -6,9 +6,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pydantic import BaseModel, Field
+
 from app.core.database import get_db
+from app.data.curriculum_stages import compute_stage_progress
 from app.data.grammar_seeder import seed_grammar_knowledge_base
 from app.data.learning_path_seed import CHALLENGE_BY_SLUG, GUIDED_CHAPTERS, LESSON_BY_SLUG
+from app.services.stage_assessments import (
+    get_stage_assessment_payload,
+    grade_stage_assessment,
+)
 from app.models.engagement import (
     IslandAssessmentAttempt,
     LearningPathProgress,
@@ -22,6 +29,7 @@ from app.routers.auth import get_current_user
 from app.schemas.engagement import (
     CompleteLessonRequest,
     CompleteLessonResponse,
+    CurriculumStageOut,
     GuidedPathResponse,
     IslandAssessmentAttemptOut,
     IslandAssessmentDetailResponse,
@@ -316,6 +324,16 @@ def get_guided_learning_path(
             )
         )
 
+    completed_slugs_all: set[str] = set()
+    for ch in chapters_out:
+        for les in ch.lessons:
+            if les.completed:
+                completed_slugs_all.add(les.slug)
+    stages_out = [
+        CurriculumStageOut(**st)
+        for st in compute_stage_progress(chapters_out, completed_slugs_all)
+    ]
+
     return GuidedPathResponse(
         current_chapter_number=current_chapter_num,
         completed_chapters=completed_chapters,
@@ -323,10 +341,48 @@ def get_guided_learning_path(
         stopped_before_phase_3=True,
         phase_3_stop_note=(
             "Chapters 1–12 guide you from zero Japanese through complete Hiragana & Katakana mastery, JLPT N5 grammar & reading, and Introductory N4 fluency. "
-            "Chapters 13+ (Formal Keigo, Passive/Causative & Intermediate N3–N1 Reading) and Phase 3 Advanced SRS remain planned future steps."
+            "Chapters 13+ (Formal Keigo, Passive/Causative & Intermediate N3–N1 Reading) remain planned future steps."
         ),
+        stages=stages_out,
         chapters=chapters_out,
     )
+
+
+class StageAssessmentSubmitRequest(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/stages/{stage_number}/assessment")
+def get_stage_assessment_endpoint(
+    stage_number: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return a cumulative assessment covering the given stage (answers never leaked)."""
+    payload = get_stage_assessment_payload(db, current_user.id, stage_number)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Curriculum stage not found",
+        )
+    return payload
+
+
+@router.post("/stages/{stage_number}/assessment/submit")
+def submit_stage_assessment_endpoint(
+    stage_number: int,
+    payload: StageAssessmentSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Grade a cumulative stage assessment, record mistakes, persist score, award XP once."""
+    result = grade_stage_assessment(db, current_user.id, stage_number, payload.answers)
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Curriculum stage assessment unavailable",
+        )
+    return result
 
 
 @router.get("/chapters/{chapter_number}/assessment", response_model=IslandAssessmentDetailResponse)

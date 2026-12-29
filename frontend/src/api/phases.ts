@@ -385,6 +385,25 @@ export function submitMistakeReview(
   );
 }
 
+export function logMistake(payload: {
+  item_type: string;
+  item_key: string;
+  source_item_id: string;
+  prompt: string;
+  japanese?: string;
+  reading?: string;
+  expected_answer: string;
+  user_answer?: string;
+  explanation?: string;
+  jlpt_level?: number | null;
+  category?: string;
+}): Promise<{ recorded: boolean; item_key: string; status: string }> {
+  return phasesApiRequest("/mistakes/log", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchPersonalizedLearning(): Promise<PersonalizedLearningResponse> {
   return phasesApiRequest<PersonalizedLearningResponse>(
     "/personalized/recommendations"

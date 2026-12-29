@@ -23,6 +23,7 @@ from app.services.kana_course import (
     submit_kana_assessment,
     update_kana_preferences,
 )
+from app.services.mastery_sync import record_skill_mastery
 from app.services.srs_mistakes import record_mistake_outcome
 from app.schemas.kana import (
     KanaAssessmentSubmitRequest,
@@ -400,6 +401,15 @@ def submit_kana_review(
             rating=rating,
             reviewed_at=now,
         )
+    )
+    record_skill_mastery(
+        db,
+        current_user.id,
+        item_type="kana",
+        item_id=str(kana.id),
+        skill="recognition",
+        is_correct=payload.is_correct,
+        now_utc=now,
     )
     record_mistake_outcome(
         db,

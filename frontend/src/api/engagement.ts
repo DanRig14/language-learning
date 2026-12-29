@@ -311,12 +311,37 @@ export interface PathChapter {
   challenge?: PathChapterChallenge | null;
 }
 
+export interface CurriculumStageLink {
+  label: string;
+  route: string;
+}
+
+export interface CurriculumStage {
+  stage_number: number;
+  title: string;
+  jp_subtitle: string;
+  goal: string;
+  progression_phase: string;
+  prerequisite_stages: number[];
+  chapter_numbers: number[];
+  completed_lessons: number;
+  total_lessons: number;
+  progress_pct: number;
+  status: "completed" | "current" | "upcoming";
+  milestone_statement: string;
+  milestone_unlocked: boolean;
+  linked_missions: string[];
+  practice_routes: CurriculumStageLink[];
+  accent: string;
+}
+
 export interface GuidedPathResponse {
   current_chapter_number: number;
   completed_chapters: number;
   total_chapters: number;
   stopped_before_phase_3: boolean;
   phase_3_stop_note: string;
+  stages?: CurriculumStage[];
   chapters: PathChapter[];
 }
 
@@ -486,6 +511,73 @@ export interface IslandAssessmentDetailResponse {
   attempts_history?: IslandAssessmentAttemptOut[];
   next_chapter_number: number | null;
   next_chapter_first_lesson_slug: string | null;
+}
+
+export interface StageAssessmentQuestion {
+  id: string;
+  lesson_slug: string;
+  lesson_title: string;
+  question_type: string;
+  prompt: string;
+  reading_hint: string;
+  passage: string | null;
+  options: string[];
+}
+
+export interface StageAssessmentPayload {
+  stage_number: number;
+  stage_title: string;
+  jp_subtitle: string;
+  progression_phase: string;
+  passing_score: number;
+  xp_reward: number;
+  completed: boolean;
+  best_score: number | null;
+  questions: StageAssessmentQuestion[];
+}
+
+export interface StageAssessmentResult {
+  stage_number: number;
+  stage_title: string;
+  score: number;
+  best_score: number;
+  passing_score: number;
+  passed: boolean;
+  correct_count: number;
+  total_questions: number;
+  xp_gained: number;
+  weak_lessons: Array<{ slug: string; title: string }>;
+  results: Array<{
+    id: string;
+    lesson_slug: string;
+    lesson_title: string;
+    prompt: string;
+    user_answer: string;
+    correct_answer: string;
+    is_correct: boolean;
+    explanation: string;
+  }>;
+}
+
+export function fetchStageAssessment(
+  stageNumber: number
+): Promise<StageAssessmentPayload> {
+  return apiRequest<StageAssessmentPayload>(
+    `/path/stages/${stageNumber}/assessment`
+  );
+}
+
+export function submitStageAssessment(
+  stageNumber: number,
+  answers: Record<string, string>
+): Promise<StageAssessmentResult> {
+  return apiRequest<StageAssessmentResult>(
+    `/path/stages/${stageNumber}/assessment/submit`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }
+  );
 }
 
 export function fetchGuidedPath(): Promise<GuidedPathResponse> {

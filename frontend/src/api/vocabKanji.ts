@@ -167,6 +167,36 @@ export function fetchSentencesOverview(): Promise<SentencePageResponse> {
   return apiRequest<SentencePageResponse>("/sentences/overview");
 }
 
+export interface VocabSkillDimension {
+  key: string;
+  label: string;
+  score_pct: number;
+  items_practiced: number;
+  accent: "blue" | "green" | "pink" | "teal" | "yellow" | "purple";
+  description: string;
+}
+
+export interface VocabWeakWord {
+  vocab_id: number;
+  word: string;
+  reading: string;
+  meaning: string;
+  jlpt_level: number;
+  reason: string;
+  route: string;
+}
+
+export interface VocabIntelligenceResponse {
+  tracked_words: number;
+  active_vocab_mistakes: number;
+  dimensions: VocabSkillDimension[];
+  weak_words: VocabWeakWord[];
+}
+
+export function fetchVocabIntelligence(): Promise<VocabIntelligenceResponse> {
+  return apiRequest<VocabIntelligenceResponse>("/vocab/intelligence");
+}
+
 export function fetchVocabOverview(): Promise<VocabOverviewResponse> {
   return apiRequest<VocabOverviewResponse>("/vocab/overview");
 }
@@ -200,10 +230,26 @@ export function createVocabSession(
   });
 }
 
-export function submitVocabReview(vocabId: number, isCorrect: boolean): Promise<void> {
+export type VocabSkillKey =
+  | "recognition"
+  | "meaning"
+  | "reading"
+  | "listening"
+  | "recall"
+  | "application";
+
+export function submitVocabReview(
+  vocabId: number,
+  isCorrect: boolean,
+  skill?: VocabSkillKey
+): Promise<void> {
   return apiRequest<void>("/vocab/review", {
     method: "POST",
-    body: JSON.stringify({ vocab_id: vocabId, is_correct: isCorrect }),
+    body: JSON.stringify({
+      vocab_id: vocabId,
+      is_correct: isCorrect,
+      ...(skill ? { skill } : {}),
+    }),
   });
 }
 

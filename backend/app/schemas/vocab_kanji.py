@@ -87,6 +87,7 @@ class VocabReviewRequest(BaseModel):
     vocab_id: int
     is_correct: bool
     rating: Literal["again", "hard", "good", "easy"] | None = None
+    skill: Literal["recognition", "meaning", "reading", "listening", "recall", "application"] | None = None
 
 
 class KanjiItemWithProgress(BaseModel):

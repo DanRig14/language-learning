@@ -387,14 +387,43 @@ class PathChapterOut(BaseModel):
     challenge: PathChapterChallengeOut | None = None
 
 
+class CurriculumStageLinkOut(BaseModel):
+    """Shortcut link from a curriculum stage to a companion Tulumi practice module."""
+
+    label: str
+    route: str
+
+
+class CurriculumStageOut(BaseModel):
+    """One stage in Tulumi's 10-stage Beginner-to-Conversational-Independence blueprint."""
+
+    stage_number: int
+    title: str
+    jp_subtitle: str
+    goal: str
+    progression_phase: str
+    prerequisite_stages: list[int] = []
+    chapter_numbers: list[int] = []
+    completed_lessons: int = 0
+    total_lessons: int = 0
+    progress_pct: int = 0
+    status: Literal["completed", "current", "upcoming"] = "upcoming"
+    milestone_statement: str = ""
+    milestone_unlocked: bool = False
+    linked_missions: list[str] = []
+    practice_routes: list[CurriculumStageLinkOut] = []
+    accent: str = "blue"
+
+
 class GuidedPathResponse(BaseModel):
-    """Full Guided Island Path stopping cleanly at Chapter 8 before Phase 3."""
+    """Full Guided Island Path organized across the 10-stage curriculum blueprint."""
 
     current_chapter_number: int
     completed_chapters: int
     total_chapters: int
     stopped_before_phase_3: bool = True
     phase_3_stop_note: str
+    stages: list[CurriculumStageOut] = []
     chapters: list[PathChapterOut]
 
 

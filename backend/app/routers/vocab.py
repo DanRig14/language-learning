@@ -10,10 +10,13 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.srs import Sm2State, SrsRating, apply_sm2
 from app.data.vocab_seed import seed_vocab_items
+from app.models.arcade import ItemMastery
+from app.models.srs_mistakes import MistakeEntry
 from app.models.user import User
 from app.models.vocab_kanji import VocabItem, VocabReviewLog, VocabSrsCard
 from app.routers.auth import get_current_user
 from app.services.engagement import record_meaningful_activity
+from app.services.mastery_sync import record_skill_mastery
 from app.services.srs_mistakes import record_mistake_outcome
 from app.schemas.vocab_kanji import (
     CategorySummary,
@@ -98,6 +101,118 @@ def _build_vocab_questions(
             )
         )
     return questions
+
+
+@router.get("/intelligence")
+def get_vocab_intelligence(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Compute 6-dimension vocabulary mastery & real weak words from existing SRS/mastery/mistake tables."""
+    items = _ensure_vocab_seeded(db)
+    items_by_id = {v.id: v for v in items}
+
+    cards = list(
+        db.scalars(select(VocabSrsCard).where(VocabSrsCard.user_id == current_user.id)).all()
+    )
+    masteries = list(
+        db.scalars(
+            select(ItemMastery).where(
+                ItemMastery.user_id == current_user.id,
+                ItemMastery.item_type == "vocab",
+            )
+        ).all()
+    )
+    mistakes = list(
+        db.scalars(
+            select(MistakeEntry).where(
+                MistakeEntry.user_id == current_user.id,
+                MistakeEntry.item_type == "vocab",
+                MistakeEntry.status.in_(["needs_review", "improving"]),
+            )
+        ).all()
+    )
+
+    def _skill_pct(skill_names: tuple[str, ...], fallback_cards: list[VocabSrsCard] | None = None, min_reps: int = 1) -> tuple[int, int]:
+        rows = [m for m in masteries if m.skill in skill_names and m.attempts > 0]
+        if rows:
+            attempts = sum(m.attempts for m in rows)
+            correct = sum(m.correct for m in rows)
+            return (round((correct / attempts) * 100) if attempts else 0, len(rows))
+        if fallback_cards is not None and fallback_cards:
+            qualified = sum(1 for c in fallback_cards if c.repetitions >= min_reps)
+            return (round((qualified / len(fallback_cards)) * 100), qualified)
+        return (0, 0)
+
+    learned_cards = [c for c in cards if c.repetitions > 0]
+    rec_pct, rec_n = _skill_pct(("recognition",), cards, min_reps=1)
+    mean_pct, mean_n = _skill_pct(("meaning", "recognition"), cards, min_reps=2)
+    read_pct, read_n = _skill_pct(("reading",), None)
+    list_pct, list_n = _skill_pct(("listening",), None)
+    recall_pct, recall_n = _skill_pct(("typing", "recall"), learned_cards, min_reps=3)
+    app_pct, app_n = _skill_pct(("sentence", "application"), None)
+
+    dimensions = [
+        {"key": "recognition", "label": "Recognition", "score_pct": rec_pct, "items_practiced": rec_n, "accent": "blue", "description": "Spot Japanese words in context"},
+        {"key": "meaning", "label": "Meaning", "score_pct": mean_pct, "items_practiced": mean_n, "accent": "green", "description": "Connect words to accurate English meaning"},
+        {"key": "reading", "label": "Reading", "score_pct": read_pct, "items_practiced": read_n, "accent": "pink", "description": "Read kana & kanji spellings correctly"},
+        {"key": "listening", "label": "Listening", "score_pct": list_pct, "items_practiced": list_n, "accent": "teal", "description": "Recognize spoken vocabulary by ear"},
+        {"key": "recall", "label": "Recall", "score_pct": recall_pct, "items_practiced": recall_n, "accent": "yellow", "description": "Retrieve Japanese without hints"},
+        {"key": "application", "label": "Application", "score_pct": app_pct, "items_practiced": app_n, "accent": "purple", "description": "Use words naturally in sentences"},
+    ]
+
+    weak_words: list[dict] = []
+    seen_ids: set[int] = set()
+    for m in sorted(mistakes, key=lambda x: x.miss_count, reverse=True):
+        if m.source_item_id.isdigit():
+            vid = int(m.source_item_id)
+            v = items_by_id.get(vid)
+            if v and vid not in seen_ids:
+                seen_ids.add(vid)
+                weak_words.append(
+                    {
+                        "vocab_id": v.id,
+                        "word": v.word,
+                        "reading": v.reading,
+                        "meaning": v.meaning,
+                        "jlpt_level": v.jlpt_level,
+                        "reason": f"Missed {m.miss_count}× recently",
+                        "route": "/review",
+                    }
+                )
+        if len(weak_words) >= 8:
+            break
+
+    if len(weak_words) < 8:
+        lapsed = sorted(
+            [c for c in cards if c.lapses > 0 and c.vocab_id not in seen_ids],
+            key=lambda c: c.lapses,
+            reverse=True,
+        )
+        for c in lapsed:
+            v = items_by_id.get(c.vocab_id)
+            if v:
+                seen_ids.add(v.id)
+                weak_words.append(
+                    {
+                        "vocab_id": v.id,
+                        "word": v.word,
+                        "reading": v.reading,
+                        "meaning": v.meaning,
+                        "jlpt_level": v.jlpt_level,
+                        "reason": f"Lapsed {c.lapses}× in SRS",
+                        "route": "/review",
+                    }
+                )
+            if len(weak_words) >= 8:
+                break
+
+    return {
+        "tracked_words": len(learned_cards),
+        "active_vocab_mistakes": len(mistakes),
+        "dimensions": dimensions,
+        "weak_words": weak_words,
+    }
 
 
 @router.get("/overview", response_model=VocabOverviewResponse)
@@ -362,6 +477,15 @@ def submit_vocab_review(
             rating=rating,
             reviewed_at=now,
         )
+    )
+    record_skill_mastery(
+        db,
+        current_user.id,
+        item_type="vocab",
+        item_id=str(item.id),
+        skill=payload.skill or "recognition",
+        is_correct=payload.is_correct,
+        now_utc=now,
     )
     record_mistake_outcome(
         db,

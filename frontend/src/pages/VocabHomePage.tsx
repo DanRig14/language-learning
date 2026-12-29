@@ -5,7 +5,9 @@ import {
   updateEngagementSettings,
 } from "../api/engagement";
 import {
+  fetchVocabIntelligence,
   fetchVocabOverview,
+  type VocabIntelligenceResponse,
   type VocabOverviewResponse,
 } from "../api/vocabKanji";
 import { VocabDisplayToggle } from "../components/VocabDisplayToggle";
@@ -23,11 +25,13 @@ import { type VocabDisplayMode } from "../utils/vocabDisplay";
 export function VocabHomePage() {
   const navigate = useNavigate();
   const [overview, setOverview] = useState<VocabOverviewResponse | null>(null);
+  const [intelligence, setIntelligence] = useState<VocabIntelligenceResponse | null>(null);
   const [displayMode, setDisplayMode] = useState<VocabDisplayMode>("kana_first");
   const [savingMode, setSavingMode] = useState(false);
 
   useEffect(() => {
     fetchVocabOverview().then(setOverview).catch(() => {});
+    fetchVocabIntelligence().then(setIntelligence).catch(() => {});
     fetchEngagementSummary()
       .then((s) => setDisplayMode(s.vocab_display_mode))
       .catch(() => {});
@@ -98,6 +102,67 @@ export function VocabHomePage() {
           />
         </div>
       </Card>
+
+      {/* 6-Dimension Vocabulary Intelligence Engine */}
+      {intelligence && (
+        <section className="mb-9 space-y-4">
+          <SectionHeader
+            title="Vocabulary Mastery by Skill"
+            subtitle="Tracks six distinct dimensions separately so real retention counts — not just tapping an English meaning once"
+          />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {intelligence.dimensions.map((dim) => (
+              <Card key={dim.key} tone="ivory" className="p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone={dim.accent}>{dim.label}</Badge>
+                  <span className="text-sm font-extrabold text-ink-heading">
+                    {dim.score_pct}%
+                  </span>
+                </div>
+                <div className="mt-2.5">
+                  <ProgressBar value={dim.score_pct} max={100} tone={dim.accent} height="h-2" />
+                </div>
+                <p className="mt-1.5 text-[11px] font-semibold text-ink-secondary">
+                  {dim.description} · {dim.items_practiced} tracked
+                </p>
+              </Card>
+            ))}
+          </div>
+
+          {intelligence.weak_words.length > 0 && (
+            <Card tone="coral" className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-coraljp-text">
+                    Words Needing Extra Practice ({intelligence.weak_words.length})
+                  </h3>
+                  <p className="text-xs text-ink-secondary">
+                    Pulled from your real missed answers and SRS lapses.
+                  </p>
+                </div>
+                <Link to="/review">
+                  <Button variant="outline" size="sm">
+                    Review Weak Words →
+                  </Button>
+                </Link>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {intelligence.weak_words.map((w) => (
+                  <Link
+                    key={w.vocab_id}
+                    to={w.route}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-coraljp-border bg-ivory px-3 py-1.5 text-xs font-bold text-ink-heading hover:bg-cream"
+                  >
+                    <span className="font-jp font-extrabold">{w.word}</span>
+                    <span className="text-ink-muted">({w.meaning})</span>
+                    <span className="text-[10px] text-coraljp-text">{w.reason}</span>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )}
+        </section>
+      )}
 
       <SectionHeader
         title="JLPT Levels (N5 Beginner → N1 Advanced)"
