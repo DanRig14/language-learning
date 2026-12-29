@@ -46,7 +46,7 @@ from app.models.vocab_kanji import (
     VocabReviewLog,
     VocabSrsCard,
 )
-from app.services.engagement import get_or_create_profile
+from app.services.engagement import get_or_create_profile, sync_streak_for_today
 from app.services.web_push import (
     PushSenderFn,
     deliver_to_user_subscriptions,
@@ -501,6 +501,115 @@ def _select_companion_message(
     return rng.choice(pool)
 
 
+def get_authoritative_current_streak(
+    db: Session,
+    profile: UserLearningProfile | None,
+    local_today_date: date,
+) -> int | None:
+    """Reconcile and return the user's authoritative consecutive-day streak from Tulumi's engagement engine.
+
+    Never introduces a separate streak formula and never returns total/cumulative days.
+    Returns None if streak data cannot be retrieved cleanly (so callers omit it instead of inventing a number).
+    """
+    if profile is None:
+        return None
+    try:
+        sync_streak_for_today(db, profile, local_today_date)
+        raw = profile.current_streak
+        if raw is None:
+            return None
+        return max(0, int(raw))
+    except Exception:
+        logger.warning("Could not reconcile authoritative streak for user_id=%s", getattr(profile, "user_id", None))
+        return None
+
+
+def format_morning_body_with_streak(
+    base_body: str,
+    language_mode: str,
+    streak: int | None,
+    local_today_date: date,
+) -> str:
+    """Naturally attach the user's real consecutive-day streak to a morning notification.
+
+    - streak > 0: appends natural, kana-only (no kanji) or English streak phrasing without claiming today is done.
+    - streak == 0: preserves encouraging base_body without claiming an active streak.
+    - streak is None: omits streak cleanly.
+    """
+    if streak is None or streak <= 0:
+        return base_body
+
+    variant = local_today_date.toordinal() % 4
+
+    if language_mode == "japanese_only":
+        if streak == 1:
+            line = "れんぞく1にちめ！きょうもたのしくいこう！"
+        else:
+            jp_variants = (
+                f"れんぞく{streak}にちめ！きょうもいいひになりますように。",
+                f"{streak}にちれんぞく！そのちょうしだよ。",
+                f"いま{streak}にちれんぞく！きょうもすこしずつ。",
+                f"{streak}にちつづいてるよ！きょうもよろしくね。",
+            )
+            line = jp_variants[variant]
+        validate_kana_only_text(line, "morning_streak.japanese_only")
+        return line
+
+    if language_mode == "mixed":
+        if streak == 1:
+            suffix = "れんぞく1にちめ！ (1-day streak)"
+        else:
+            mix_variants = (
+                f"れんぞく{streak}にちめ！ ({streak}-day streak)",
+                f"{streak}にちれんぞく！ ({streak} days in a row)",
+                f"{streak}にちつづいてるよ！ ({streak}-day streak)",
+                f"いま{streak}にちれんぞく！ ({streak}-day streak)",
+            )
+            suffix = mix_variants[variant]
+        validate_kana_only_text(suffix, "morning_streak.mixed")
+        return f"{base_body} · {suffix}"
+
+    # English
+    if streak == 1:
+        return f"{base_body} You're on a 1-day streak!"
+    en_variants = (
+        f"{base_body} You're on a {streak}-day streak!",
+        f"{base_body} {streak} consecutive days and growing!",
+        f"{base_body} Your {streak}-day streak is going strong.",
+        f"{base_body} Keep your {streak}-day streak blooming!",
+    )
+    return en_variants[variant]
+
+
+def _append_streak_to_reminder(
+    body: str,
+    streak: int | None,
+    language_mode: str,
+    local_today_date: date,
+) -> str:
+    """Optionally weave real consecutive-day streak into learning reminders with varied phrasing."""
+    if streak is None or streak <= 0:
+        return body
+    variant = local_today_date.toordinal() % 3
+    if variant == 0:
+        return body  # Vary reminders so not every single reminder repeats the streak
+    if language_mode == "mixed":
+        suffix = (
+            f"れんぞく{streak}にちめ！"
+            if streak == 1
+            else f"{streak}にちれんぞく！"
+        )
+        validate_kana_only_text(suffix, "reminder_streak.mixed")
+        return f"{body} {suffix} ({streak}-day streak)"
+    if streak == 1:
+        return f"{body} Keep your 1-day streak going!"
+    return (
+        f"{body} Your {streak}-day streak is ready to keep growing."
+        if variant == 1
+        else f"{body} That's {streak} consecutive days so far!"
+    )
+
+
 def _build_personalized_study_reminder(
     db: Session,
     pref: NotificationPreference,
@@ -509,6 +618,7 @@ def _build_personalized_study_reminder(
     now_utc: datetime,
     recent_logs: list[NotificationDeliveryLog],
     rng: random.Random,
+    streak: int | None = None,
 ) -> tuple[str, str, dict[str, Any]] | None:
     """Build one encouraging, accurate study reminder using real Tulumi data (no guilt)."""
     enabled_cats = set(pref.enabled_categories or ALL_CATEGORY_KEYS)
@@ -522,6 +632,7 @@ def _build_personalized_study_reminder(
             if due_count <= 5
             else "You have a few Japanese words ready for review! Let's strengthen your memory."
         )
+        body = _append_streak_to_reminder(body, streak, "english", local_dt.date())
         return (
             "review",
             f"pers-review-{local_dt.date().isoformat()}",
@@ -538,9 +649,9 @@ def _build_personalized_study_reminder(
             ),
         )
 
-    streak = int(profile.current_streak or 0)
     if (
         pref.streak_reminder_enabled
+        and streak is not None
         and streak > 0
         and profile.last_active_date == local_dt.date() - timedelta(days=1)
     ):
@@ -549,7 +660,10 @@ def _build_personalized_study_reminder(
             f"pers-streak-{local_dt.date().isoformat()}",
             _build_push_payload(
                 title="Your learning garden",
-                body=f"Your learning garden has been growing for {streak} day{'s' if streak != 1 else ''}!",
+                body=(
+                    f"Your learning garden has been growing for {streak} consecutive "
+                    f"day{'s' if streak != 1 else ''}! A quick lesson keeps it going."
+                ),
                 tag="tulumi-streak",
                 url="/path",
                 notification_type="streak",
@@ -562,12 +676,18 @@ def _build_personalized_study_reminder(
 
     hira_learned = _hiragana_learned_count(db, pref.user_id)
     if 0 < hira_learned < 46:
+        body = _append_streak_to_reminder(
+            "Ready to practice a few more hiragana today?",
+            streak,
+            "english",
+            local_dt.date(),
+        )
         return (
             "learning_reminder",
             f"pers-kana-{local_dt.date().isoformat()}",
             _build_push_payload(
                 title="Ready to practice?",
-                body="Ready to practice a few more hiragana today?",
+                body=body,
                 tag="tulumi-daily",
                 url="/kana/hiragana/learn",
                 notification_type="learning_reminder",
@@ -592,12 +712,18 @@ def _build_personalized_study_reminder(
         return None
     chosen = rng.choice(rem_pool)
     dest = f"/path/lesson/{next_slug}" if (next_slug and chosen.deep_link == "/path") else chosen.deep_link
+    body = _append_streak_to_reminder(
+        chosen.body,
+        streak,
+        chosen.language_mode,
+        local_dt.date(),
+    )
     return (
         "learning_reminder",
         chosen.id,
         _build_push_payload(
             title=chosen.title,
-            body=chosen.body,
+            body=body,
             tag="tulumi-daily",
             url=dest,
             notification_type="learning_reminder",
@@ -725,6 +851,9 @@ def run_notification_dispatch_cycle(
             if r.category:
                 today_category_counts[r.category] = today_category_counts.get(r.category, 0) + 1
 
+        # Refresh the authoritative consecutive-day streak in the user's configured timezone
+        current_streak = get_authoritative_current_streak(db, profile, local_today_date)
+
         # Authoritative check: stop ALL study reminders once meaningful learning happened today
         studied_today = has_completed_meaningful_learning_today(
             db, pref.user_id, local_today_date, tz_name
@@ -768,7 +897,7 @@ def run_notification_dispatch_cycle(
 
             if payload is None:
                 rem = _build_personalized_study_reminder(
-                    db, pref, profile, local_dt, now, recent_logs, prng
+                    db, pref, profile, local_dt, now, recent_logs, prng, streak=current_streak
                 )
                 if rem is not None:
                     chosen_type, chosen_msg_id, payload = rem
@@ -791,9 +920,19 @@ def run_notification_dispatch_cycle(
                 chosen_cat = msg.category
                 chosen_mode = msg.language_mode
                 chosen_jp = msg.japanese
+                body_text = (
+                    format_morning_body_with_streak(
+                        msg.body,
+                        msg.language_mode,
+                        current_streak,
+                        local_today_date,
+                    )
+                    if slot.key == "morning"
+                    else msg.body
+                )
                 payload = _build_push_payload(
                     title=msg.title,
-                    body=msg.body,
+                    body=body_text,
                     tag=f"tulumi-{msg.category}",
                     url=msg.deep_link,
                     notification_type="companion",
