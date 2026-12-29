@@ -272,9 +272,9 @@ export function ListeningLessonPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <div className="mx-auto max-w-3xl">
       {/* Top Lesson Progress Bar */}
-      <div className="mb-6 flex items-center gap-4">
+      <div className="mb-3.5 flex items-center gap-2.5 sm:mb-6 sm:gap-4">
         <Link
           to="/listening"
           className="rounded-xl border border-mist bg-ivory px-3 py-1.5 text-xs font-semibold text-deep-slate transition hover:bg-pale-blue/50"
@@ -300,7 +300,7 @@ export function ListeningLessonPage() {
       {/* STAGE 1: INTRO + KEY VOCAB + GRAMMAR PREP */}
       {phase === "prep" && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-mist bg-ivory p-6 shadow-card">
+          <div className="rounded-2xl border border-mist bg-ivory p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-pale-blue px-3 py-1 text-xs font-semibold uppercase text-deep-slate">
                 {lesson.level}
@@ -416,7 +416,7 @@ export function ListeningLessonPage() {
       {/* STAGE 2: FIRST LISTEN WITHOUT TRANSCRIPT */}
       {phase === "first_listen" && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-mist bg-ivory p-6 shadow-card">
+          <div className="rounded-2xl border border-mist bg-ivory p-4 shadow-card sm:p-6">
             <span className="rounded-full bg-sage/25 px-3 py-1 text-xs font-semibold text-deep-slate">
               Step 2 · Active First Listen
             </span>
@@ -462,7 +462,7 @@ export function ListeningLessonPage() {
       {/* STAGE 3: INTERACTIVE EXERCISES & ASSESSMENT */}
       {phase === "exercises" && currentExercise && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-mist bg-ivory p-6 shadow-card">
+          <div className="rounded-2xl border border-mist bg-ivory p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-pale-blue px-3 py-1 text-xs font-semibold text-deep-slate">
@@ -670,7 +670,7 @@ export function ListeningLessonPage() {
       {/* STAGE 4: SUMMARY & FULL TRANSCRIPT REVIEW */}
       {phase === "summary" && result && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-mist bg-ivory p-6 shadow-card">
+          <div className="rounded-2xl border border-mist bg-ivory p-4 shadow-card sm:p-6">
             <span
               className={`inline-block rounded-full px-3 py-1 text-xs font-bold text-deep-slate ${
                 result.passed ? "bg-sage/30" : "bg-tulip/25"

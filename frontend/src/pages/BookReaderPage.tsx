@@ -1088,18 +1088,18 @@ export function BookReaderPage() {
 
             {/* Chapter Selector when multiple chapters exist */}
             {chapters.length > 1 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-warmgray pt-3">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-label">
-                  Chapters:
+              <div className="no-scrollbar -mx-1 mt-3 flex items-center gap-1.5 overflow-x-auto border-t border-warmgray px-1 pt-3 sm:flex-wrap sm:overflow-visible">
+                <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-ink-label">
+                  Ch:
                 </span>
                 {chapters.map((ch, idx) => (
                   <button
                     key={ch.chapter_index}
                     type="button"
                     onClick={() => goToLocation(idx, 0)}
-                    className={`rounded-xl border px-3 py-1 text-xs font-bold transition ${
+                    className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-xl border px-3 py-1 text-xs font-bold transition ${
                       idx === chapterIdx
-                        ? "border-slatejp bg-dusty text-ink-heading"
+                        ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep"
                         : "border-bluejp-soft bg-ivory text-ink-secondary hover:bg-bluejp-pale"
                     }`}
                   >

@@ -4,13 +4,13 @@ import { useAuth } from "../../context/AuthContext";
 import { usePwa } from "../../hooks/usePwa";
 import { getRouteAccent, SECTION_ACCENTS } from "../../utils/sectionColors";
 import { TulumiLogo, TulumiMark } from "../brand/TulumiBrand";
+import { MobileSheet } from "./MobileSheet";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import {
   ArcadeIcon,
   BookOpenIcon,
   CardsIcon,
   ChartIcon,
-  CloseIcon,
   GrammarIcon,
   HomeIcon,
   ImmersionIcon,
@@ -109,11 +109,11 @@ const MOBILE_TABS: MobileTabItem[] = [
     accent: "pink",
   },
   {
-    action: "more",
-    label: "More",
+    to: "/achievements",
+    label: "Profile",
     matchPrefixes: ["/achievements", "/resources"],
-    icon: MenuIcon,
-    accent: "yellow",
+    icon: ChartIcon,
+    accent: "purple",
   },
 ];
 
@@ -313,106 +313,87 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile Top Bar (iPhone Safe-Area Aware) */}
+      {/* Mobile Top Bar (Slim & iPhone Safe-Area Aware) */}
       <header
-        style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))" }}
-        className="sticky top-0 z-30 flex items-center justify-between border-b border-warmgray bg-ivory/95 px-3.5 pb-2.5 backdrop-blur-md lg:hidden"
+        style={{ paddingTop: "max(0.375rem, env(safe-area-inset-top))" }}
+        className="sticky top-0 z-30 flex items-center justify-between border-b border-warmgray bg-ivory/95 px-3 pb-1.5 backdrop-blur-md lg:hidden"
       >
-        <Link to="/" className="flex min-h-[44px] items-center gap-2">
+        <Link to="/" className="flex min-h-[40px] items-center gap-2">
           <TulumiLogo variant="compact" />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <ThemeSwitcher variant="compact" />
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
+            onClick={() => setMobileMenuOpen(true)}
             aria-expanded={mobileMenuOpen}
-            aria-label="Open all learning tools"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-warmgray bg-cream px-3 text-xs font-extrabold text-ink-heading"
+            aria-label="Open all learning sections"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-warmgray bg-cream px-2.5 text-xs font-extrabold text-ink-heading active:scale-95"
           >
-            {mobileMenuOpen ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
-            <span className="hidden sm:inline">{mobileMenuOpen ? "Close" : "Menu"}</span>
+            <MenuIcon size={16} />
+            <span>Tools</span>
           </button>
         </div>
       </header>
 
-      {/* Mobile Drawer (Backdrop Clickable + Safe Area Padded) */}
-      {mobileMenuOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMobileMenuOpen(false);
-          }}
-          className="fixed inset-0 z-50 bg-ink-heading/30 backdrop-blur-sm lg:hidden"
-        >
-          <div
-            style={{
-              paddingTop: "max(1rem, env(safe-area-inset-top))",
-              paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
-            }}
-            className="ml-auto flex h-full w-80 max-w-[88vw] flex-col border-l border-warmgray bg-ivory px-4 shadow-layered-lg"
-          >
-            <div className="flex items-center justify-between border-b border-warmgray pb-3">
-              <TulumiLogo variant="compact" />
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-warmgray bg-cream text-ink-heading hover:bg-bluejp-mist"
-              >
-                <CloseIcon size={18} />
-              </button>
+      {/* Mobile All-Sections Sheet (Bottom Sheet, Safe-Area Padded) */}
+      <MobileSheet
+        open={mobileMenuOpen}
+        title="All Tulumi Sections"
+        subtitle="Jump directly to any learning skill, tool, or setting"
+        onClose={() => setMobileMenuOpen(false)}
+      >
+        <nav aria-label="All Tulumi sections" className="space-y-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
+              <div className="mb-1.5 px-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-ink-muted">
+                {group.title}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {group.items.map((item) => {
+                  const active = isActive(item);
+                  const accent = getRouteAccent(item.to);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                        active
+                          ? "border-greenjp-border bg-greenjp-soft text-ink-heading"
+                          : "border-warmgray bg-cream/60 text-ink-heading hover:bg-bluejp-mist"
+                      }`}
+                    >
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${accent.softBg} ${accent.icon}`}
+                      >
+                        <Icon size={15} />
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-            <nav aria-label="All Tulumi sections" className="mt-3 flex-1 space-y-4 overflow-y-auto pr-1">
-              {NAV_GROUPS.map((group) => (
-                <div key={group.title}>
-                  <div className="mb-1.5 px-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-ink-muted">
-                    {group.title}
-                  </div>
-                  <div className="space-y-1">
-                    {group.items.map((item) => {
-                      const active = isActive(item);
-                      const accent = getRouteAccent(item.to);
-                      const Icon = item.icon;
-                      return (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={`flex min-h-[44px] items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-bold ${
-                            active
-                              ? "border-greenjp-border bg-greenjp-soft text-ink-heading"
-                              : "border-transparent text-ink-secondary hover:bg-cream hover:text-ink-heading"
-                          }`}
-                        >
-                          <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${accent.softBg} ${accent.icon}`}>
-                            <Icon size={16} />
-                          </span>
-                          <span>{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </nav>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="mt-3 min-h-[44px] rounded-xl border border-warmgray bg-cream px-4 py-2.5 text-xs font-extrabold text-ink-heading hover:bg-bluejp-mist"
-            >
-              Log out ({user?.username})
-            </button>
-          </div>
-        </div>
-      )}
+          ))}
+        </nav>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="mt-4 min-h-[44px] w-full rounded-xl border border-warmgray bg-cream px-4 py-2.5 text-xs font-extrabold text-ink-heading hover:bg-bluejp-mist"
+        >
+          Log out ({user?.username})
+        </button>
+      </MobileSheet>
 
       {/* Main Content (Adjusts for Collapsible Sidebar & Fixed iPhone Tab Bar) */}
       <div
-        className={`pb-[calc(5.75rem+env(safe-area-inset-bottom))] transition-[padding] duration-200 lg:pb-12 ${
+        className={`pb-[calc(4.75rem+env(safe-area-inset-bottom))] transition-[padding] duration-200 lg:pb-12 ${
           collapsed ? "lg:pl-[74px]" : "lg:pl-64"
         }`}
       >
-        <main className="animate-page-enter mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+        <main className="animate-page-enter mx-auto max-w-6xl px-3 py-3 sm:px-6 sm:py-5 lg:px-10 lg:py-7">
           {!isOnline && (
             <div
               role="status"
@@ -472,7 +453,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </button>
                   ) : (
                     <Link
-                      to="/achievements"
+                      to="/achievements?tab=app"
                       className="rounded-lg border border-bluejp-border bg-ivory px-2.5 py-1 text-[11px] font-bold text-ink-heading hover:bg-bluejp-pale"
                     >
                       How to install
@@ -494,11 +475,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      {/* Simplified Mobile 5-Tab Bottom Navigation Bar */}
+      {/* Polished Mobile 5-Tab Bottom Navigation Bar */}
       <nav
         aria-label="Mobile bottom navigation"
-        style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-warmgray bg-ivory/95 px-1.5 pt-1.5 shadow-dock backdrop-blur-md lg:hidden"
+        style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-warmgray bg-ivory/95 px-1 pt-1 shadow-dock backdrop-blur-md lg:hidden"
       >
         {MOBILE_TABS.map((tab) => {
           const active = isActive(tab);

@@ -266,11 +266,13 @@ html.dark {
 }
 
 /* iPhone Safe-Area Utilities (Notch, Dynamic Island & Home Indicator) */
-.safe-pt {
+.safe-pt,
+.pt-safe {
   padding-top: env(safe-area-inset-top);
 }
 
-.safe-pb {
+.safe-pb,
+.pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -281,6 +283,28 @@ html.dark {
 
 .min-h-dvh-safe {
   min-height: 100dvh;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Fluid mobile-first display headings (never forces zoom or overflows narrow iPhones) */
+.text-fluid-title {
+  font-size: clamp(1.25rem, 4.8vw, 1.875rem);
+  line-height: 1.2;
+}
+.text-fluid-hero {
+  font-size: clamp(1.375rem, 5.2vw, 1.8rem);
+  line-height: 1.18;
+}
+.text-fluid-kana {
+  font-size: clamp(2.75rem, 13vw, 4.5rem);
+  line-height: 1.05;
 }
 
 @keyframes fadeInUp {
@@ -457,9 +481,11 @@ html[data-jp-size="xlarge"] {
   overflow-wrap: anywhere;
 }
 
+/* Keep overflow-x: clip so iOS Safari position: sticky headers/docks work cleanly */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
+  box-sizing: border-box;
 }
 
 @media (prefers-reduced-motion: reduce) {

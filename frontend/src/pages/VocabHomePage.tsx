@@ -63,7 +63,7 @@ export function VocabHomePage() {
         }
       />
 
-      <Card tone="ivory" className="mb-8 p-6">
+      <Card tone="ivory" className="mb-4 p-4 sm:mb-7 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slatejp">
@@ -110,9 +110,9 @@ export function VocabHomePage() {
             title="Vocabulary Mastery by Skill"
             subtitle="Tracks six distinct dimensions separately so real retention counts — not just tapping an English meaning once"
           />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
             {intelligence.dimensions.map((dim) => (
-              <Card key={dim.key} tone="ivory" className="p-4">
+              <Card key={dim.key} tone="ivory" className="p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-2">
                   <Badge tone={dim.accent}>{dim.label}</Badge>
                   <span className="text-sm font-extrabold text-ink-heading">

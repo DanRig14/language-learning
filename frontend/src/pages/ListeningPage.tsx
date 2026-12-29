@@ -234,7 +234,7 @@ export function ListeningPage() {
   if (drillType && (activeDrillQ || drillResult)) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+        <div className="mx-auto max-w-3xl">
         <div className="mb-5 flex items-center justify-between gap-3">
           <button
             type="button"
@@ -425,30 +425,30 @@ export function ListeningPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
       {/* Hero Banner */}
-      <section className="rounded-2xl border border-mist bg-ivory p-6 shadow-card">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <section className="rounded-2xl border border-mist bg-ivory p-4 shadow-card sm:p-6">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
           <div>
-            <span className="inline-block rounded-full bg-pale-blue px-3 py-1 text-xs font-semibold text-deep-slate">
+            <span className="inline-block rounded-full bg-pale-blue px-2.5 py-0.5 text-[11px] font-semibold text-deep-slate sm:px-3 sm:py-1 sm:text-xs">
               Listening Studio · リスニング
             </span>
-            <h1 className="mt-2.5 text-2xl font-bold text-deep-slate sm:text-3xl">
+            <h1 className="text-fluid-title mt-2 font-bold text-deep-slate">
               Train Your Ear for Real Japanese
             </h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-ink-soft">
+            <p className="mt-1 hidden max-w-2xl text-sm text-ink-soft sm:block">
               Build natural comprehension from crisp beginner greetings all the way to JLPT N1
               commentary—with speed controls, audio-only practice, dictation, and shadowing.
             </p>
           </div>
           {recommendedLesson && (
-            <div className="shrink-0">
+            <div className="w-full shrink-0 sm:w-auto">
               <Link
                 to={`/listening/lesson/${recommendedLesson.slug}`}
-                className="inline-flex items-center gap-2 rounded-xl border border-dusty-blue/60 bg-pale-blue px-5 py-3 text-sm font-bold text-deep-slate shadow-xs transition hover:bg-soft-blue/80"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-dusty-blue/60 bg-pale-blue px-4 py-2.5 text-xs font-bold text-deep-slate shadow-xs transition hover:bg-soft-blue/80 sm:w-auto sm:px-5 sm:py-3 sm:text-sm"
               >
                 <span>▶</span>
-                <span>
+                <span className="truncate">
                   {recommendedLesson.completed ? "Replay" : "Start"}: {recommendedLesson.title}
                 </span>
               </Link>
@@ -456,35 +456,35 @@ export function ListeningPage() {
           )}
         </div>
 
-        {/* Listening Progress Stats Strip */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <div className="rounded-xl border border-mist/80 bg-cream/80 p-3.5">
-            <p className="text-xs font-medium text-ink-soft">Listening Accuracy</p>
-            <p className="mt-1 text-xl font-bold text-deep-slate">
+        {/* Listening Progress Stats Strip (compact 3-across primary metrics on iPhone) */}
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:grid-cols-5 sm:gap-3">
+          <div className="rounded-xl border border-mist/80 bg-cream/80 p-2.5 sm:p-3.5">
+            <p className="text-[10px] font-medium text-ink-soft sm:text-xs">Accuracy</p>
+            <p className="mt-0.5 text-base font-bold text-deep-slate sm:mt-1 sm:text-xl">
               {stats.overall_accuracy_pct}%
             </p>
           </div>
-          <div className="rounded-xl border border-mist/80 bg-cream/80 p-3.5">
-            <p className="text-xs font-medium text-ink-soft">Lessons Completed</p>
-            <p className="mt-1 text-xl font-bold text-deep-slate">
-              {stats.completed_lessons_count} / {stats.total_lessons_count}
+          <div className="rounded-xl border border-mist/80 bg-cream/80 p-2.5 sm:p-3.5">
+            <p className="text-[10px] font-medium text-ink-soft sm:text-xs">Lessons</p>
+            <p className="mt-0.5 text-base font-bold text-deep-slate sm:mt-1 sm:text-xl">
+              {stats.completed_lessons_count}/{stats.total_lessons_count}
             </p>
           </div>
-          <div className="rounded-xl border border-mist/80 bg-cream/80 p-3.5">
+          <div className="hidden rounded-xl border border-mist/80 bg-cream/80 p-3.5 sm:block">
             <p className="text-xs font-medium text-ink-soft">Audio Words Known</p>
             <p className="mt-1 text-xl font-bold text-deep-slate">
               {stats.words_recognized_by_audio}
             </p>
           </div>
-          <div className="rounded-xl border border-mist/80 bg-cream/80 p-3.5">
+          <div className="hidden rounded-xl border border-mist/80 bg-cream/80 p-3.5 sm:block">
             <p className="text-xs font-medium text-ink-soft">Sentence Comp.</p>
             <p className="mt-1 text-xl font-bold text-deep-slate">
               {stats.sentence_comprehension_pct}%
             </p>
           </div>
-          <div className="rounded-xl border border-mist/80 bg-cream/80 p-3.5">
-            <p className="text-xs font-medium text-ink-soft">Listening Time</p>
-            <p className="mt-1 text-xl font-bold text-deep-slate">
+          <div className="rounded-xl border border-mist/80 bg-cream/80 p-2.5 sm:p-3.5">
+            <p className="text-[10px] font-medium text-ink-soft sm:text-xs">Time</p>
+            <p className="mt-0.5 text-base font-bold text-deep-slate sm:mt-1 sm:text-xl">
               {formatMinutes(stats.total_listening_seconds)}
             </p>
           </div>

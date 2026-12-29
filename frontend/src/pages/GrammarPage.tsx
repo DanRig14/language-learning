@@ -124,54 +124,54 @@ export function GrammarPage() {
         }
       />
 
-      <div className="mb-6 inline-flex flex-wrap gap-1.5 rounded-2xl border border-warmgray bg-linen p-1.5 shadow-subtle">
+      <div className="mb-4 grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-warmgray bg-linen p-1 shadow-subtle sm:mb-6 sm:inline-flex sm:w-auto sm:p-1.5">
         <button
           type="button"
           onClick={() => setTab("points")}
-          className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+          className={`min-h-[40px] rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition sm:px-4 sm:py-2 ${
             tab === "points"
-              ? "bg-dusty text-ink-heading shadow-sm ring-1 ring-slatejp/30"
+              ? "bg-botanical text-botanical-fg shadow-sm"
               : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
           }`}
         >
-          Grammar Patterns ({points.length})
+          Patterns ({points.length})
         </button>
         <button
           type="button"
           onClick={() => setTab("comparisons")}
-          className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+          className={`min-h-[40px] rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition sm:px-4 sm:py-2 ${
             tab === "comparisons"
-              ? "bg-dusty text-ink-heading shadow-sm ring-1 ring-slatejp/30"
+              ? "bg-botanical text-botanical-fg shadow-sm"
               : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
           }`}
         >
-          Side-by-Side Comparisons ({comparisons.length})
+          Comparisons ({comparisons.length})
         </button>
       </div>
 
       {tab === "points" ? (
         <>
-          <Card tone="ivory" className="mb-6 flex flex-wrap items-center gap-3 p-4">
-            <div className="flex flex-wrap gap-1.5">
+          <Card tone="ivory" className="mb-4 flex flex-col gap-2.5 p-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:p-4">
+            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible">
               <button
                 type="button"
                 onClick={() => setJlptFilter(undefined)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                className={`min-h-[36px] shrink-0 rounded-xl px-3 py-1 text-xs font-bold transition ${
                   jlptFilter === undefined
-                    ? "border border-slatejp bg-dusty text-ink-heading"
+                    ? "border border-greenjp-border bg-greenjp-soft text-greenjp-deep"
                     : "bg-grayblue text-ink hover:bg-bluejp-pale"
                 }`}
               >
-                All Levels
+                All
               </button>
               {[5, 4, 3, 2, 1].map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setJlptFilter(lvl)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  className={`min-h-[36px] shrink-0 rounded-xl px-3 py-1 text-xs font-bold transition ${
                     jlptFilter === lvl
-                      ? "border border-dusty-border bg-dusty text-ink-heading"
+                      ? "border border-greenjp-border bg-greenjp-soft text-greenjp-deep"
                       : "bg-grayblue text-ink hover:bg-bluejp-pale"
                   }`}
                 >
@@ -232,7 +232,7 @@ export function GrammarPage() {
                   <Card
                     tone={pt.mastery_level > 0 ? "pale" : idx % 2 === 0 ? "ivory" : "grayblue"}
                     interactive
-                    className="flex h-full flex-col justify-between p-5"
+                    className="flex h-full flex-col justify-between p-3.5 sm:p-5"
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">

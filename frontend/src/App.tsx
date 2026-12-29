@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
+import { ToastProvider } from "./components/ui/Toast";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { TypographyProvider } from "./context/TypographyContext";
@@ -44,6 +45,7 @@ export function App() {
   return (
     <ThemeProvider>
       <PwaProvider>
+      <ToastProvider>
       <AuthProvider>
         <TypographyProvider>
         <BrowserRouter>
@@ -343,6 +345,7 @@ export function App() {
       </BrowserRouter>
         </TypographyProvider>
       </AuthProvider>
+      </ToastProvider>
       </PwaProvider>
     </ThemeProvider>
   );

@@ -486,52 +486,52 @@ export function SpeakingStudioPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
         {/* Hero Header + Speaking Stats */}
-        <section className="rounded-2xl border border-warmgray bg-ivory p-6 shadow-layered">
-          <span className="inline-block rounded-full border border-bluejp-soft bg-bluejp-pale px-3 py-1 text-xs font-bold text-ink-heading">
+        <section className="rounded-2xl border border-warmgray bg-ivory p-4 shadow-layered sm:p-6">
+          <span className="inline-block rounded-full border border-bluejp-soft bg-bluejp-pale px-2.5 py-0.5 text-[11px] font-bold text-ink-heading sm:px-3 sm:py-1 sm:text-xs">
             Speaking Studio · 会話スタジオ
           </span>
-          <h1 className="mt-2.5 text-2xl font-extrabold text-ink-heading sm:text-3xl">
+          <h1 className="text-fluid-title mt-2 font-extrabold text-ink-heading">
             Speak Real Japanese Aloud
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
+          <p className="mt-1 hidden max-w-2xl text-sm text-ink-secondary sm:block">
             Practice pronunciation against native Japanese speakers, hold multi-turn AI
             conversations and roleplays, describe visual scenes, and answer spoken questions.
           </p>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-warmgray bg-cream p-3.5">
-              <div className="text-xs font-semibold text-ink-secondary">Speaking Sessions</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
+          <div className="mt-3.5 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-4 sm:gap-3">
+            <div className="rounded-xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+              <div className="text-[11px] font-semibold text-ink-secondary sm:text-xs">Sessions</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
                 {overview.stats.total_sessions}
               </div>
             </div>
-            <div className="rounded-xl border border-warmgray bg-cream p-3.5">
-              <div className="text-xs font-semibold text-ink-secondary">Avg. Match Score</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
+            <div className="rounded-xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+              <div className="text-[11px] font-semibold text-ink-secondary sm:text-xs">Avg. Match</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
                 {overview.stats.avg_match_score}%
               </div>
             </div>
-            <div className="rounded-xl border border-warmgray bg-cream p-3.5">
-              <div className="text-xs font-semibold text-ink-secondary">Spoken Items Mastered</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
+            <div className="rounded-xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+              <div className="text-[11px] font-semibold text-ink-secondary sm:text-xs">Mastered</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
                 {overview.stats.spoken_items_mastered}
               </div>
             </div>
-            <div className="rounded-xl border border-warmgray bg-cream p-3.5">
-              <div className="text-xs font-semibold text-ink-secondary">Scenarios Completed</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
+            <div className="rounded-xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+              <div className="text-[11px] font-semibold text-ink-secondary sm:text-xs">Scenarios</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
                 {overview.stats.completed_scenarios}
               </div>
             </div>
           </div>
         </section>
 
-        {/* 6 Mode Tabs */}
+        {/* 6 Mode Tabs — Single-Line Horizontal Scroll on Mobile */}
         <nav
           aria-label="Speaking Studio modes"
-          className="flex flex-wrap gap-2 rounded-2xl border border-warmgray bg-ivory p-2 shadow-subtle"
+          className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl border border-warmgray bg-ivory p-1.5 shadow-subtle sm:flex-wrap sm:gap-2 sm:p-2"
         >
           {MODE_TABS.map((tab) => {
             const active = mode === tab.id;
@@ -540,14 +540,14 @@ export function SpeakingStudioPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => switchMode(tab.id)}
-                className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                className={`flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold transition sm:px-3.5 sm:py-2 ${
                   active
-                    ? "border-dusty-border bg-bluejp-pale text-ink-heading shadow-subtle"
+                    ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep shadow-subtle"
                     : "border-transparent text-ink-secondary hover:bg-cream hover:text-ink-heading"
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="font-jp text-[11px] opacity-80">{tab.jp}</span>
+                <span className="hidden font-jp text-[11px] opacity-80 sm:inline">{tab.jp}</span>
               </button>
             );
           })}
@@ -555,7 +555,7 @@ export function SpeakingStudioPage() {
 
         {/* MODE 1: PRONUNCIATION PRACTICE */}
         {mode === "pronunciation" && activePron && (
-          <section className="space-y-4 rounded-2xl border border-warmgray bg-ivory p-6 shadow-layered">
+          <section className="space-y-4 rounded-2xl border border-warmgray bg-ivory p-4 shadow-layered sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="rounded-full border border-bluejp-soft bg-bluejp-pale px-3 py-0.5 text-xs font-bold uppercase text-ink-heading">

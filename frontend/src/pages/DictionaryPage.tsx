@@ -62,36 +62,36 @@ export function DictionaryPage() {
   return (
     <AppShell>
       <div className="space-y-5">
-        <header className="rounded-3xl border border-bluejp-soft bg-ivory p-5 shadow-layered sm:p-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-dusty-border bg-bluejp-pale px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-ink-heading">
+        <header className="rounded-2xl border border-bluejp-soft bg-ivory p-4 shadow-layered sm:rounded-3xl sm:p-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-dusty-border bg-bluejp-pale px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-heading sm:px-3 sm:text-[11px]">
             <span>Japanese Dictionary</span>
             <span className="font-jp">統合辞書</span>
           </div>
-          <h1 className="mt-2 text-2xl font-extrabold text-ink-heading sm:text-3xl">
+          <h1 className="text-fluid-title mt-1.5 font-extrabold text-ink-heading">
             Search Vocabulary, Kanji &amp; Grammar
           </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
+          <p className="mt-1 hidden text-xs text-ink-secondary sm:block sm:text-sm">
             Search by Japanese (食べる), Kana (たべる), Romaji (taberu), Kanji (食), or English (eat) — and save words directly to SRS.
           </p>
 
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="mt-3 flex flex-col gap-2.5 sm:mt-4 sm:flex-row sm:items-center sm:gap-3">
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Try: mizu, 食べる, water, たい, 学校…"
+              placeholder="Try: mizu, 食べる, water, たい…"
               aria-label="Search Japanese dictionary"
-              className="min-h-[48px] flex-1 rounded-2xl border border-bluejp-soft bg-cream px-4 py-2.5 text-base font-bold text-ink-heading placeholder:font-medium placeholder:text-ink-muted"
+              className="min-h-[46px] flex-1 rounded-2xl border border-bluejp-soft bg-cream px-3.5 py-2 text-base font-bold text-ink-heading placeholder:font-medium placeholder:text-ink-muted"
             />
-            <div className="flex flex-wrap gap-1.5">
+            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible">
               {([undefined, 5, 4, 3, 2, 1] as const).map((lvl) => (
                 <button
                   key={String(lvl)}
                   type="button"
                   onClick={() => setJlptLevel(lvl)}
-                  className={`min-h-[44px] rounded-xl border px-3 text-xs font-extrabold transition ${
+                  className={`min-h-[40px] shrink-0 rounded-xl border px-3 text-xs font-extrabold transition ${
                     jlptLevel === lvl
-                      ? "border-slatejp bg-bluejp-pale text-ink-heading"
+                      ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep"
                       : "border-warmgray bg-cream text-ink-secondary hover:text-ink-heading"
                   }`}
                 >

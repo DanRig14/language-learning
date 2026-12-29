@@ -91,7 +91,7 @@ export function KanjiDeckPage() {
         }
       />
 
-      <Card tone="ivory" className="mb-6 flex flex-wrap items-center justify-between gap-3 p-4">
+      <Card tone="ivory" className="mb-4 flex flex-wrap items-center justify-between gap-2.5 p-3 sm:mb-6 sm:gap-3 sm:p-4">
         <input
           type="search"
           value={search}
@@ -114,14 +114,14 @@ export function KanjiDeckPage() {
         <LoadingState message="Loading kanji cards..." />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-5">
+          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3.5 md:grid-cols-5">
             {items.map((item) => {
               const isSelected = selectedIds.includes(item.id);
               const isLearned = item.repetitions > 0;
               return (
                 <div
                   key={item.id}
-                  className={`flex flex-col justify-between rounded-2xl border p-4 text-center shadow-layered transition duration-150 ${
+                  className={`flex flex-col justify-between rounded-2xl border p-2.5 text-center shadow-layered transition duration-150 sm:p-4 ${
                     isSelected
                       ? "border-slatejp bg-bluejp-pale ring-2 ring-dusty"
                       : isLearned

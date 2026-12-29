@@ -397,7 +397,7 @@ export function ImmersionScenarioPage() {
           <div className="space-y-4">
             {/* Past Conversation Turns */}
             {attempt.turns.length > 0 && (
-              <div className="space-y-3 rounded-3xl border border-warmgray bg-ivory p-4 shadow-layered">
+              <div className="space-y-2.5 rounded-2xl border border-warmgray bg-ivory p-3 shadow-layered sm:space-y-3 sm:rounded-3xl sm:p-4">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
                   Conversation History
                 </div>

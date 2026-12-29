@@ -511,17 +511,17 @@ export function CustomizableDashboard({
                 Last 7 days
               </span>
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {(engagement?.weekly_calendar ?? []).map((day) => (
                 <div
                   key={day.date}
-                  className={`flex flex-col items-center rounded-xl border p-2 text-center ${
+                  className={`flex flex-col items-center rounded-lg border px-0.5 py-1.5 text-center sm:rounded-xl sm:p-2 ${
                     day.meaningful_activity
                       ? "border-sage bg-sage-soft"
                       : "border-warmgray bg-cream"
                   }`}
                 >
-                  <span className="text-[10px] font-bold text-ink-label">
+                  <span className="text-[9px] font-bold text-ink-label sm:text-[10px]">
                     {day.day_label}
                   </span>
                   <span className="mt-1 text-xs font-extrabold text-ink-heading">

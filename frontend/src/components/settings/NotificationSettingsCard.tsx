@@ -333,7 +333,7 @@ export function NotificationSettingsCard() {
       : { tone: "pale" as const, label: "Not Enabled" };
 
   return (
-    <Card tone="ivory" className="p-6">
+    <Card tone="ivory" className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeader
           title="Smart Daily Notifications"
@@ -786,10 +786,11 @@ export function NotificationSettingsCard() {
               }
               className="rounded-xl border border-bluejp-soft bg-ivory px-2.5 py-1.5 text-xs font-semibold text-ink-heading disabled:opacity-50"
             />
-            <div className="ml-auto">
+            <div className="w-full sm:ml-auto sm:w-auto">
               <Button
                 size="sm"
                 variant="primary"
+                className="w-full sm:w-auto"
                 disabled={savingPrefs}
                 onClick={() => void handleSavePreferences()}
               >

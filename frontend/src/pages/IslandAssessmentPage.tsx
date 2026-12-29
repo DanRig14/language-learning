@@ -394,7 +394,10 @@ export function IslandAssessmentPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <main
+        style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto max-w-3xl px-3 py-3 sm:px-4 sm:py-8"
+      >
         {loading ? (
           <LoadingState message="Preparing your Island Final Assessment..." />
         ) : error || !detail ? (
@@ -435,7 +438,7 @@ export function IslandAssessmentPage() {
             </div>
           </Card>
         ) : stage === "intro" ? (
-          <Card tone="ivory" className="space-y-5 p-6 sm:p-8">
+          <Card tone="ivory" className="space-y-4 p-4 sm:space-y-5 sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="flex flex-wrap gap-2">
@@ -457,16 +460,16 @@ export function IslandAssessmentPage() {
               <TulumiMascot mood="happy" stage="growing" size={84} />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-warmgray bg-cream p-3.5 text-center">
-                <div className="text-xs font-bold text-ink-label">Length</div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
-                  {questions.length} Questions (~20 min)
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="rounded-2xl border border-warmgray bg-cream p-2.5 text-center sm:p-3.5">
+                <div className="text-[10px] font-bold text-ink-label sm:text-xs">Length</div>
+                <div className="mt-0.5 text-sm font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
+                  {questions.length} Qs
                 </div>
               </div>
-              <div className="rounded-2xl border border-warmgray bg-cream p-3.5 text-center">
-                <div className="text-xs font-bold text-ink-label">
-                  Passing Score
+              <div className="rounded-2xl border border-warmgray bg-cream p-2.5 text-center sm:p-3.5">
+                <div className="text-[10px] font-bold text-ink-label sm:text-xs">
+                  Pass
                 </div>
                 <div className="mt-1 text-lg font-extrabold text-ink-heading">
                   {detail.challenge.passing_score}%+

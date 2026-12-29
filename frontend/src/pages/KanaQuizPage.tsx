@@ -247,7 +247,7 @@ export function KanaQuizPage({ mode }: { mode: "learn" | "test" }) {
           const item = uniqueTeachItems[teachIdx] ?? uniqueTeachItems[0];
           const isLastTeach = teachIdx + 1 >= uniqueTeachItems.length;
           return (
-            <Card tone="ivory" className="animate-soft-pop space-y-6 p-6 sm:p-8">
+            <Card tone="ivory" className="animate-soft-pop space-y-4 p-4 sm:space-y-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge tone="sage">
                   Step 1: Meet the Characters ({teachIdx + 1}/{uniqueTeachItems.length})

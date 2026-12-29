@@ -303,10 +303,10 @@ export function WritingStudioPage() {
           </div>
         </section>
 
-        {/* 6 Writing Mode Tabs */}
+        {/* 6 Writing Mode Tabs — Single-Line Horizontal Scroll on Mobile */}
         <nav
           aria-label="Writing Studio modes"
-          className="flex flex-wrap gap-2 rounded-2xl border border-warmgray bg-ivory p-2 shadow-subtle"
+          className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl border border-warmgray bg-ivory p-1.5 shadow-subtle sm:flex-wrap sm:gap-2 sm:p-2"
         >
           {TABS.map((t) => {
             const active = tab === t.id;
@@ -318,14 +318,14 @@ export function WritingStudioPage() {
                   setTab(t.id);
                   setHwResult(null);
                 }}
-                className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                className={`flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold transition sm:px-3.5 sm:py-2 ${
                   active
-                    ? "border-dusty-border bg-bluejp-pale text-ink-heading shadow-subtle"
+                    ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep shadow-subtle"
                     : "border-transparent text-ink-secondary hover:bg-cream hover:text-ink-heading"
                 }`}
               >
                 <span>{t.label}</span>
-                <span className="font-jp text-[11px] opacity-80">{t.jp}</span>
+                <span className="hidden font-jp text-[11px] opacity-80 sm:inline">{t.jp}</span>
               </button>
             );
           })}
@@ -333,7 +333,7 @@ export function WritingStudioPage() {
 
         {/* TAB 1: KANA HANDWRITING */}
         {tab === "kana" && activeKana && (
-          <section className="grid gap-6 rounded-2xl border border-warmgray bg-ivory p-6 shadow-layered lg:grid-cols-12">
+          <section className="grid gap-4 rounded-2xl border border-warmgray bg-ivory p-4 shadow-layered sm:gap-6 sm:p-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-2">
                 {(["hiragana", "katakana"] as const).map((s) => (
@@ -438,7 +438,7 @@ export function WritingStudioPage() {
 
         {/* TAB 2: KANJI HANDWRITING */}
         {tab === "kanji" && activeKanji && (
-          <section className="grid gap-6 rounded-2xl border border-warmgray bg-ivory p-6 shadow-layered lg:grid-cols-12">
+          <section className="grid gap-4 rounded-2xl border border-warmgray bg-ivory p-4 shadow-layered sm:gap-6 sm:p-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-5">
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full border border-bluejp-soft bg-bluejp-pale px-3 py-1 text-xs font-bold uppercase text-ink-heading">
@@ -491,7 +491,7 @@ export function WritingStudioPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
                 {KANJI_STROKES.map((k, idx) => (
                   <button
                     key={k.character}

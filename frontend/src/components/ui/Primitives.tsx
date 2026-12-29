@@ -199,27 +199,27 @@ export function PageHeader({
 
   return (
     <header
-      className={`mb-8 rounded-3xl border px-5 py-5 shadow-subtle sm:px-7 sm:py-6 ${accentRuleCls}`}
+      className={`mb-4 rounded-2xl border px-4 py-3.5 shadow-subtle sm:mb-7 sm:rounded-3xl sm:px-7 sm:py-5 ${accentRuleCls}`}
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0 max-w-2xl">
           {eyebrow && (
-            <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.13em] text-ink-label">
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.13em] text-ink-label sm:text-[11px]">
               <span className="h-1.5 w-1.5 rounded-full bg-botanical" />
               <span>{eyebrow}</span>
             </div>
           )}
-          <h1 className="mt-1.5 text-2xl font-extrabold tracking-[-0.025em] text-ink-heading sm:text-3xl">
+          <h1 className="text-fluid-title mt-1 font-extrabold tracking-[-0.025em] text-ink-heading">
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+            <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
               {subtitle}
             </p>
           )}
         </div>
         {actions && (
-          <div className="flex flex-wrap items-center gap-2.5">{actions}</div>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">{actions}</div>
         )}
       </div>
     </header>
@@ -236,9 +236,9 @@ export function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink-heading">
+    <div className="mb-3 flex flex-wrap items-end justify-between gap-2 sm:mb-4">
+      <div className="min-w-0">
+        <h2 className="text-base font-extrabold tracking-[-0.02em] text-ink-heading sm:text-lg">
           {title}
         </h2>
         {subtitle && (

@@ -38,7 +38,7 @@ export function KanjiHomePage() {
         }
       />
 
-      <Card tone="ivory" className="mb-8 p-6">
+      <Card tone="ivory" className="mb-4 p-4 sm:mb-7 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slatejp">

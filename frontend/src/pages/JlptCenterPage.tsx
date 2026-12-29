@@ -478,7 +478,7 @@ export function JlptCenterPage() {
                     Select any level to open its roadmap, practice bank, and mock exams
                   </span>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-5">
                   {overview.levels.map((lvl) => {
                     const isSelected = selectedLevel === lvl.level;
                     const badgeClass =
@@ -489,7 +489,7 @@ export function JlptCenterPage() {
                         key={lvl.code}
                         type="button"
                         onClick={() => void handleSelectLevel(lvl.level)}
-                        className={`flex flex-col rounded-2xl border p-4 text-left transition ${
+                        className={`flex w-[220px] shrink-0 flex-col rounded-2xl border p-3.5 text-left transition sm:w-auto sm:p-4 ${
                           isSelected
                             ? "border-slatejp bg-bluejp-pale/80 shadow-layered"
                             : "border-warmgray bg-ivory hover:border-dusty-border hover:bg-bluejp-mist/50"

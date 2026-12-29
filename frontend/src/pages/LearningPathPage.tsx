@@ -611,51 +611,34 @@ export function LearningPathPage() {
   return (
     <AppShell>
       {/* Compact World-Integrated Learning Path Header */}
-      <header className="mb-5 rounded-3xl border border-bluejp-soft bg-ivory px-5 py-4 shadow-layered">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1">
+      <header className="mb-3.5 rounded-2xl border border-bluejp-soft bg-ivory px-4 py-3 shadow-layered sm:mb-5 sm:rounded-3xl sm:px-5 sm:py-4">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-dusty-border bg-bluejp-pale px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-heading">
-                Tulumi Adventure World
+              <span className="rounded-full border border-dusty-border bg-bluejp-pale px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-heading">
+                Ch {data?.current_chapter_number ?? 1} · {currentDest.name}
               </span>
               {data && (
-                <span className="text-xs font-bold text-ink-secondary">
-                  Current: <strong className="text-ink-heading">Ch {data.current_chapter_number} · {currentDest.name}</strong>
+                <span className="text-[11px] font-bold text-ink-secondary">
+                  {overallPct}% · {completedLessonsCount}/{totalLessonsCount} lessons · {masteredChaptersCount}/12 islands
                 </span>
               )}
             </div>
-            <h1 className="text-xl font-extrabold tracking-tight text-ink-heading sm:text-2xl">
+            <h1 className="text-fluid-title font-extrabold tracking-tight text-ink-heading">
               Japanese Learning Path
             </h1>
-            <p className="text-xs text-ink-secondary">
+            <p className="hidden text-xs text-ink-secondary sm:block">
               Travel across 12 illustrated destinations from Kana Gardens to Mastery Summit.
             </p>
           </div>
 
           {data && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Compact Progress & Mastery Pill */}
-              <div className="flex items-center gap-3 rounded-2xl border border-warmgray bg-cream px-3.5 py-2">
-                <div>
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
-                    Progress · {overallPct}%
-                  </div>
-                  <div className="text-xs font-extrabold text-ink-heading">
-                    {completedLessonsCount}/{totalLessonsCount} Lessons · {masteredChaptersCount}/12 Islands
-                  </div>
-                </div>
-                <div className="h-2 w-20 overflow-hidden rounded-full bg-warmgray/80">
-                  <div
-                    className="h-full rounded-full bg-slatejp"
-                    style={{ width: `${overallPct}%` }}
-                  />
-                </div>
-              </div>
-
+            <div className="flex flex-wrap items-center gap-2">
               {nextActiveLesson && (
                 <Button
                   variant="primary"
                   size="sm"
+                  className="flex-1 sm:flex-none"
                   onClick={() =>
                     navigate(
                       `/path/lesson/${encodeURIComponent(nextActiveLesson.slug)}`
@@ -663,7 +646,7 @@ export function LearningPathPage() {
                   }
                 >
                   <PlayIcon size={13} />
-                  <span>Continue Learning</span>
+                  <span>Continue</span>
                 </Button>
               )}
 
@@ -671,29 +654,66 @@ export function LearningPathPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode("map")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
                     viewMode === "map"
-                      ? "bg-dusty text-ink-heading shadow-xs"
+                      ? "bg-botanical text-botanical-fg shadow-xs"
                       : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
                   }`}
                 >
-                  World Map
+                  Path
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                  className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
                     viewMode === "list"
-                      ? "bg-dusty text-ink-heading shadow-xs"
+                      ? "bg-botanical text-botanical-fg shadow-xs"
                       : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
                   }`}
                 >
-                  All Chapters
+                  Chapters
                 </button>
               </div>
             </div>
           )}
         </div>
+
+        {/* Mobile-first Horizontal Island Selector Strip (zero pinch-to-zoom) */}
+        {data && (
+          <div
+            aria-label="Select learning island"
+            className="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-0.5"
+          >
+            {data.chapters.map((ch) => {
+              const dest = getWorldDestination(ch.chapter_number);
+              const isSelected = ch.chapter_number === selectedChapterNum;
+              const isDone = ch.status === "completed";
+              const isCurrent = ch.status === "current";
+              return (
+                <button
+                  key={ch.chapter_number}
+                  type="button"
+                  onClick={() => {
+                    handleSelectIsland(ch.chapter_number);
+                    setExpandedChapters((prev) => ({ ...prev, [ch.chapter_number]: true }));
+                  }}
+                  className={`flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold transition ${
+                    isSelected
+                      ? "border-greenjp-border bg-botanical text-botanical-fg shadow-xs"
+                      : isDone
+                      ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep"
+                      : isCurrent
+                      ? "border-bluejp-border bg-bluejp-pale text-bluejp-deep"
+                      : "border-warmgray bg-cream text-ink-secondary"
+                  }`}
+                >
+                  <span>{isDone ? "✓" : ch.chapter_number}</span>
+                  <span className="whitespace-nowrap">{dest.name.split(" ")[0]}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       {loading && <LoadingState message="Charting your 12-destination Japanese adventure world..." />}
@@ -728,9 +748,23 @@ export function LearningPathPage() {
             />
           )}
           {viewMode === "map" ? (
-            <>
-              {/* 1. EXPANSIVE INTERACTIVE ADVENTURE WORLD + TRAVEL GUIDE PANEL */}
-              <div className="grid gap-5 xl:grid-cols-[1fr_370px] xl:items-start">
+            <div className="flex flex-col gap-4 sm:gap-6">
+              {/* Mobile-first: Selected Island lessons appear FIRST above the large world map SVG */}
+              {selectedChapter && (
+                <div id="selected-island-stage" className="order-1 scroll-mt-6 lg:order-2">
+                  <IslandWindingPath
+                    chapter={selectedChapter}
+                    totalChapters={data.total_chapters}
+                    onSelectChapter={handleSelectIsland}
+                    onOpenBossChallenge={(ch) =>
+                      navigate(`/path/island/${ch.chapter_number}/assessment`)
+                    }
+                  />
+                </div>
+              )}
+
+              {/* Illustrated World Map + Travel Guide (first on desktop, scrollable below on mobile) */}
+              <div className="order-2 grid gap-4 sm:gap-5 lg:order-1 xl:grid-cols-[1fr_370px] xl:items-start">
                 <AdventureWorldMap
                   chapters={data.chapters}
                   selectedChapterNumber={selectedChapterNum}
@@ -750,21 +784,7 @@ export function LearningPathPage() {
                   />
                 )}
               </div>
-
-              {/* 2. FULL WINDING LESSON TRAIL FOR SELECTED DESTINATION */}
-              {selectedChapter && (
-                <div id="selected-island-stage" className="scroll-mt-6">
-                  <IslandWindingPath
-                    chapter={selectedChapter}
-                    totalChapters={data.total_chapters}
-                    onSelectChapter={handleSelectIsland}
-                    onOpenBossChallenge={(ch) =>
-                      navigate(`/path/island/${ch.chapter_number}/assessment`)
-                    }
-                  />
-                </div>
-              )}
-            </>
+            </div>
           ) : (
             <div className="space-y-6">
           {/* Quick Chapter Jumper Bar + Beginner JLPT Key */}

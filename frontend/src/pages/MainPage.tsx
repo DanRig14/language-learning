@@ -234,9 +234,9 @@ export function MainPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-7">
         {loadError && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-coraljp-border bg-coraljp-soft px-4 py-3 text-sm font-semibold text-coraljp-text">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-coraljp-border bg-coraljp-soft px-3.5 py-2.5 text-xs font-semibold text-coraljp-text sm:px-4 sm:py-3 sm:text-sm">
             <span>{loadError}</span>
             <Button size="sm" variant="outline" onClick={() => void loadDashboard()}>
               Retry
@@ -244,35 +244,41 @@ export function MainPage() {
           </div>
         )}
 
-        {/* A. COMPACT COLORFUL HEADER */}
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
+        {/* A. COMPACT HEADER — Greeting, Streak, XP & Profile (fits comfortably on 1–2 tight lines on iPhone) */}
+        <header className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="hidden shrink-0 sm:block">
               <TulumiMascot mood={mascotMood} stage={growth.id} size={46} />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-extrabold tracking-tight text-ink-heading">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <h1 className="text-fluid-hero truncate font-extrabold tracking-tight text-ink-heading">
                   {greeting.en}, {user?.username ?? "Learner"}
                 </h1>
-                <span className="font-jp text-xs font-semibold text-ink-muted">
+                <span className="hidden font-jp text-xs font-semibold text-ink-muted sm:inline">
                   {greeting.jp}
                 </span>
               </div>
-              <p className="mt-0.5 text-sm text-ink-secondary">{greeting.line}</p>
+              <p className="hidden text-sm text-ink-secondary sm:mt-0.5 sm:block">
+                {greeting.line}
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-coraljp-border bg-coraljp-soft px-3 py-1.5 text-xs font-extrabold text-coraljp-text">
-              <FlameIcon size={13} />
-              <span>{currentStreak}d streak</span>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-coraljp-border bg-coraljp-soft px-2.5 py-1 text-[11px] font-extrabold text-coraljp-text sm:px-3 sm:py-1.5 sm:text-xs">
+              <FlameIcon size={12} />
+              <span>{currentStreak}d</span>
+              <span className="hidden sm:inline">streak</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-yellowjp-border bg-yellowjp-soft px-3 py-1.5 text-xs font-extrabold text-yellowjp-text">
-              <StarIcon size={13} />
+            <span className="inline-flex items-center gap-1 rounded-full border border-yellowjp-border bg-yellowjp-soft px-2.5 py-1 text-[11px] font-extrabold text-yellowjp-text sm:px-3 sm:py-1.5 sm:text-xs">
+              <StarIcon size={12} />
               <span>
-                Lv {levelNum} · {totalXp} XP
+                {todayXp}/{dailyGoal} XP
               </span>
+            </span>
+            <span className="hidden items-center gap-1 rounded-full border border-bluejp-border bg-bluejp-pale px-3 py-1.5 text-xs font-extrabold text-bluejp-deep sm:inline-flex">
+              Lv {levelNum} · {totalXp} XP
             </span>
             {engagement?.can_recover_streak && (
               <Button
@@ -282,7 +288,7 @@ export function MainPage() {
                 onClick={() => void handleRecoverStreak()}
               >
                 {recovering
-                  ? "Recovering…"
+                  ? "…"
                   : `Recover ${engagement.missed_streak_backup}d`}
               </Button>
             )}
@@ -290,51 +296,55 @@ export function MainPage() {
               to="/achievements"
               title="Profile & Settings"
               aria-label="Open profile and settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-pinkjp-border bg-pinkjp-soft text-xs font-extrabold uppercase text-pinkjp-text transition hover:border-pinkjp"
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-pinkjp-border bg-pinkjp-soft text-xs font-extrabold uppercase text-pinkjp-text transition hover:border-pinkjp lg:flex"
             >
               {(user?.username ?? "L").slice(0, 1)}
             </Link>
           </div>
         </header>
 
-        {/* B. CONTINUE LEARNING — PRIMARY FOCAL SECTION */}
-        <section className="overflow-hidden rounded-3xl border border-greenjp-border bg-gradient-to-br from-ivory via-ivory to-greenjp-soft p-6 shadow-layered sm:p-7">
+        {/* B. CONTINUE LEARNING — PRIMARY FOCAL CARD (immediately above the fold on iPhone) */}
+        <section className="overflow-hidden rounded-2xl border border-greenjp-border bg-gradient-to-br from-ivory via-ivory to-greenjp-soft p-4 shadow-layered sm:rounded-3xl sm:p-7">
           {loading && !pathData ? (
-            <div className="space-y-3 py-4">
-              <div className="h-4 w-32 animate-pulse rounded bg-grayblue" />
-              <div className="h-8 w-64 animate-pulse rounded bg-grayblue" />
-              <div className="h-4 w-full max-w-md animate-pulse rounded bg-grayblue" />
-              <div className="h-11 w-48 animate-pulse rounded-2xl bg-grayblue" />
+            <div className="space-y-2.5 py-2">
+              <div className="h-4 w-28 animate-pulse rounded bg-grayblue" />
+              <div className="h-7 w-56 animate-pulse rounded bg-grayblue" />
+              <div className="h-2.5 w-full animate-pulse rounded bg-grayblue" />
+              <div className="h-11 w-full animate-pulse rounded-2xl bg-grayblue sm:w-48" />
             </div>
           ) : (
-            <div className="grid gap-6 md:grid-cols-12 md:items-center">
-              <div className="space-y-4 md:col-span-8">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone="green">
-                    <PathIcon size={11} />
-                    <span>{currentDest.name}</span>
-                  </Badge>
-                  <span className="text-xs font-bold text-ink-secondary">
-                    Chapter {currentChapterNum} · {chapterDone}/{chapterTotal || "—"} lessons
-                  </span>
+            <div className="grid gap-4 md:grid-cols-12 md:items-center md:gap-6">
+              <div className="space-y-3 md:col-span-8 md:space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="green">
+                      <PathIcon size={11} />
+                      <span>{currentDest.name}</span>
+                    </Badge>
+                    <span className="text-[11px] font-bold text-ink-secondary sm:text-xs">
+                      Ch {currentChapterNum} · {chapterDone}/{chapterTotal || "—"} done
+                    </span>
+                  </div>
+                  {nextLesson?.estimated_minutes && (
+                    <span className="text-[11px] font-bold text-ink-muted">
+                      ~{nextLesson.estimated_minutes} min
+                    </span>
+                  )}
                 </div>
 
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-greenjp-deep">
-                    Ready to grow your Japanese?
-                  </p>
-                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-heading sm:text-[1.8rem]">
+                  <h2 className="text-fluid-title font-extrabold tracking-tight text-ink-heading">
                     {nextLesson?.title ?? currentChapter?.title ?? "Hiragana Vowels"}
                   </h2>
-                  <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-secondary">
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary sm:line-clamp-none sm:text-sm">
                     {nextLesson?.summary ??
                       currentChapter?.description ??
                       "Continue right where you left off."}
                   </p>
                 </div>
 
-                <div className="max-w-md space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-bold text-ink-secondary">
+                <div className="max-w-md space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-ink-secondary sm:text-xs">
                     <span>Chapter progress</span>
                     <span className="text-greenjp-deep">{chapterPct}%</span>
                   </div>
@@ -342,11 +352,11 @@ export function MainPage() {
                     value={chapterDone}
                     max={Math.max(1, chapterTotal)}
                     tone="green"
-                    height="h-2.5"
+                    height="h-2"
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 pt-0.5 sm:gap-3 sm:pt-1">
                   <Link
                     to={
                       nextLesson
@@ -364,7 +374,7 @@ export function MainPage() {
                   </Link>
                   <Link
                     to="/path"
-                    className="text-xs font-extrabold text-bluejp-deep hover:underline"
+                    className="hidden text-xs font-extrabold text-bluejp-deep hover:underline sm:inline"
                   >
                     View all chapters →
                   </Link>
@@ -388,8 +398,58 @@ export function MainPage() {
           )}
         </section>
 
+        {/* B2. INLINE REVIEW / WEAK AREAS REMINDER (prominently visible above the fold when active) */}
+        {weakAreaCount > 0 && (
+          <Link
+            to="/review"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-coraljp-border bg-coraljp-soft/80 px-4 py-2.5 transition hover:border-coraljp sm:px-5 sm:py-3.5"
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-coraljp-text sm:text-sm">
+                {weakAreaCount} item{weakAreaCount === 1 ? "" : "s"} ready to reinforce
+              </div>
+              <div className="hidden text-xs text-ink-secondary sm:block">
+                Collected automatically from missed lessons, reading, listening, and reviews.
+              </div>
+            </div>
+            <span className="shrink-0 rounded-xl bg-ivory/90 px-2.5 py-1 text-[11px] font-extrabold text-coraljp-text sm:bg-transparent sm:p-0 sm:text-xs">
+              Review →
+            </span>
+          </Link>
+        )}
+
+        {/* B3. QUICK ACCESS (2x2 compact grid directly reachable on mobile above the fold) */}
+        <section className="space-y-2 sm:hidden" aria-label="Quick study access">
+          <div className="grid grid-cols-2 gap-2">
+            {QUICK_ACCESS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`flex min-h-[56px] items-center gap-2.5 rounded-2xl border px-3 py-2.5 shadow-subtle transition active:scale-[0.98] ${item.cardCls}`}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${item.iconCls}`}
+                  >
+                    <Icon size={17} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className={`truncate text-xs font-extrabold ${item.tagCls}`}>
+                      {item.label}
+                    </div>
+                    <div className="truncate text-[10px] font-medium text-ink-secondary">
+                      {item.subtitle}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
         {/* C & D. DAILY ROUTINE CHECKLIST + PROGRESS SUMMARY */}
-        <div className="grid gap-8 lg:grid-cols-12">
+        <div className="grid gap-5 sm:gap-8 lg:grid-cols-12">
           {/* C. Adaptive Daily Routine & Interactive Checklist */}
           <div className="lg:col-span-7">
             <DailyRoutineCard
@@ -500,26 +560,6 @@ export function MainPage() {
           </section>
         </div>
 
-        {/* E. WEAK AREAS ALERT (only displayed when real mistakes need reinforcement) */}
-        {weakAreaCount > 0 && (
-          <Link
-            to="/review"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-coraljp-border bg-coraljp-soft/75 px-5 py-3.5 transition hover:border-coraljp"
-          >
-            <div>
-              <div className="text-sm font-extrabold text-coraljp-text">
-                {weakAreaCount} weak item{weakAreaCount === 1 ? "" : "s"} ready to reinforce
-              </div>
-              <div className="text-xs text-ink-secondary">
-                Collected automatically from missed lessons, reading, listening, and reviews.
-              </div>
-            </div>
-            <span className="shrink-0 text-xs font-extrabold text-coraljp-text">
-              Practice in Review Studio →
-            </span>
-          </Link>
-        )}
-
         {/* F. LEARNING JOURNEY — 12-DESTINATION PREVIEW */}
         <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -579,8 +619,8 @@ export function MainPage() {
           </div>
         </section>
 
-        {/* F. QUICK ACCESS (4 distinct colorful destinations) */}
-        <section className="space-y-3">
+        {/* F. QUICK ACCESS (desktop/tablet — mobile shows compact 2x2 above the fold) */}
+        <section className="hidden space-y-3 sm:block">
           <h2 className="text-lg font-extrabold tracking-tight text-ink-heading">
             Quick Access
           </h2>

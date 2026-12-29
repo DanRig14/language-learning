@@ -78,7 +78,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Tulumi Japanese Learning API",
-    version="1.15.20",
+    version="1.15.22",
     lifespan=lifespan,
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",

@@ -44,7 +44,7 @@ export function ShortcutsHintBar({
 
   return (
     <div
-      className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warmgray/80 bg-ivory/80 px-3.5 py-2 text-[11px] font-semibold text-ink-secondary ${className}`}
+      className={`mt-4 hidden flex-wrap items-center justify-between gap-2 rounded-2xl border border-warmgray/80 bg-ivory/80 px-3.5 py-2 text-[11px] font-semibold text-ink-secondary sm:flex ${className}`}
     >
       <div className="hidden flex-wrap items-center gap-3 sm:flex">
         {items.map((item) => (

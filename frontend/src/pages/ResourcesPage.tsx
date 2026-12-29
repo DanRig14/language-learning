@@ -44,7 +44,7 @@ export function ResourcesPage() {
         }
       />
 
-      <Card tone="pale" className="mb-6 p-5 text-sm text-ink">
+      <Card tone="pale" className="mb-4 p-3.5 text-xs sm:mb-6 sm:p-5 sm:text-sm text-ink">
         This personal-use Japanese-learning platform synthesizes concepts, natural examples,
         and JLPT level groupings from the following trusted resources into unified
         explanations:
@@ -55,7 +55,7 @@ export function ResourcesPage() {
       ) : (
         <div className="space-y-3">
           {sources.map((src, idx) => (
-            <Card key={src.slug} tone={idx % 2 === 0 ? "ivory" : "grayblue"} className="p-5">
+            <Card key={src.slug} tone={idx % 2 === 0 ? "ivory" : "grayblue"} className="p-3.5 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slatejp">{src.name}</h2>
                 <Badge tone="pale">{src.source_type}</Badge>
@@ -73,7 +73,7 @@ export function ResourcesPage() {
       )}
 
       {/* Native Japanese Audio Sources & Licenses */}
-      <Card tone="ivory" className="mt-8 p-6">
+      <Card tone="ivory" className="mt-5 p-4 sm:mt-8 sm:p-6">
         <h2 className="text-lg font-bold text-deep-slate">
           Native Japanese Audio Sources &amp; Licenses
         </h2>

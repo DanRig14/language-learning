@@ -380,19 +380,19 @@ export function ReadingLibraryPage() {
   return (
     <AppShell>
       {/* EDITORIAL HERO SECTION */}
-      <section className="mb-7 overflow-hidden rounded-3xl border border-bluejp-soft bg-gradient-to-br from-bluejp-pale/85 via-ivory to-cream p-6 shadow-layered sm:p-8">
-        <div className="grid items-center gap-7 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
+      <section className="mb-4 overflow-hidden rounded-2xl border border-bluejp-soft bg-gradient-to-br from-bluejp-pale/85 via-ivory to-cream p-4 shadow-layered sm:mb-7 sm:rounded-3xl sm:p-7">
+        <div className="grid items-center gap-4 sm:gap-7 lg:grid-cols-12">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="pale">Tulumi Digital Library</Badge>
               <span className="font-jp text-xs font-bold text-ink-label">読書図書館</span>
             </div>
 
             <div>
-              <h1 className="text-3xl font-extrabold tracking-[-0.03em] text-ink-heading sm:text-4xl">
+              <h1 className="text-fluid-hero font-extrabold tracking-[-0.03em] text-ink-heading">
                 Read Real Japanese, Gently Guided
               </h1>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-secondary">
+              <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-ink-secondary sm:mt-2 sm:text-sm">
                 Curl up with graded stories and classic literature. Toggle reading hints (furigana) and translations anytime, tap any word for instant dictionary lookup, and save discoveries straight to your review deck.
               </p>
             </div>

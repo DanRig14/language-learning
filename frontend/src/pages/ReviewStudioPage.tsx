@@ -417,52 +417,53 @@ export function ReviewStudioPage() {
       />
 
       {/* Studio Tabs — Tactile Segmented Control */}
-      <div className="mb-7 inline-flex flex-wrap gap-1.5 rounded-2xl border border-warmgray bg-linen p-1.5 shadow-subtle">
+      <div className="no-scrollbar -mx-1 mb-4 flex gap-1.5 overflow-x-auto rounded-2xl border border-warmgray bg-linen p-1.5 shadow-subtle sm:mb-6 sm:inline-flex sm:flex-wrap">
         <button
           type="button"
           onClick={() => switchTab("smart")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:px-4 sm:py-2 ${
             tab === "smart"
               ? "bg-champagne-soft text-ink-heading shadow-sm ring-1 ring-champagne-border"
               : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
           }`}
         >
-          Smart Practice
+          Smart
+          <span className="hidden sm:inline">Practice</span>
         </button>
         <button
           type="button"
           onClick={() => switchTab("srs")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:px-4 sm:py-2 ${
             tab === "srs"
-              ? "bg-dusty text-ink-heading shadow-sm ring-1 ring-slatejp/30"
+              ? "bg-botanical text-botanical-fg shadow-sm"
               : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
           }`}
         >
           <ReviewIcon className="h-3.5 w-3.5" />
-          Smart Review ({srsOverview?.overall_due ?? 0} due)
+          <span>Review ({srsOverview?.overall_due ?? 0})</span>
         </button>
         <button
           type="button"
           onClick={() => switchTab("mistakes")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:px-4 sm:py-2 ${
             tab === "mistakes"
               ? "bg-tulip text-tulip-deep shadow-sm ring-1 ring-tulip-border"
               : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
           }`}
         >
-          Mistake Notebook ({mistakesData?.summary.needs_review ?? 0} active)
+          Mistakes ({mistakesData?.summary.needs_review ?? 0})
         </button>
         <button
           type="button"
           onClick={() => switchTab("personalized")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition sm:px-4 sm:py-2 ${
             tab === "personalized"
               ? "bg-sage text-sage-deep shadow-sm ring-1 ring-sage-border"
               : "text-ink-secondary hover:bg-ivory hover:text-ink-heading"
           }`}
         >
           <SproutIcon className="h-3.5 w-3.5" />
-          Personal Study Plan
+          <span>Plan</span>
         </button>
       </div>
 
@@ -484,9 +485,9 @@ export function ReviewStudioPage() {
 
           {/* ===================== TAB 1: PHASE 3 ADVANCED SRS ===================== */}
           {tab === "srs" && srsOverview && (
-            <div className="space-y-8">
-              {/* Separate Domain Progress Cards */}
-              <div className="grid gap-4 md:grid-cols-3">
+            <div className="space-y-4 sm:space-y-7">
+              {/* Compact Domain Progress Strip (3-across on mobile to stay above the fold) */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {srsOverview.domains.map((d) => (
                   <Card
                     key={d.domain}
@@ -497,30 +498,32 @@ export function ReviewStudioPage() {
                         ? "peach"
                         : "pale"
                     }
-                    className="p-5"
+                    className="p-2.5 sm:p-5"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-extrabold text-ink-heading">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate text-[11px] font-extrabold text-ink-heading sm:text-sm">
                         {d.label}
                       </span>
-                      <Badge tone="neutral">
-                        {d.learned_cards} / {d.total_available.toLocaleString()}
-                      </Badge>
+                      <span className="hidden sm:inline-flex">
+                        <Badge tone="neutral">
+                          {d.learned_cards} / {d.total_available.toLocaleString()}
+                        </Badge>
+                      </span>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-xl border border-bluejp-soft bg-ivory p-2">
-                        <div className="text-base font-extrabold text-ink-heading">
+                    <div className="mt-1.5 text-center sm:mt-3 sm:grid sm:grid-cols-3 sm:gap-2">
+                      <div className="rounded-lg border border-bluejp-soft bg-ivory p-1.5 sm:rounded-xl sm:p-2">
+                        <div className="text-base font-extrabold leading-tight text-ink-heading">
                           {d.due_count}
                         </div>
                         <div className="text-[10px] font-bold text-ink-label">Due</div>
                       </div>
-                      <div className="rounded-xl border border-bluejp-soft bg-ivory p-2">
+                      <div className="hidden rounded-xl border border-bluejp-soft bg-ivory p-2 sm:block">
                         <div className="text-base font-extrabold text-ink-heading">
                           {d.difficult_count}
                         </div>
                         <div className="text-[10px] font-bold text-ink-label">Difficult</div>
                       </div>
-                      <div className="rounded-xl border border-bluejp-soft bg-ivory p-2">
+                      <div className="hidden rounded-xl border border-bluejp-soft bg-ivory p-2 sm:block">
                         <div className="text-base font-extrabold text-ink-heading">
                           {d.retention_rate_all != null ? `${d.retention_rate_all}%` : "—"}
                         </div>
@@ -998,9 +1001,9 @@ export function ReviewStudioPage() {
                     {srsOverview.jlpt_breakdown.map((b) => (
                       <div
                         key={b.jlpt_level}
-                        className="grid grid-cols-4 items-center gap-2 rounded-xl border border-bluejp-soft bg-ivory px-3 py-2 text-xs"
+                        className="grid grid-cols-3 items-center gap-x-2 gap-y-1 rounded-xl border border-bluejp-soft bg-ivory px-3 py-2 text-[11px] sm:grid-cols-4 sm:text-xs"
                       >
-                        <span className="font-extrabold text-ink-heading">
+                        <span className="col-span-3 font-extrabold text-ink-heading sm:col-span-1">
                           JLPT N{b.jlpt_level}
                         </span>
                         <span className="text-ink-secondary">
@@ -1022,19 +1025,19 @@ export function ReviewStudioPage() {
                     title="7-Day Retention Tracking"
                     subtitle={`Total logged reviews: ${srsOverview.total_reviews_logged}`}
                   />
-                  <div className="grid grid-cols-7 gap-2 pt-2">
+                  <div className="grid grid-cols-7 gap-1 pt-2 sm:gap-2">
                     {srsOverview.daily_history.map((d) => (
                       <div
                         key={d.date}
-                        className="flex flex-col items-center rounded-xl border border-bluejp-soft bg-cream p-2 text-center"
+                        className="flex flex-col items-center rounded-lg border border-bluejp-soft bg-cream px-0.5 py-1.5 text-center sm:rounded-xl sm:p-2"
                       >
-                        <span className="text-[10px] font-bold text-ink-label">
+                        <span className="text-[9px] font-bold text-ink-label sm:text-[10px]">
                           {d.date.slice(5)}
                         </span>
-                        <span className="mt-1 text-sm font-extrabold text-ink-heading">
+                        <span className="mt-0.5 text-xs font-extrabold text-ink-heading sm:mt-1 sm:text-sm">
                           {d.total_reviews}
                         </span>
-                        <span className="text-[10px] font-semibold text-ink-secondary">
+                        <span className="text-[9px] font-semibold text-ink-secondary sm:text-[10px]">
                           {d.retention_pct != null ? `${Math.round(d.retention_pct)}%` : "—"}
                         </span>
                       </div>

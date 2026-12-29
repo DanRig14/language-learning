@@ -1170,20 +1170,20 @@ export function PracticeArcadePage() {
               title="Mastery by Skill"
               subtitle="True mastery tracks independent recall across multiple days — separate from simply finishing a lesson"
             />
-            <div className="grid divide-y divide-warmgray/80 overflow-hidden rounded-2xl border border-warmgray bg-ivory shadow-subtle sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+            <div className="grid grid-cols-2 divide-x divide-y divide-warmgray/80 overflow-hidden rounded-2xl border border-warmgray bg-ivory shadow-subtle sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0">
               {overview.skill_mastery.map((sk) => (
-                <div key={sk.skill} className="p-4">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink-label">
+                <div key={sk.skill} className="p-3 sm:p-4">
+                  <div className="truncate text-[10px] font-extrabold uppercase tracking-wider text-ink-label sm:text-[11px]">
                     {sk.label}
                   </div>
-                  <div className="mt-1 text-xl font-extrabold text-ink-heading">
+                  <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
                     {sk.avg_mastery_pct}%
                   </div>
-                  <div className="mt-1.5">
+                  <div className="mt-1 sm:mt-1.5">
                     <ProgressBar value={sk.avg_mastery_pct} max={100} tone="sage" height="h-1.5" />
                   </div>
-                  <div className="mt-1.5 text-[11px] font-semibold text-ink-secondary">
-                    {sk.mastered_items} mastered · {sk.practiced_items} practiced
+                  <div className="mt-1 text-[10px] font-semibold text-ink-secondary sm:mt-1.5 sm:text-[11px]">
+                    {sk.mastered_items} mastered
                   </div>
                 </div>
               ))}
@@ -1196,7 +1196,7 @@ export function PracticeArcadePage() {
               title="9 Practice Games"
               subtitle="Score 80%+ on 8+ questions to unlock the next difficulty tier — relaxed untimed mode is always available"
             />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {overview.games.map((game, idx) => {
                 const palettes = [
                   { stripe: "bg-pinkjp", badge: "pink" as const, iconBg: "bg-pinkjp-soft border-pinkjp-border text-pinkjp-text", glyph: "あ" },
@@ -1218,29 +1218,29 @@ export function PracticeArcadePage() {
                   className="flex flex-col justify-between overflow-hidden"
                 >
                   <div className={`h-1.5 w-full ${style.stripe}`} aria-hidden="true" />
-                  <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-5">
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-jp text-lg font-extrabold ${style.iconBg}`}>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border font-jp text-base font-extrabold sm:h-10 sm:w-10 sm:text-lg ${style.iconBg}`}>
                         {style.glyph}
                       </span>
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
                         <Badge tone={style.badge}>{game.category}</Badge>
                         <Badge tone="neutral">{game.unlocked_difficulty}</Badge>
                       </div>
                     </div>
-                    <h3 className="mt-3 text-base font-extrabold text-ink-heading">
+                    <h3 className="mt-2.5 text-sm font-extrabold text-ink-heading sm:mt-3 sm:text-base">
                       {game.title}
                     </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary sm:mt-1 sm:line-clamp-none">
                       {game.subtitle}
                     </p>
-                    <p className="mt-2.5 rounded-xl border border-warmgray bg-cream px-3 py-2 text-[11px] font-semibold text-ink-label">
+                    <p className="mt-2 hidden rounded-xl border border-warmgray bg-cream px-3 py-2 text-[11px] font-semibold text-ink-label sm:block">
                       Goal: {game.learning_goal}
                     </p>
                   </div>
 
-                  <div className="mt-4 space-y-3 border-t border-warmgray pt-3">
+                  <div className="mt-3 space-y-2 border-t border-warmgray pt-2.5 sm:mt-4 sm:space-y-3 sm:pt-3">
                     <div className="flex items-center justify-between text-[11px] font-bold text-ink-secondary">
                       <span>Best: {game.best_score} pts ({game.best_accuracy}%)</span>
                       <span>Played: {game.games_played}×</span>

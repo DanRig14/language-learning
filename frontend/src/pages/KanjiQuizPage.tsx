@@ -215,7 +215,7 @@ export function KanjiQuizPage({ mode }: { mode: "learn" | "test" }) {
           const item = teachDeck[teachIdx] ?? teachDeck[0];
           const isLast = teachIdx + 1 >= teachDeck.length;
           return (
-            <Card tone="ivory" className="animate-soft-pop space-y-5 p-6 sm:p-8">
+            <Card tone="ivory" className="animate-soft-pop space-y-4 p-4 sm:space-y-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge tone="sage">
                   Study Card {teachIdx + 1} of {teachDeck.length}

@@ -263,8 +263,14 @@ export function JlptExamSimulatorPage() {
   // 1. PRE-EXAM INSTRUCTION SCREEN
   if (exam.status === "in_progress" && !startedTimer) {
     return (
-      <div className="min-h-screen bg-cream px-4 py-10 text-ink">
-        <div className="mx-auto max-w-2xl rounded-3xl border border-bluejp-soft bg-ivory p-6 shadow-layered sm:p-8">
+      <div
+        style={{
+          paddingTop: "max(1.25rem, env(safe-area-inset-top))",
+          paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+        }}
+        className="min-h-dvh-safe bg-cream px-3 text-ink sm:px-4"
+      >
+        <div className="mx-auto max-w-2xl rounded-2xl border border-bluejp-soft bg-ivory p-4 shadow-layered sm:rounded-3xl sm:p-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-dusty-border bg-bluejp-pale px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-ink-heading">
             <span>JLPT {exam.code} Exam Instructions</span>
             <span className="capitalize">· {exam.exam_type.replace("_", " ")}</span>
@@ -276,23 +282,23 @@ export function JlptExamSimulatorPage() {
             Review the examination rules below before starting the countdown timer.
           </p>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-warmgray bg-cream p-4">
-              <div className="text-[11px] font-bold uppercase text-ink-muted">Questions</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-3">
+            <div className="rounded-2xl border border-warmgray bg-cream p-2.5 sm:p-4">
+              <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">Questions</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
                 {exam.total_questions}
               </div>
             </div>
-            <div className="rounded-2xl border border-warmgray bg-cream p-4">
-              <div className="text-[11px] font-bold uppercase text-ink-muted">Time Limit</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
-                {Math.round(exam.time_limit_seconds / 60)} min
+            <div className="rounded-2xl border border-warmgray bg-cream p-2.5 sm:p-4">
+              <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">Time</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
+                {Math.round(exam.time_limit_seconds / 60)}m
               </div>
             </div>
-            <div className="rounded-2xl border border-warmgray bg-cream p-4">
-              <div className="text-[11px] font-bold uppercase text-ink-muted">Pass Target</div>
-              <div className="mt-1 text-xl font-extrabold text-ink-heading">
-                {exam.overall_pass_score} / 180
+            <div className="rounded-2xl border border-warmgray bg-cream p-2.5 sm:p-4">
+              <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">Target</div>
+              <div className="mt-0.5 text-lg font-extrabold text-ink-heading sm:mt-1 sm:text-xl">
+                {exam.overall_pass_score}/180
               </div>
             </div>
           </div>

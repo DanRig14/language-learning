@@ -86,19 +86,29 @@ function UnlockedWordCard({
 }
 
 function TokenWithTooltip({ token }: { token: SentenceToken }) {
+  const [open, setOpen] = useState(false);
+
   return (
     <span className="group relative inline-block">
-      <span
-        className={`cursor-help rounded-lg px-1.5 py-0.5 font-jp transition ${
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        onBlur={() => setOpen(false)}
+        aria-expanded={open}
+        className={`min-h-[34px] rounded-lg px-1.5 py-0.5 font-jp transition ${
           token.is_particle
             ? "border border-champagne bg-champagne-soft font-semibold text-slatejp hover:bg-champagne/40"
             : "border border-transparent hover:border-bluejp-soft hover:bg-bluejp-pale/55"
-        }`}
+        } ${open ? "ring-2 ring-bluejp/50" : ""}`}
       >
         {token.text}
-      </span>
+      </button>
 
-      <span className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-56 -translate-x-1/2 rounded-2xl border border-dusty-border bg-ivory p-3 text-left text-xs text-ink-heading shadow-layered-lg group-hover:block">
+      <span
+        className={`${
+          open ? "block" : "hidden group-hover:block"
+        } absolute bottom-full left-1/2 z-30 mb-2 w-52 max-w-[82vw] -translate-x-1/2 rounded-2xl border border-dusty-border bg-ivory p-3 text-left text-xs text-ink-heading shadow-layered-lg`}
+      >
         <div className="flex items-center justify-between gap-2">
           <span className="font-jp text-sm font-bold text-ink-heading">{token.text}</span>
           <span className="rounded bg-bluejp-pale px-1.5 py-0.5 text-[10px] font-bold text-ink-label">
@@ -335,8 +345,8 @@ export function SentencesPage() {
       )}
 
       {data && (
-        <div className="space-y-8">
-          <Card tone="grayblue" className="p-6">
+        <div className="space-y-4 sm:space-y-7">
+          <Card tone="grayblue" className="p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-slatejp">

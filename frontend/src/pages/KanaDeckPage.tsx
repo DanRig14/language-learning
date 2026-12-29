@@ -255,8 +255,8 @@ export function KanaDeckPage() {
             </Card>
           )}
 
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
+          <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible">
               {batches.map((batchNum) => {
                 const batchChars = deck.characters.filter(
                   (c) => c.batch_number === batchNum
@@ -271,7 +271,7 @@ export function KanaDeckPage() {
                     key={batchNum}
                     type="button"
                     onClick={() => selectBatch(batchNum)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                       isBatchActive
                         ? "border-slatejp bg-dusty text-ink-heading shadow-sm"
                         : "border-bluejp-soft bg-ivory text-ink hover:border-dusty hover:bg-bluejp-pale/60"

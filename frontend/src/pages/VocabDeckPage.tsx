@@ -127,7 +127,7 @@ export function VocabDeckPage() {
         }
       />
 
-      <Card tone="ivory" className="mb-6 space-y-3 p-4">
+      <Card tone="ivory" className="mb-4 space-y-2.5 p-3 sm:mb-6 sm:space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <input
             type="search"

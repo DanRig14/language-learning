@@ -794,9 +794,9 @@ export function PathLessonPage() {
           </div>
         </Card>
       ) : (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3 sm:gap-5">
           {/* Subtle Current Lesson Context Strip + Calm 3-Stage Phase Indicator */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-1 sm:gap-2">
             <div>
               <div className="text-[11px] font-extrabold uppercase tracking-[0.13em] text-ink-label">
                 Island {detail.chapter_number} · {detail.chapter_title}
@@ -1241,10 +1241,10 @@ export function PathLessonPage() {
                           type="button"
                           disabled={isSubmitted}
                           onClick={() => setDraftPracticeOption(opt)}
-                          className={`flex items-center justify-between gap-2 rounded-2xl border px-4 transition ${
+                          className={`flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border px-3.5 transition ${
                             isBigCharTap
-                              ? "py-5 text-center font-jp text-3xl font-extrabold"
-                              : "py-3.5 text-left font-jp text-sm font-bold"
+                              ? "py-3.5 text-center font-jp text-3xl font-extrabold sm:py-5"
+                              : "py-2.5 text-left font-jp text-sm font-bold sm:py-3.5"
                           } ${cls}`}
                         >
                           <span className="flex items-center gap-2 min-w-0 flex-1 justify-start">

@@ -102,10 +102,17 @@ export default {
         // Supporting soft tints mapped cleanly
         sage: {
           DEFAULT: token("sage"),
+          soft: token("green-soft"),
           tile: token("sage-tile"),
           accent: token("sage-accent"),
           deep: token("sage-deep"),
           border: token("sage-border"),
+        },
+        terracotta: {
+          DEFAULT: token("coral"),
+          soft: token("coral-soft"),
+          border: token("coral-border"),
+          text: token("coral-text"),
         },
         mint: {
           DEFAULT: token("sage"),

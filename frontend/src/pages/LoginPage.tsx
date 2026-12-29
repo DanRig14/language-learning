@@ -111,7 +111,7 @@ export function LoginPage() {
         {/* Right Form Panel */}
         <Card
           tone="ivory"
-          className="rounded-none border-0 p-8 shadow-none md:col-span-7 sm:p-10"
+          className="rounded-none border-0 p-5 shadow-none md:col-span-7 sm:p-10"
         >
           <div className="max-w-sm mx-auto">
             <h1 className="text-2xl font-extrabold tracking-tight text-ink-heading">

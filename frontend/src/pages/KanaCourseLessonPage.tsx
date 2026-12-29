@@ -591,10 +591,10 @@ export function KanaCourseLessonPage() {
         {/* Immediate Feedback Banner */}
         {feedback && (
           <div
-            className={`rounded-2xl border p-3.5 ${
+            className={`rounded-2xl border p-3 ${
               feedback.is_correct
-                ? "border-sage bg-sage-soft"
-                : "border-terracotta bg-terracotta-soft"
+                ? "border-greenjp-border bg-greenjp-soft text-greenjp-deep"
+                : "border-coraljp-border bg-coraljp-soft text-coraljp-text"
             }`}
           >
             <p className="text-sm font-extrabold text-ink-heading">
@@ -619,8 +619,11 @@ export function KanaCourseLessonPage() {
   return (
     <div className="min-h-dvh-safe bg-cream pb-safe text-ink">
       {/* Compact Sticky Header with Single Lesson Progress Bar */}
-      <header className="sticky top-0 z-20 border-b border-warmgray bg-ivory/95 pt-safe backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
+      <header
+        style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}
+        className="sticky top-0 z-20 border-b border-warmgray bg-ivory/95 backdrop-blur"
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
           <Link
             to={`/kana/${validScript}`}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-warmgray bg-cream px-3 text-xs font-extrabold text-ink-heading hover:bg-bluejp-pale"
@@ -663,7 +666,10 @@ export function KanaCourseLessonPage() {
         )}
       </header>
 
-      <main className="mx-auto max-w-3xl px-3 py-3.5 sm:px-4 sm:py-6">
+      <main
+        style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto max-w-3xl px-3 py-2.5 sm:px-4 sm:py-5"
+      >
         {error && (
           <Card
             tone="cream"

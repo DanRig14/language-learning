@@ -154,52 +154,52 @@ export function ImmersionWorldPage() {
 
           {/* Progression KPIs */}
           {overview && (
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <div className="rounded-2xl border border-bluejp-soft bg-bluejp-mist/70 p-3.5">
-                <div className="text-[11px] font-bold uppercase text-ink-muted">Environments</div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
-                  {overview.stats.scenarios_completed} / {overview.stats.total_scenarios}
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-5 sm:gap-3 lg:grid-cols-6">
+              <div className="rounded-2xl border border-bluejp-soft bg-bluejp-mist/70 p-2.5 sm:p-3.5">
+                <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">Spots</div>
+                <div className="mt-0.5 text-base font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
+                  {overview.stats.scenarios_completed}/{overview.stats.total_scenarios}
                 </div>
-                <div className="text-[11px] text-ink-secondary">Completed</div>
+                <div className="hidden text-[11px] text-ink-secondary sm:block">Completed</div>
               </div>
-              <div className="rounded-2xl border border-sage-border bg-sage/45 p-3.5">
-                <div className="text-[11px] font-bold uppercase text-sage-deep">Mastered</div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
+              <div className="rounded-2xl border border-sage-border bg-sage/45 p-2.5 sm:p-3.5">
+                <div className="text-[10px] font-bold uppercase text-sage-deep sm:text-[11px]">Mastered</div>
+                <div className="mt-0.5 text-base font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
                   {overview.stats.scenarios_mastered}
                 </div>
-                <div className="text-[11px] text-ink-secondary">≥ 85% score</div>
+                <div className="hidden text-[11px] text-ink-secondary sm:block">≥ 85% score</div>
               </div>
-              <div className="rounded-2xl border border-warmgray bg-cream p-3.5">
-                <div className="text-[11px] font-bold uppercase text-ink-muted">Objectives</div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
+              <div className="rounded-2xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+                <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">Goals</div>
+                <div className="mt-0.5 text-base font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
                   {overview.stats.total_objectives_completed}
                 </div>
-                <div className="text-[11px] text-ink-secondary">Real goals cleared</div>
+                <div className="hidden text-[11px] text-ink-secondary sm:block">Real goals cleared</div>
               </div>
-              <div className="rounded-2xl border border-warmgray bg-cream p-3.5">
-                <div className="text-[11px] font-bold uppercase text-ink-muted">Avg Accuracy</div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
+              <div className="rounded-2xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+                <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">Accuracy</div>
+                <div className="mt-0.5 text-base font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
                   {overview.stats.average_accuracy_pct}%
                 </div>
-                <div className="text-[11px] text-ink-secondary">
+                <div className="hidden text-[11px] text-ink-secondary sm:block">
                   {overview.stats.total_attempts} visits
                 </div>
               </div>
-              <div className="rounded-2xl border border-champagne-border bg-champagne-soft p-3.5">
-                <div className="text-[11px] font-bold uppercase text-ink-heading">
-                  Words Discovered
+              <div className="rounded-2xl border border-champagne-border bg-champagne-soft p-2.5 sm:p-3.5">
+                <div className="text-[10px] font-bold uppercase text-ink-heading sm:text-[11px]">
+                  Words
                 </div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
+                <div className="mt-0.5 text-base font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
                   {overview.stats.vocab_encountered_count}
                 </div>
-                <div className="text-[11px] text-ink-secondary">In context</div>
+                <div className="hidden text-[11px] text-ink-secondary sm:block">In context</div>
               </div>
-              <div className="rounded-2xl border border-warmgray bg-cream p-3.5">
-                <div className="text-[11px] font-bold uppercase text-ink-muted">Saved to SRS</div>
-                <div className="mt-1 text-lg font-extrabold text-ink-heading">
+              <div className="rounded-2xl border border-warmgray bg-cream p-2.5 sm:p-3.5">
+                <div className="text-[10px] font-bold uppercase text-ink-muted sm:text-[11px]">SRS</div>
+                <div className="mt-0.5 text-base font-extrabold text-ink-heading sm:mt-1 sm:text-lg">
                   {overview.stats.vocab_saved_to_srs_count}
                 </div>
-                <div className="text-[11px] text-ink-secondary">Active flashcards</div>
+                <div className="hidden text-[11px] text-ink-secondary sm:block">Active flashcards</div>
               </div>
             </div>
           )}
