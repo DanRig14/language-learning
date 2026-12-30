@@ -407,7 +407,7 @@ export function WorldTransitionDivider({
                   <span>Test to unlock World {world.world_number}</span>
                 </button>
                 <span className="text-[10px] font-semibold text-ink-muted">
-                  12 questions · Pass ≥ {world.placement_passing_score}% · Earlier lessons stay unmarked
+                  {world.placement_question_count ?? 40} questions (10 Easy · 20 Medium · 10 Hard) · Pass ≥ {world.placement_passing_score}% · Earlier lessons stay unmarked
                   {world.placement_attempts > 0 && world.placement_best_score !== null
                     ? ` · Best so far: ${world.placement_best_score}%`
                     : ""}

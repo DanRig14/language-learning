@@ -499,6 +499,7 @@ class WorldSummaryOut(BaseModel):
     placement_best_score: int | None = None
     placement_attempts: int = 0
     placement_passing_score: int = 80
+    placement_question_count: int = 40
     exam_passed: bool = False
     exam_best_score: int | None = None
     exam_attempts: int = 0
@@ -514,6 +515,7 @@ class WorldPlacementPrereqChapterOut(BaseModel):
 class WorldPlacementQuestionOut(BaseModel):
     id: str
     question_type: str
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
     skill: str
     prompt: str
     passage: str | None = None
@@ -532,6 +534,10 @@ class WorldPlacementResponse(BaseModel):
     entry_chapter_number: int
     passing_score: int
     xp_reward: int
+    attempt_seed: int = 0
+    attempt_number: int = 1
+    total_questions: int = 40
+    difficulty_breakdown: dict[str, int] = {}
     already_passed: bool
     best_score: int | None = None
     attempts_count: int = 0
@@ -541,6 +547,7 @@ class WorldPlacementResponse(BaseModel):
 
 class WorldPlacementSubmitRequest(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
+    attempt_seed: int | None = Field(default=None, ge=0)
 
 
 class WorldPlacementSkillBreakdownOut(BaseModel):
@@ -559,6 +566,7 @@ class WorldPlacementWeakLessonOut(BaseModel):
 
 class WorldPlacementQuestionFeedbackOut(BaseModel):
     id: str
+    difficulty: str = "medium"
     prompt: str
     skill: str
     submitted: str
@@ -577,11 +585,13 @@ class WorldPlacementResultResponse(BaseModel):
     score: int
     correct_count: int
     total_questions: int
+    skipped_count: int = 0
     passing_score: int
     passed: bool
     already_passed: bool
     unlocked_world: bool
     xp_gained: int
+    difficulty_results: dict[str, dict[str, int]] = {}
     skill_breakdown: list[WorldPlacementSkillBreakdownOut] = []
     weak_lessons: list[WorldPlacementWeakLessonOut] = []
     question_feedback: list[WorldPlacementQuestionFeedbackOut] = []

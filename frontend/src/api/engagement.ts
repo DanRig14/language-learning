@@ -399,6 +399,7 @@ export interface WorldSummary {
   placement_best_score: number | null;
   placement_attempts: number;
   placement_passing_score: number;
+  placement_question_count?: number;
   exam_passed?: boolean;
   exam_best_score?: number | null;
   exam_attempts?: number;
@@ -414,6 +415,7 @@ export interface WorldPlacementPrereqChapter {
 export interface WorldPlacementQuestion {
   id: string;
   question_type: string;
+  difficulty?: "easy" | "medium" | "hard";
   skill: string;
   prompt: string;
   passage: string | null;
@@ -432,6 +434,10 @@ export interface WorldPlacementResponse {
   entry_chapter_number: number;
   passing_score: number;
   xp_reward: number;
+  attempt_seed?: number;
+  attempt_number?: number;
+  total_questions?: number;
+  difficulty_breakdown?: Record<string, number>;
   already_passed: boolean;
   best_score: number | null;
   attempts_count: number;
@@ -446,11 +452,13 @@ export interface WorldPlacementResult {
   score: number;
   correct_count: number;
   total_questions: number;
+  skipped_count?: number;
   passing_score: number;
   passed: boolean;
   already_passed: boolean;
   unlocked_world: boolean;
   xp_gained: number;
+  difficulty_results?: Record<string, { correct: number; total: number; accuracy_pct: number }>;
   skill_breakdown: Array<{
     skill: string;
     correct: number;
@@ -934,13 +942,14 @@ export function fetchWorldPlacement(
 
 export function submitWorldPlacement(
   worldNumber: number,
-  answers: Record<string, string>
+  answers: Record<string, string>,
+  attemptSeed?: number
 ): Promise<WorldPlacementResult> {
   return apiRequest<WorldPlacementResult>(
     `/path/worlds/${worldNumber}/placement/submit`,
     {
       method: "POST",
-      body: JSON.stringify({ answers }),
+      body: JSON.stringify({ answers, attempt_seed: attemptSeed ?? null }),
     }
   );
 }

@@ -31,7 +31,26 @@ from app.services.srs_mistakes import record_mistake_outcome
 
 PLACEMENT_PASS_SCORE = 80
 PLACEMENT_XP_REWARD = 60
-PLACEMENT_QUESTION_COUNT = 12
+PLACEMENT_EASY_COUNT = 10
+PLACEMENT_MEDIUM_COUNT = 20
+PLACEMENT_HARD_COUNT = 10
+PLACEMENT_QUESTION_COUNT = (
+    PLACEMENT_EASY_COUNT + PLACEMENT_MEDIUM_COUNT + PLACEMENT_HARD_COUNT
+)
+
+EASY_PLACEMENT_TYPES = {
+    "kana_recognition",
+    "kanji_recognition",
+    "character_recognition",
+    "multiple_choice",
+    "jp_to_en",
+}
+HARD_PLACEMENT_TYPES = {
+    "reading_comprehension",
+    "sentence_order",
+    "correct_sentence",
+    "grammar_identification",
+}
 
 JP_TEXT_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9faf]+")
 
@@ -169,128 +188,147 @@ def _skill_label_for(chapter_num: int, question_type: str) -> str:
     return "Grammar & Meaning"
 
 
+def _classify_difficulty(q: dict[str, Any]) -> str:
+    qt = (q.get("question_type") or "multiple_choice").lower()
+    if q.get("passage") or qt in HARD_PLACEMENT_TYPES:
+        return "hard"
+    if qt in EASY_PLACEMENT_TYPES:
+        return "easy"
+    return "medium"
+
+
+def _rotate_list(items: list[dict[str, Any]], seed: int) -> list[dict[str, Any]]:
+    if not items:
+        return []
+    offset = (seed * 37) % len(items)
+    return items[offset:] + items[:offset]
+
+
 def _candidate_pool_for_chapter(ch: dict[str, Any]) -> list[dict[str, Any]]:
     ch_num = ch["chapter_number"]
     out: list[dict[str, Any]] = []
     for les in ch.get("lessons", []):
-        for q in les.get("quiz", []):
-            qt = (q.get("question_type") or "multiple_choice").strip()
-            if qt == "matching":
-                continue
-            prompt = (q.get("question") or "").strip()
-            correct = (q.get("correct_answer") or "").strip()
-            opts = list(q.get("options") or [])
-            tiles = list(q.get("tiles") or [])
-            if not prompt or not correct:
-                continue
-            if qt == "sentence_order":
-                if len(tiles) < 2:
+        for source_list in (les.get("quiz", []), les.get("practice", [])):
+            for q in source_list:
+                qt = (q.get("question_type") or "multiple_choice").strip()
+                if qt == "matching":
                     continue
-            else:
-                if len(opts) < 2 or correct not in opts:
+                prompt = (q.get("question") or "").strip()
+                correct = (q.get("correct_answer") or "").strip()
+                opts = list(q.get("options") or [])
+                tiles = list(q.get("tiles") or [])
+                if not prompt or not correct:
                     continue
-                # Avoid leaking exact English/JP answer trivially inside short single-choice prompt
-                if len(correct) >= 3 and f"({correct})" in prompt:
-                    continue
+                if qt == "sentence_order":
+                    if len(tiles) < 2:
+                        continue
+                else:
+                    if len(opts) < 2 or correct not in opts:
+                        continue
+                    # Avoid leaking exact English/JP answer trivially inside short single-choice prompt
+                    if len(correct) >= 3 and f"({correct})" in prompt:
+                        continue
 
-            out.append(
-                {
-                    "question_type": qt,
-                    "skill": _skill_label_for(ch_num, qt),
-                    "prompt": prompt,
-                    "passage": q.get("passage"),
-                    "reading_hint": q.get("reading_hint"),
-                    "options": opts,
-                    "tiles": tiles,
-                    "correct_answer": correct,
-                    "explanation": (q.get("explanation") or "").strip(),
-                    "audio_text": _safe_audio_text(q),
-                    "chapter_number": ch_num,
-                    "lesson_slug": les["slug"],
-                    "lesson_title": les["title"],
-                }
-            )
+                out.append(
+                    {
+                        "question_type": qt,
+                        "difficulty": _classify_difficulty(q),
+                        "skill": _skill_label_for(ch_num, qt),
+                        "prompt": prompt,
+                        "passage": q.get("passage"),
+                        "reading_hint": q.get("reading_hint"),
+                        "options": opts,
+                        "tiles": tiles,
+                        "correct_answer": correct,
+                        "explanation": (q.get("explanation") or "").strip(),
+                        "audio_text": _safe_audio_text(q),
+                        "chapter_number": ch_num,
+                        "lesson_slug": les["slug"],
+                        "lesson_title": les["title"],
+                    }
+                )
     return out
 
 
-def build_world_placement_questions(world_number: int) -> list[dict[str, Any]]:
-    """Build a deterministic, balanced 12-question placement assessment for World >= 2."""
-    world = WORLD_BY_NUMBER.get(world_number)
-    if world is None or not world["prerequisite_chapters"]:
+def build_world_placement_questions(
+    world_number: int,
+    attempt_seed: int = 0,
+    world_override: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Build a deterministic 40-question placement test (10 Easy / 20 Medium / 10 Hard).
+
+    Pulls ONLY from the target world's prerequisite chapters, avoids duplicate prompts,
+    and rotates deterministically by `attempt_seed` so retakes serve fresh questions.
+    Supports all current worlds (2–4) and any future worlds added to CURRICULUM_WORLDS.
+    """
+    world = world_override if world_override is not None else WORLD_BY_NUMBER.get(world_number)
+    if world is None or not world.get("prerequisite_chapters"):
         return []
 
     chapter_by_num = {c["chapter_number"]: c for c in GUIDED_CHAPTERS}
     prereq_nums: list[int] = list(world["prerequisite_chapters"])
-    per_chapter_quota = max(2, PLACEMENT_QUESTION_COUNT // len(prereq_nums))
-
-    selected: list[dict[str, Any]] = []
-    seen_prompts: set[str] = set()
-
-    # Round 1: pick diverse question types from each prerequisite chapter evenly
-    pools: dict[int, list[dict[str, Any]]] = {}
+    pools_by_ch: dict[int, list[dict[str, Any]]] = {}
     for ch_num in prereq_nums:
         ch = chapter_by_num.get(ch_num)
         if not ch:
             continue
-        pool = _candidate_pool_for_chapter(ch)
-        pools[ch_num] = pool
+        pools_by_ch[ch_num] = _rotate_list(
+            _candidate_pool_for_chapter(ch), attempt_seed + ch_num
+        )
 
-        picked_for_ch = 0
-        used_types: set[str] = set()
-        # First pass: maximize question-type diversity & listening-enabled prompts
-        stride = max(1, len(pool) // max(1, per_chapter_quota))
-        ordered_indices = list(range(0, len(pool), stride)) + [
-            i for i in range(len(pool)) if i % stride != 0
-        ]
-        for idx in ordered_indices:
-            if picked_for_ch >= per_chapter_quota:
-                break
-            item = pool[idx]
-            if item["prompt"] in seen_prompts:
-                continue
-            if len(used_types) < 3 and item["question_type"] in used_types:
-                continue
-            seen_prompts.add(item["prompt"])
-            used_types.add(item["question_type"])
-            selected.append(item)
-            picked_for_ch += 1
+    targets = {
+        "easy": PLACEMENT_EASY_COUNT,
+        "medium": PLACEMENT_MEDIUM_COUNT,
+        "hard": PLACEMENT_HARD_COUNT,
+    }
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    selected: list[dict[str, Any]] = []
+    seen_prompts: set[str] = set()
 
-        # Second pass if chapter still short of quota
-        if picked_for_ch < per_chapter_quota:
-            for item in pool:
-                if picked_for_ch >= per_chapter_quota:
-                    break
-                if item["prompt"] in seen_prompts:
-                    continue
-                seen_prompts.add(item["prompt"])
-                selected.append(item)
-                picked_for_ch += 1
-
-    # Round 2: top up to PLACEMENT_QUESTION_COUNT round-robin across prerequisite chapters
-    idx_cursor = 0
-    while len(selected) < PLACEMENT_QUESTION_COUNT and prereq_nums:
-        ch_num = prereq_nums[idx_cursor % len(prereq_nums)]
-        pool = pools.get(ch_num, [])
-        added = False
-        for item in pool:
-            if item["prompt"] not in seen_prompts:
-                seen_prompts.add(item["prompt"])
-                selected.append(item)
-                added = True
-                break
-        if not added and idx_cursor >= len(prereq_nums) * 3:
-            break
-        idx_cursor += 1
-
-    # Stamp deterministic IDs
-    result: list[dict[str, Any]] = []
-    for item in selected[:PLACEMENT_QUESTION_COUNT]:
+    def _try_add(item: dict[str, Any]) -> bool:
+        if item["prompt"] in seen_prompts:
+            return False
+        seen_prompts.add(item["prompt"])
         stamped = dict(item)
         stamped["id"] = _stable_question_id(
             world_number, item["lesson_slug"], item["prompt"]
         )
-        result.append(stamped)
-    return result
+        selected.append(stamped)
+        counts[item["difficulty"]] += 1
+        return True
+
+    # Round 1: Fill exact 10 easy / 20 medium / 10 hard quotas round-robin across prerequisite chapters
+    for diff in ("easy", "medium", "hard"):
+        diff_buckets = [
+            [it for it in pools_by_ch.get(cn, []) if it["difficulty"] == diff]
+            for cn in prereq_nums
+        ]
+        if not diff_buckets:
+            continue
+        cursor = 0
+        max_steps = sum(len(b) for b in diff_buckets) + len(diff_buckets) * 4
+        while counts[diff] < targets[diff] and cursor < max_steps:
+            bucket = diff_buckets[cursor % len(diff_buckets)]
+            pos = cursor // len(diff_buckets)
+            if pos < len(bucket):
+                _try_add(bucket[pos])
+            cursor += 1
+
+    # Round 2: Fallback top-up strictly from prerequisite chapters if a difficulty bucket ran short
+    if len(selected) < PLACEMENT_QUESTION_COUNT:
+        for ch_num in prereq_nums:
+            for item in pools_by_ch.get(ch_num, []):
+                if len(selected) >= PLACEMENT_QUESTION_COUNT:
+                    break
+                if item["prompt"] not in seen_prompts:
+                    seen_prompts.add(item["prompt"])
+                    stamped = dict(item)
+                    stamped["id"] = _stable_question_id(
+                        world_number, item["lesson_slug"], item["prompt"]
+                    )
+                    selected.append(stamped)
+
+    return selected[:PLACEMENT_QUESTION_COUNT]
 
 
 def get_placement_status_by_world(
@@ -343,12 +381,12 @@ def get_world_placement_payload(
     if world is None or world_number <= 1:
         return None
 
-    questions = build_world_placement_questions(world_number)
-    if not questions:
-        return None
-
     status_map = get_placement_status_by_world(db, user_id)
     info = status_map.get(world_number, {})
+    attempt_seed = int(info.get("attempts", 0))
+    questions = build_world_placement_questions(world_number, attempt_seed=attempt_seed)
+    if not questions:
+        return None
     prereq_chapters = []
     for ch in GUIDED_CHAPTERS:
         if ch["chapter_number"] in world["prerequisite_chapters"]:
@@ -360,22 +398,26 @@ def get_world_placement_payload(
                 }
             )
 
-    sanitized_questions = [
-        {
-            "id": q["id"],
-            "question_type": q["question_type"],
-            "skill": q["skill"],
-            "prompt": q["prompt"],
-            "passage": q.get("passage"),
-            "options": q["options"],
-            "tiles": q["tiles"],
-            "audio_text": q.get("audio_text"),
-            "chapter_number": q["chapter_number"],
-            "lesson_slug": q["lesson_slug"],
-            "lesson_title": q["lesson_title"],
-        }
-        for q in questions
-    ]
+    diff_counts = {"easy": 0, "medium": 0, "hard": 0}
+    sanitized_questions = []
+    for q in questions:
+        diff_counts[q["difficulty"]] += 1
+        sanitized_questions.append(
+            {
+                "id": q["id"],
+                "question_type": q["question_type"],
+                "difficulty": q["difficulty"],
+                "skill": q["skill"],
+                "prompt": q["prompt"],
+                "passage": q.get("passage"),
+                "options": q["options"],
+                "tiles": q["tiles"],
+                "audio_text": q.get("audio_text"),
+                "chapter_number": q["chapter_number"],
+                "lesson_slug": q["lesson_slug"],
+                "lesson_title": q["lesson_title"],
+            }
+        )
 
     return {
         "world_number": world_number,
@@ -384,41 +426,62 @@ def get_world_placement_payload(
         "entry_chapter_number": world["entry_chapter"],
         "passing_score": PLACEMENT_PASS_SCORE,
         "xp_reward": PLACEMENT_XP_REWARD,
+        "attempt_seed": attempt_seed,
+        "attempt_number": attempt_seed + 1,
+        "total_questions": len(sanitized_questions),
+        "difficulty_breakdown": diff_counts,
         "already_passed": bool(info.get("passed", False)),
         "best_score": info.get("best_score"),
-        "attempts_count": int(info.get("attempts", 0)),
+        "attempts_count": attempt_seed,
         "prerequisite_chapters": prereq_chapters,
         "questions": sanitized_questions,
     }
 
 
 def grade_world_placement(
-    db: Session, user_id: Any, world_number: int, answers: dict[str, str]
+    db: Session,
+    user_id: Any,
+    world_number: int,
+    answers: dict[str, str],
+    attempt_seed: int | None = None,
 ) -> dict[str, Any] | None:
-    """Authoritatively grade a World Placement Challenge and persist unlock on pass."""
+    """Authoritatively grade a 40-question World Placement Challenge and persist unlock on pass."""
     world = WORLD_BY_NUMBER.get(world_number)
     if world is None or world_number <= 1:
         return None
 
-    questions = build_world_placement_questions(world_number)
+    status_map = get_placement_status_by_world(db, user_id)
+    info = status_map.get(world_number, {})
+    seed = int(info.get("attempts", 0)) if attempt_seed is None else max(0, attempt_seed)
+    questions = build_world_placement_questions(world_number, attempt_seed=seed)
     if not questions:
         return None
 
-    already_passed = world_number in get_passed_placement_worlds(db, user_id)
+    already_passed = bool(info.get("passed", False))
     now = datetime.now(timezone.utc)
 
     correct_count = 0
+    skipped_count = 0
     feedback_items: list[dict[str, Any]] = []
     skill_totals: dict[str, list[int]] = {}
+    diff_totals: dict[str, list[int]] = {"easy": [0, 0], "medium": [0, 0], "hard": [0, 0]}
     weak_lessons_map: dict[str, dict[str, Any]] = {}
 
     for q in questions:
-        submitted_raw = str(answers.get(q["id"], "") or "")
-        is_right = _normalize_answer(submitted_raw) == _normalize_answer(
-            q["correct_answer"]
-        )
+        submitted_raw = str(answers.get(q["id"], "") or "").strip()
+        if not submitted_raw:
+            skipped_count += 1
+            is_right = False
+        else:
+            is_right = _normalize_answer(submitted_raw) == _normalize_answer(
+                q["correct_answer"]
+            )
         if is_right:
             correct_count += 1
+
+        diff_totals[q["difficulty"]][1] += 1
+        if is_right:
+            diff_totals[q["difficulty"]][0] += 1
 
         sk = q["skill"]
         skill_totals.setdefault(sk, [0, 0])
@@ -454,6 +517,7 @@ def grade_world_placement(
         feedback_items.append(
             {
                 "id": q["id"],
+                "difficulty": q["difficulty"],
                 "prompt": q["prompt"],
                 "skill": sk,
                 "submitted": submitted_raw,
@@ -467,7 +531,8 @@ def grade_world_placement(
         )
 
     score = round((correct_count / len(questions)) * 100)
-    passed = score >= PLACEMENT_PASS_SCORE
+    # Must answer every question AND score >= 80% across all 40 questions
+    passed = skipped_count == 0 and score >= PLACEMENT_PASS_SCORE
     slug = placement_slug_for_world(world_number)
 
     db.add(
@@ -513,17 +578,30 @@ def grade_world_placement(
         "score": score,
         "correct_count": correct_count,
         "total_questions": len(questions),
+        "skipped_count": skipped_count,
         "passing_score": PLACEMENT_PASS_SCORE,
         "passed": passed,
         "already_passed": already_passed,
         "unlocked_world": passed or already_passed,
         "xp_gained": xp_gained,
+        "difficulty_results": {
+            d: {
+                "correct": vals[0],
+                "total": vals[1],
+                "accuracy_pct": round((vals[0] / vals[1]) * 100) if vals[1] else 0,
+            }
+            for d, vals in diff_totals.items()
+        },
         "skill_breakdown": skill_breakdown,
         "weak_lessons": list(weak_lessons_map.values()),
         "question_feedback": feedback_items,
         "skipped_lessons_note": (
             f"World {world_number} is now unlocked! Earlier World {world_number - 1} lessons were NOT marked completed so you can review them anytime."
             if passed
-            else f"Score {PLACEMENT_PASS_SCORE}%+ to unlock World {world_number}. Review the highlighted prerequisite lessons and try again whenever you're ready."
+            else (
+                f"Complete all {len(questions)} questions to unlock World {world_number} ({skipped_count} left unanswered)."
+                if skipped_count > 0
+                else f"Score {PLACEMENT_PASS_SCORE}%+ across all {len(questions)} questions to unlock World {world_number}. Review the highlighted prerequisite lessons and try again whenever you're ready."
+            )
         ),
     }

@@ -39,6 +39,7 @@ from app.services.world_exams import (
 from app.services.world_placement import (
     CURRICULUM_WORLDS,
     PLACEMENT_PASS_SCORE,
+    PLACEMENT_QUESTION_COUNT,
     WORLD_BY_NUMBER,
     get_passed_placement_worlds,
     get_placement_status_by_world,
@@ -437,6 +438,7 @@ def get_guided_learning_path(
                 placement_best_score=p_info.get("best_score"),
                 placement_attempts=int(p_info.get("attempts", 0)),
                 placement_passing_score=PLACEMENT_PASS_SCORE,
+                placement_question_count=PLACEMENT_QUESTION_COUNT,
                 exam_passed=bool(e_info.get("passed", False)),
                 exam_best_score=e_info.get("best_score"),
                 exam_attempts=int(e_info.get("attempts", 0)),
@@ -557,8 +559,14 @@ def submit_world_placement_endpoint(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> WorldPlacementResultResponse:
-    """Grade a World Placement Challenge and unlock the target world on pass without faking lesson completions."""
-    result = grade_world_placement(db, current_user.id, world_number, payload.answers)
+    """Grade a 40-question World Placement Challenge and unlock the target world on pass without faking lesson completions."""
+    result = grade_world_placement(
+        db,
+        current_user.id,
+        world_number,
+        payload.answers,
+        attempt_seed=payload.attempt_seed,
+    )
     if result is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

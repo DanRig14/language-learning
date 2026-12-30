@@ -127,15 +127,44 @@ export function WorldPlacementModal({
   const [result, setResult] = useState<WorldPlacementResult | null>(null);
   const [playingAudio, setPlayingAudio] = useState(false);
 
-  function load() {
+  const storageKey = `tulumi_placement_w${worldNumber}`;
+
+  function load(resetSaved = false) {
     setLoading(true);
     setError(null);
     setResult(null);
-    setAnswers({});
-    setStep(0);
+    if (resetSaved) {
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch {
+        // ignore storage errors
+      }
+      setAnswers({});
+      setStep(0);
+    }
     fetchWorldPlacement(worldNumber)
       .then((res) => {
         setPayload(res);
+        // Restore interrupted attempt progress ONLY when attempt_seed matches
+        if (!resetSaved) {
+          try {
+            const raw = sessionStorage.getItem(storageKey);
+            if (raw) {
+              const saved = JSON.parse(raw) as {
+                attempt_seed?: number;
+                step?: number;
+                answers?: Record<string, string>;
+              };
+              if (saved.attempt_seed === (res.attempt_seed ?? 0) && saved.answers) {
+                setAnswers(saved.answers);
+                const maxIdx = Math.max(0, res.questions.length - 1);
+                setStep(Math.min(maxIdx, Math.max(0, saved.step ?? 0)));
+              }
+            }
+          } catch {
+            // ignore corrupted storage
+          }
+        }
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -147,6 +176,22 @@ export function WorldPlacementModal({
         setLoading(false);
       });
   }
+
+  useEffect(() => {
+    if (!payload || result) return;
+    try {
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          attempt_seed: payload.attempt_seed ?? 0,
+          step,
+          answers,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [answers, step, payload, result, storageKey]);
 
   useEffect(() => {
     load();
@@ -164,11 +209,12 @@ export function WorldPlacementModal({
 
   const currentQuestion: WorldPlacementQuestion | null =
     payload && payload.questions[step] ? payload.questions[step] : null;
-  const totalQ = payload?.questions.length ?? 0;
+  const totalQ = payload?.questions.length ?? payload?.total_questions ?? 0;
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] ?? "" : "";
-  const allAnswered =
-    Boolean(payload) &&
-    payload!.questions.every((q) => Boolean(answers[q.id]?.trim()));
+  const answeredCount = payload
+    ? payload.questions.filter((q) => Boolean(answers[q.id]?.trim())).length
+    : 0;
+  const allAnswered = Boolean(payload) && totalQ > 0 && answeredCount === totalQ;
 
   async function handlePlayAudio(text: string) {
     setPlayingAudio(true);
@@ -186,7 +232,16 @@ export function WorldPlacementModal({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await submitWorldPlacement(worldNumber, answers);
+      const res = await submitWorldPlacement(
+        worldNumber,
+        answers,
+        payload.attempt_seed
+      );
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch {
+        // ignore storage errors
+      }
       setResult(res);
       playFeedbackChime(res.passed ? "complete" : "incorrect");
       if (res.passed) {
@@ -244,10 +299,14 @@ export function WorldPlacementModal({
             <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-ink-secondary">
               <span>
                 Question {step + 1} of {totalQ}
+                {currentQuestion?.difficulty ? ` · ${currentQuestion.difficulty.toUpperCase()}` : ""}
                 {currentQuestion ? ` · ${currentQuestion.skill}` : ""}
               </span>
               <span>
-                {Object.values(answers).filter(Boolean).length}/{totalQ} answered
+                {payload.difficulty_breakdown
+                  ? `${payload.difficulty_breakdown.easy ?? 10}E · ${payload.difficulty_breakdown.medium ?? 20}M · ${payload.difficulty_breakdown.hard ?? 10}H · `
+                  : ""}
+                {answeredCount}/{totalQ} answered
               </span>
             </div>
             <ProgressBar
@@ -368,6 +427,9 @@ export function WorldPlacementModal({
                   <p className="mt-1 text-xs font-semibold text-ink-secondary">
                     {result.correct_count} / {result.total_questions} correct · Pass ≥{" "}
                     {result.passing_score}%
+                    {result.difficulty_results
+                      ? ` · Easy ${result.difficulty_results.easy?.accuracy_pct ?? 0}% · Med ${result.difficulty_results.medium?.accuracy_pct ?? 0}% · Hard ${result.difficulty_results.hard?.accuracy_pct ?? 0}%`
+                      : ""}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-ink-heading">
                     {result.skipped_lessons_note}
@@ -497,7 +559,7 @@ export function WorldPlacementModal({
                   <Button variant="outline" onClick={onClose}>
                     Review Path
                   </Button>
-                  <Button variant="champagne" onClick={load}>
+                  <Button variant="champagne" onClick={() => load(true)}>
                     Try Again
                   </Button>
                 </>
