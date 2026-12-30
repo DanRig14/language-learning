@@ -61,6 +61,7 @@ const MODE_OPTIONS: Array<{ value: SrsMode; label: string; desc: string }> = [
   { value: "due", label: "Due Reviews", desc: "Cards ready for review right now" },
   { value: "difficult", label: "Tricky Items", desc: "Words and characters you've found harder" },
   { value: "missed", label: "Past Mistakes", desc: "Active items from your Mistake Notebook" },
+  { value: "forgotten", label: "Forgotten Material", desc: "Previously learned cards that lapsed and need re-anchoring" },
   { value: "mixed", label: "Balanced Mix", desc: "Combine due, tricky, missed, and fresh cards" },
 ];
 
@@ -405,6 +406,9 @@ export function ReviewStudioPage() {
             <>
               <Badge tone="champagne">{srsOverview.overall_due} Due Now</Badge>
               <Badge tone="tulip">{srsOverview.overall_missed} Missed</Badge>
+              {(srsOverview.overall_forgotten ?? 0) > 0 && (
+                <Badge tone="coral">{srsOverview.overall_forgotten} Forgotten</Badge>
+              )}
               <Badge tone="sage">
                 Accuracy:{" "}
                 {srsOverview.overall_retention_all != null

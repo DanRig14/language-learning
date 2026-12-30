@@ -16,6 +16,7 @@ import {
   KanaMnemonicIllustration,
   getKanaMnemonicInfo,
 } from "../components/kana/KanaMnemonicIllustration";
+import { LessonWarmupCard } from "../components/path/LessonWarmupCard";
 import {
   Badge,
   Button,
@@ -592,7 +593,35 @@ export function PathLessonPage() {
         practiceList.length > 0
           ? Math.round((right / practiceList.length) * 100)
           : 100;
-      const res = await completePathLesson(detail.lesson.slug, score);
+      const passedTypes = Array.from(
+        new Set([
+          ...practiceList
+            .filter((q, idx) => practiceAnswers[idx] === q.correct_answer)
+            .map((q) => q.question_type),
+          ...(detail.lesson.quiz ?? [])
+            .filter((q, idx) => assessmentAnswers[idx] === q.correct_answer)
+            .map((q) => q.question_type),
+        ])
+      );
+      const missedItems = [
+        ...practiceList
+          .map((q, idx) => ({ q, user: practiceAnswers[idx] ?? "" }))
+          .filter(({ q, user }) => user && user !== q.correct_answer),
+        ...(detail.lesson.quiz ?? [])
+          .map((q, idx) => ({ q, user: assessmentAnswers[idx] ?? "" }))
+          .filter(({ q, user }) => user && user !== q.correct_answer),
+      ].slice(0, 12).map(({ q, user }) => ({
+        prompt: q.question,
+        expected_answer: q.correct_answer,
+        user_answer: user,
+        question_type: q.question_type,
+        reading: q.reading_hint ?? "",
+        explanation: q.explanation,
+      }));
+      const res = await completePathLesson(detail.lesson.slug, score, {
+        question_types_passed: passedTypes,
+        missed_questions: missedItems,
+      });
       playFeedbackChime("complete");
       setSubmitResult(res);
       goToStep(slides.length - 1);
@@ -913,6 +942,8 @@ export function PathLessonPage() {
                   ))}
                 </ul>
               </div>
+
+              <LessonWarmupCard lessonSlug={lesson.slug} />
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <div className="text-xs font-semibold text-ink-secondary">
@@ -1620,11 +1651,47 @@ export function PathLessonPage() {
                 </div>
               )}
 
-              {/* Concepts Mastered */}
+              {/* Honest Mastery State (distinct from Lesson Completion) */}
+              {submitResult?.mastery && (
+                <div className="rounded-2xl border border-bluejp-soft bg-bluejp-mist/75 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-label">
+                      Mastery Status
+                    </span>
+                    <Badge
+                      tone={
+                        submitResult.mastery.state === "mastered"
+                          ? "champagne"
+                          : submitResult.mastery.state === "needs_reinforcement"
+                          ? "coral"
+                          : submitResult.mastery.state === "provisional_mastery"
+                          ? "dusty"
+                          : "sage"
+                      }
+                    >
+                      {submitResult.mastery.label}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-ink-heading">
+                    {submitResult.mastery.next_review_hint}
+                  </p>
+                  {submitResult.mastery.requirements_remaining.length > 0 && (
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-secondary">
+                      {submitResult.mastery.requirements_remaining.map((r, i) => (
+                        <li key={i}>{r}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Concepts Covered */}
               {(lesson.concept_review ?? []).length > 0 && (
                 <div className="rounded-2xl border border-bluejp-soft bg-ivory p-4">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-ink-label">
-                    {submitResult?.passed ? "Concepts Mastered" : "Lesson Takeaways"}
+                    {submitResult?.mastery?.state === "mastered"
+                      ? "Concepts Mastered"
+                      : "Concepts Practiced in This Lesson"}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {(lesson.concept_review ?? []).map((c, idx) => (

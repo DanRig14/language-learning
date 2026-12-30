@@ -17,6 +17,19 @@ from app.services.stage_assessments import (
     get_stage_assessment_payload,
     grade_stage_assessment,
 )
+from app.services.mastery_engine import (
+    compute_lesson_mastery_snapshot,
+    load_user_mastery_context,
+    record_completion_evidence,
+    summarize_mastery_counts,
+)
+from app.services.srs_mistakes import submit_grammar_srs_review
+from app.services.world_exams import (
+    build_lesson_warmup,
+    get_world_exam_payload,
+    get_world_exam_status_map,
+    grade_world_exam,
+)
 from app.services.world_placement import (
     CURRICULUM_WORLDS,
     PLACEMENT_PASS_SCORE,
@@ -45,7 +58,11 @@ from app.schemas.engagement import (
     IslandAssessmentAttemptOut,
     IslandAssessmentDetailResponse,
     IslandAssessmentLessonRef,
+    LessonMasteryOut,
     LessonSessionStateOut,
+    LessonWarmupItemOut,
+    LessonWarmupResponse,
+    MasteryStateCountsOut,
     PathChapterChallengeOut,
     PathChapterOut,
     PathLessonDetailResponse,
@@ -54,6 +71,9 @@ from app.schemas.engagement import (
     PathQuizQuestion,
     SaveLessonSessionStateRequest,
     SaveLessonSessionStateResponse,
+    WorldExamResponse,
+    WorldExamResultResponse,
+    WorldExamSubmitRequest,
     WorldPlacementResponse,
     WorldPlacementResultResponse,
     WorldPlacementSubmitRequest,
@@ -72,9 +92,9 @@ _GRAMMAR_SEEDED = False
 
 
 def _ensure_grammar_seeded_once(db: Session) -> None:
-    """Seed grammar knowledge base at most once per process to keep lesson requests fast."""
+    """Seed grammar knowledge base whenever LessonGrammarLink is empty (safe across test resets)."""
     global _GRAMMAR_SEEDED
-    if not _GRAMMAR_SEEDED:
+    if not _GRAMMAR_SEEDED or (db.scalar(select(func.count(LessonGrammarLink.id))) or 0) == 0:
         seed_grammar_knowledge_base(db)
         _GRAMMAR_SEEDED = True
 
@@ -196,6 +216,8 @@ def get_guided_learning_path(
     passed_placement_worlds = {
         w_num for w_num, info in placement_status_by_world.items() if info["passed"]
     }
+    exam_status_by_world = get_world_exam_status_map(db, current_user.id)
+    mastery_ctx = load_user_mastery_context(db, current_user.id)
 
     chapters_out: list[PathChapterOut] = []
     prev_chapter_completed = True
@@ -243,6 +265,14 @@ def get_guided_learning_path(
                     if g_slug not in linked_grammar:
                         linked_grammar.append(g_slug)
 
+            mastery_snap = compute_lesson_mastery_snapshot(
+                chapter_number=ch_num,
+                world_number=world_num,
+                lesson_slug=les["slug"],
+                progress_row=prog,
+                context=mastery_ctx,
+            )
+
             lessons_out.append(
                 PathLessonOut(
                     slug=les["slug"],
@@ -269,6 +299,7 @@ def get_guided_learning_path(
                     status=les_status,  # type: ignore[arg-type]
                     completed=is_done,
                     score=prog.score if prog else None,
+                    mastery=LessonMasteryOut(**mastery_snap),
                 )
             )
 
@@ -346,6 +377,7 @@ def get_guided_learning_path(
                 completed_lessons=done_lessons,
                 total_lessons=len(lessons_out),
                 mastery_hint=hint,
+                mastery_counts=MasteryStateCountsOut(**summarize_mastery_counts(lessons_out)),
                 lessons=lessons_out,
                 challenge=challenge_out,
             )
@@ -374,6 +406,7 @@ def get_guided_learning_path(
         entry_ch = chapters_by_num.get(w["entry_chapter"])
         w_status = "completed" if all_ch_done else ("current" if any_ch_open else "locked")
         p_info = placement_status_by_world.get(w_num, {})
+        e_info = exam_status_by_world.get(w_num, {})
         worlds_out.append(
             WorldSummaryOut(
                 world_number=w_num,
@@ -396,6 +429,9 @@ def get_guided_learning_path(
                 placement_best_score=p_info.get("best_score"),
                 placement_attempts=int(p_info.get("attempts", 0)),
                 placement_passing_score=PLACEMENT_PASS_SCORE,
+                exam_passed=bool(e_info.get("passed", False)),
+                exam_best_score=e_info.get("best_score"),
+                exam_attempts=int(e_info.get("attempts", 0)),
                 skip_prompt=w["skip_prompt"],
             )
         )
@@ -410,6 +446,7 @@ def get_guided_learning_path(
         for st in compute_stage_progress(chapters_out, completed_slugs_all)
     ]
 
+    all_lessons_flat = [les for ch in chapters_out for les in ch.lessons]
     return GuidedPathResponse(
         current_chapter_number=current_chapter_num,
         completed_chapters=completed_chapters,
@@ -419,9 +456,70 @@ def get_guided_learning_path(
             "Chapters 1–12 guide you from zero Japanese through complete Hiragana & Katakana mastery, JLPT N5 grammar & reading, and Introductory N4 fluency. "
             "Chapters 13+ (Formal Keigo, Passive/Causative & Intermediate N3–N1 Reading) remain planned future steps."
         ),
+        mastery_counts=MasteryStateCountsOut(**summarize_mastery_counts(all_lessons_flat)),
         worlds=worlds_out,
         stages=stages_out,
         chapters=chapters_out,
+    )
+
+
+@router.get("/worlds/{world_number}/exam", response_model=WorldExamResponse)
+def get_world_exam_endpoint(
+    world_number: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WorldExamResponse:
+    """Return a fresh 40-question World Examination (10 easy / 20 medium / 10 hard)."""
+    payload = get_world_exam_payload(db, current_user.id, world_number)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"World {world_number} examination is not available.",
+        )
+    return WorldExamResponse(**payload)
+
+
+@router.post("/worlds/{world_number}/exam/submit", response_model=WorldExamResultResponse)
+def submit_world_exam_endpoint(
+    world_number: int,
+    payload: WorldExamSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WorldExamResultResponse:
+    """Grade a 40-question World Examination with anti-guessing per-island floor."""
+    result = grade_world_exam(
+        db,
+        current_user.id,
+        world_number,
+        payload.answers,
+        attempt_seed=payload.attempt_seed,
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"World {world_number} examination is not available.",
+        )
+    return WorldExamResultResponse(**result)
+
+
+@router.get("/lessons/{lesson_slug}/warmup", response_model=LessonWarmupResponse)
+def get_lesson_warmup_endpoint(
+    lesson_slug: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> LessonWarmupResponse:
+    """Return 4 cumulative review warm-up questions drawn from earlier islands & weak areas."""
+    entry = LESSON_BY_SLUG.get(lesson_slug)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lesson '{lesson_slug}' not found.",
+        )
+    chapter_number, les = entry
+    items = build_lesson_warmup(db, current_user.id, les["slug"], chapter_number)
+    return LessonWarmupResponse(
+        lesson_slug=les["slug"],
+        items=[LessonWarmupItemOut(**it) for it in items],
     )
 
 
@@ -589,6 +687,40 @@ def get_island_assessment_detail(
         .limit(20)
     ).all()
 
+    # Augment Island Checkpoints (Ch 2–12) with fresh cumulative review items rotated by attempt count
+    checkpoint_questions = [PathQuizQuestion(**q) for q in ch_challenge["questions"]]
+    if chapter_number > 1:
+        cum_pool: list[PathQuizQuestion] = []
+        for prev_ch in GUIDED_CHAPTERS:
+            if prev_ch["chapter_number"] >= chapter_number:
+                break
+            prev_ch_chal = prev_ch.get("challenge")
+            if not prev_ch_chal:
+                continue
+            for cq in prev_ch_chal.get("questions", []):
+                if cq.get("question_type") not in ("matching", "sentence_order"):
+                    cum_pool.append(
+                        PathQuizQuestion(
+                            **{
+                                **cq,
+                                "concept_tag": f"Cumulative Review · Ch. {prev_ch['chapter_number']}",
+                            }
+                        )
+                    )
+        if cum_pool:
+            rot = (len(attempt_rows) * 5) % len(cum_pool)
+            rotated = cum_pool[rot:] + cum_pool[:rot]
+            existing_prompts = {q.question for q in checkpoint_questions}
+            added = 0
+            for cq in rotated:
+                if cq.question in existing_prompts:
+                    continue
+                checkpoint_questions.append(cq)
+                existing_prompts.add(cq.question)
+                added += 1
+                if added >= 4:
+                    break
+
     return IslandAssessmentDetailResponse(
         chapter_number=target_ch["chapter_number"],
         chapter_title=target_ch["title"],
@@ -601,7 +733,7 @@ def get_island_assessment_detail(
             xp_reward=ch_challenge["xp_reward"],
             passing_score=ch_challenge.get("passing_score", PASSING_SCORE),
             estimated_minutes=ch_challenge.get("estimated_minutes", 20),
-            questions=[PathQuizQuestion(**q) for q in ch_challenge["questions"]],
+            questions=checkpoint_questions,
             status=c_status,  # type: ignore[arg-type]
             completed=c_done,
             score=c_prog.score if c_prog else None,
@@ -746,6 +878,15 @@ def get_path_lesson_detail(
         )
     )
 
+    detail_mastery_ctx = load_user_mastery_context(db, current_user.id)
+    detail_mastery = compute_lesson_mastery_snapshot(
+        chapter_number=target_ch["chapter_number"],
+        world_number=get_world_for_chapter(target_ch["chapter_number"]),
+        lesson_slug=canonical_slug,
+        progress_row=target_prog,
+        context=detail_mastery_ctx,
+    )
+
     les_out = PathLessonOut(
         slug=target_les["slug"],
         legacy_slugs=target_les.get("legacy_slugs", []),
@@ -771,6 +912,7 @@ def get_path_lesson_detail(
         status=les_status,  # type: ignore[arg-type]
         completed=target_prog is not None,
         score=target_prog.score if target_prog else None,
+        mastery=LessonMasteryOut(**detail_mastery),
     )
 
     sess = db.scalar(
@@ -1006,6 +1148,34 @@ def complete_path_lesson(
             ugp.mastery_level = min(3, max(ugp.mastery_level, 2 if payload.score >= 90 else 1))
             ugp.last_studied_at = now
 
+        # Enroll linked grammar points directly into permanent SM-2 spaced repetition
+        if not is_challenge:
+            gp_row = db.get(GrammarPoint, gp_id)
+            if gp_row is not None:
+                submit_grammar_srs_review(
+                    db,
+                    current_user.id,
+                    gp_row,
+                    is_correct=payload.score >= 75,
+                    rating="good" if payload.score >= 85 else ("hard" if payload.score >= 75 else "again"),
+                    prompt=f"Grammar pattern: {gp_row.pattern}",
+                    expected_answer=gp_row.meaning,
+                    now_utc=now,
+                )
+
+    # Record multi-skill mastery evidence separately from completion (single completion != mastered!)
+    if not is_challenge:
+        record_completion_evidence(
+            db,
+            current_user.id,
+            lesson_slug=canonical_slug,
+            chapter_number=chapter_number,
+            question_types_passed=payload.question_types_passed,
+            missed_questions=payload.missed_questions,
+            score=payload.score,
+            now_utc=now,
+        )
+
     source_type = (
         "grammar"
         if chapter_number in (4, 5, 6, 9, 10, 11)
@@ -1020,6 +1190,26 @@ def complete_path_lesson(
         is_lesson=True,
         now_utc=now,
     )
+    db.flush()
+
+    final_prog = db.scalar(
+        select(LearningPathProgress).where(
+            LearningPathProgress.user_id == current_user.id,
+            LearningPathProgress.lesson_slug == lesson_slug,
+        )
+    )
+    final_mastery_out: LessonMasteryOut | None = None
+    if not is_challenge:
+        m_ctx = load_user_mastery_context(db, current_user.id)
+        final_mastery_out = LessonMasteryOut(
+            **compute_lesson_mastery_snapshot(
+                chapter_number=chapter_number,
+                world_number=get_world_for_chapter(chapter_number),
+                lesson_slug=canonical_slug,
+                progress_row=final_prog,
+                context=m_ctx,
+            )
+        )
     db.commit()
 
     return CompleteLessonResponse(
@@ -1033,4 +1223,5 @@ def complete_path_lesson(
         level=result["level"],
         current_streak=result["current_streak"],
         unlocked_achievements=result["unlocked_achievements"],
+        mastery=final_mastery_out,
     )

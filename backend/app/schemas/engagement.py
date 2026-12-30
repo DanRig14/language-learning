@@ -289,6 +289,41 @@ class PathLessonExample(BaseModel):
     explanation: str = ""
 
 
+class LessonMasteryOut(BaseModel):
+    """6-state mastery summary tracked separately from lesson completion."""
+
+    state: Literal[
+        "not_started",
+        "learning",
+        "practiced",
+        "provisional_mastery",
+        "mastered",
+        "needs_reinforcement",
+    ] = "not_started"
+    label: str = "Not Started"
+    threshold_pct: int = 80
+    best_score: int | None = None
+    accuracy_pct: int = 0
+    attempts: int = 0
+    correct: int = 0
+    distinct_skills_passed: int = 0
+    distinct_correct_days: int = 0
+    has_active_weaknesses: bool = False
+    active_weakness_count: int = 0
+    requirements_met: list[str] = []
+    requirements_remaining: list[str] = []
+    next_review_hint: str = ""
+
+
+class MasteryStateCountsOut(BaseModel):
+    not_started: int = 0
+    learning: int = 0
+    practiced: int = 0
+    provisional_mastery: int = 0
+    mastered: int = 0
+    needs_reinforcement: int = 0
+
+
 class PathLessonOut(BaseModel):
     """A full-teaching-mode lesson inside a Guided Path island chapter."""
 
@@ -316,6 +351,7 @@ class PathLessonOut(BaseModel):
     status: Literal["locked", "current", "completed"] = "current"
     completed: bool = False
     score: int | None = None
+    mastery: LessonMasteryOut | None = None
 
 
 class PathChapterChallengeOut(BaseModel):
@@ -385,6 +421,7 @@ class PathChapterOut(BaseModel):
     completed_lessons: int
     total_lessons: int
     mastery_hint: str
+    mastery_counts: MasteryStateCountsOut | None = None
     lessons: list[PathLessonOut]
     challenge: PathChapterChallengeOut | None = None
 
@@ -412,6 +449,9 @@ class WorldSummaryOut(BaseModel):
     placement_best_score: int | None = None
     placement_attempts: int = 0
     placement_passing_score: int = 80
+    exam_passed: bool = False
+    exam_best_score: int | None = None
+    exam_attempts: int = 0
     skip_prompt: str = ""
 
 
@@ -526,6 +566,112 @@ class CurriculumStageOut(BaseModel):
     accent: str = "blue"
 
 
+class WorldExamQuestionOut(BaseModel):
+    id: str
+    question_type: str
+    difficulty: Literal["easy", "medium", "hard"]
+    skill: str
+    prompt: str
+    passage: str | None = None
+    options: list[str] = []
+    tiles: list[str] = []
+    audio_text: str | None = None
+    chapter_number: int
+    lesson_slug: str
+    lesson_title: str
+    is_cumulative: bool = False
+
+
+class WorldExamReadinessOut(BaseModel):
+    lessons_completed: int
+    lessons_total: int
+    lessons_pct: int
+    checkpoints_passed: int
+    checkpoints_total: int
+    all_requirements_met: bool
+
+
+class WorldExamResponse(BaseModel):
+    world_number: int
+    world_title: str
+    world_jp_subtitle: str
+    passing_score: int
+    island_floor_score: int
+    xp_reward: int
+    attempt_number: int
+    already_passed: bool
+    best_score: int | None = None
+    difficulty_breakdown: dict[str, int] = {}
+    readiness: WorldExamReadinessOut
+    questions: list[WorldExamQuestionOut]
+
+
+class WorldExamSubmitRequest(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict)
+    attempt_seed: int | None = Field(default=None, ge=0)
+
+
+class WorldExamIslandBreakdownOut(BaseModel):
+    chapter_number: int
+    correct: int
+    total: int
+    accuracy_pct: int
+    meets_floor: bool
+    is_cumulative: bool = False
+
+
+class WorldExamFeedbackOut(BaseModel):
+    id: str
+    difficulty: str
+    skill: str
+    chapter_number: int
+    is_cumulative: bool = False
+    prompt: str
+    submitted: str
+    correct_answer: str
+    is_correct: bool
+    explanation: str
+    lesson_slug: str
+    lesson_title: str
+
+
+class WorldExamResultResponse(BaseModel):
+    world_number: int
+    world_title: str
+    score: int
+    correct_count: int
+    total_questions: int
+    passing_score: int
+    island_floor_score: int
+    failed_islands: list[int] = []
+    passed: bool
+    already_passed: bool
+    xp_gained: int
+    difficulty_results: dict[str, dict[str, int]] = {}
+    island_breakdown: list[WorldExamIslandBreakdownOut] = []
+    weak_lessons: list[WorldPlacementWeakLessonOut] = []
+    question_feedback: list[WorldExamFeedbackOut] = []
+    summary_note: str
+
+
+class LessonWarmupItemOut(BaseModel):
+    id: str
+    reason: str
+    prompt: str
+    options: list[str]
+    correct_answer: str
+    explanation: str
+    question_type: str
+    lesson_slug: str
+    lesson_title: str
+    chapter_number: int
+
+
+class LessonWarmupResponse(BaseModel):
+    lesson_slug: str
+    items: list[LessonWarmupItemOut] = []
+
+
 class GuidedPathResponse(BaseModel):
     """Full Guided Island Path organized across the 4 worlds and 10-stage blueprint."""
 
@@ -534,6 +680,7 @@ class GuidedPathResponse(BaseModel):
     total_chapters: int
     stopped_before_phase_3: bool = True
     phase_3_stop_note: str
+    mastery_counts: MasteryStateCountsOut | None = None
     worlds: list[WorldSummaryOut] = []
     stages: list[CurriculumStageOut] = []
     chapters: list[PathChapterOut]
@@ -582,6 +729,8 @@ class CompleteLessonRequest(BaseModel):
     """Payload when completing a guided island lesson or chapter challenge."""
 
     score: int = Field(default=100, ge=0, le=100)
+    question_types_passed: list[str] = Field(default_factory=list)
+    missed_questions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class CompleteLessonResponse(BaseModel):
@@ -597,3 +746,4 @@ class CompleteLessonResponse(BaseModel):
     level: int
     current_streak: int
     unlocked_achievements: list[str]
+    mastery: LessonMasteryOut | None = None

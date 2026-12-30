@@ -187,25 +187,46 @@ export function CircularIslandTrail({
             const pt = coords[idx];
             const isCurrent = lesson.status === "current";
             const isLocked = lesson.status === "locked";
-            const isMastered = lesson.completed && (lesson.score ?? 0) >= 95;
-            const isCompleted = lesson.completed && !isMastered;
+            const mState = lesson.mastery?.state;
+            const isNeedsReview = mState === "needs_reinforcement";
+            const isTrueMastered = mState
+              ? mState === "mastered"
+              : lesson.completed && (lesson.score ?? 0) >= 95;
+            const isProvisional = mState === "provisional_mastery";
+            const isCompleted = lesson.completed && !isTrueMastered && !isNeedsReview;
             const prevLesson = idx > 0 ? chapter.lessons[idx - 1] : null;
 
             const circleSize = isCurrent
               ? "h-[74px] w-[74px]"
-              : isCompleted || isMastered
+              : isCompleted || isTrueMastered || isNeedsReview
               ? "h-[64px] w-[64px]"
               : "h-[60px] w-[60px]";
 
-            const circleStyle = isCurrent
+            const circleStyle = isNeedsReview
+              ? "border-[3px] border-coraljp-border bg-coraljp-soft text-coraljp-text shadow-[0_5px_0_rgba(196,122,92,0.45)]"
+              : isCurrent
               ? "animate-node-beacon border-[3px] border-greenjp-border bg-botanical text-botanical-fg shadow-[0_6px_0_rgba(56,128,74,0.45)]"
-              : isMastered
+              : isTrueMastered
               ? "border-[3px] border-champagne-border bg-champagne text-ink-heading shadow-[0_5px_0_rgba(176,140,56,0.45)]"
+              : isProvisional
+              ? "border-[3px] border-bluejp-border bg-sage text-ink-heading shadow-[0_5px_0_rgba(102,141,187,0.42)]"
               : isCompleted
               ? "border-[2.5px] border-sage-border bg-sage text-sage-deep shadow-[0_5px_0_rgba(94,158,108,0.42)]"
               : isLocked
               ? "border-2 border-warmgray bg-linen text-ink-muted shadow-[0_4px_0_rgba(160,168,176,0.3)] opacity-90"
               : `border-[2.5px] ${accentStyle.bg} ${accentStyle.text} ${accentStyle.lip}`;
+
+            const statusShortLabel = isNeedsReview
+              ? "Needs review"
+              : isTrueMastered
+              ? `★ Mastered`
+              : isProvisional
+              ? `◐ Provisional`
+              : isCompleted
+              ? `✓ Practiced`
+              : isCurrent
+              ? `+${lesson.xp_reward} XP`
+              : "Locked";
 
             return (
               <div
@@ -241,10 +262,14 @@ export function CircularIslandTrail({
                   type="button"
                   onClick={() => onSelectLesson(lesson, chapter, prevLesson)}
                   aria-label={`Lesson ${chapter.chapter_number}.${idx + 1}: ${lesson.title} (${
-                    isMastered
+                    isNeedsReview
+                      ? "needs reinforcement"
+                      : isTrueMastered
                       ? "mastered"
+                      : isProvisional
+                      ? "provisional mastery"
                       : isCompleted
-                      ? "completed"
+                      ? "practiced"
                       : isCurrent
                       ? "current lesson"
                       : isLocked
@@ -253,8 +278,10 @@ export function CircularIslandTrail({
                   })`}
                   className={`relative flex flex-col items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:translate-y-[3px] active:shadow-none ${circleSize} ${circleStyle}`}
                 >
-                  {isMastered ? (
+                  {isTrueMastered ? (
                     <StarIcon size={24} />
+                  ) : isNeedsReview ? (
+                    <span className="text-lg font-extrabold leading-none">!</span>
                   ) : isCompleted ? (
                     <CheckIcon size={24} />
                   ) : isCurrent ? (
@@ -284,13 +311,7 @@ export function CircularIslandTrail({
                       {lesson.title}
                     </div>
                     <div className="mt-0.5 text-[9.5px] font-bold text-ink-secondary">
-                      {isMastered
-                        ? `★ ${lesson.score}%`
-                        : isCompleted
-                        ? `✓ ${lesson.score ?? 100}%`
-                        : isCurrent
-                        ? `+${lesson.xp_reward} XP`
-                        : "Locked"}
+                      {statusShortLabel}
                     </div>
                   </button>
                 )}
@@ -309,13 +330,7 @@ export function CircularIslandTrail({
                       {lesson.title}
                     </div>
                     <div className="mt-0.5 text-[9.5px] font-bold text-ink-secondary">
-                      {isMastered
-                        ? `★ ${lesson.score}%`
-                        : isCompleted
-                        ? `✓ ${lesson.score ?? 100}%`
-                        : isCurrent
-                        ? `+${lesson.xp_reward} XP`
-                        : "Locked"}
+                      {statusShortLabel}
                     </div>
                   </button>
                 )}

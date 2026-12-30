@@ -268,12 +268,16 @@ CHAPTER_11: dict[str, Any] = {
             ],
             introduction="You now know all four Japanese conditionals individually—now let's put them in the same ring! Seeing `と`, `ば`, `たら`, and `なら` side by side turns four intimidating rules into one crystal-clear decision tree.",
             explanation_sections=[
-                sec("The 4-Way Decision Tree", "Ask one question first:", [
-                    "1. Is it a machine button, street turn, or law of nature? → **と** (`春になると、咲く`).",
-                    "2. Are you responding to something the other person mentioned, or giving pre-event advice? → **なら** (`東京へ 行くなら、Suicaを 買って`).",
-                    "3. Is it a one-time future event (`when I get home`) OR does the back half have a request/command/wish (`〜てください / 〜たい / 〜ましょう`)? → **たら** (`着いたら、連絡して` — or `ば` only after non-action states like `あれば`).",
-                    "4. Is it a clean hypothetical condition / idiom (`the more...`) / 'what should I do?' → **ば** (`どうすれば いいですか`).",
-                ]),
+                sec(
+                    "The 4-Way Decision Tree",
+                    "Instead of translating every Japanese conditional as 'if' and guessing, run the clause through four quick checks in order — checking natural inevitability, listener topic, one-time requests, and general hypotheticals.",
+                    [
+                        "1. Is it a machine button, street turn, or law of nature? → **と** (`春になると、咲く`).",
+                        "2. Are you responding to something the other person mentioned, or giving pre-event advice? → **なら** (`東京へ 行くなら、Suicaを 買って`).",
+                        "3. Is it a one-time future event (`when I get home`) OR does the back half have a request/command/wish (`〜てください / 〜たい / 〜ましょう`)? → **たら** (`着いたら、連絡して` — or `ば` only after non-action states like `あれば`).",
+                        "4. Is it a clean hypothetical condition / idiom (`the more...`) / 'what should I do?' → **ば** (`どうすれば いいですか`).",
+                    ],
+                ),
             ],
             key_points=[
                 "Only **たら** (and **なら**) work universally with ALL requests, past discoveries, and one-time future events.",

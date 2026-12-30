@@ -65,6 +65,7 @@ def record_skill_mastery(
             last_practiced_at=now,
         )
         db.add(row)
+        db.flush()
 
     row.attempts += 1
     row.last_practiced_at = now

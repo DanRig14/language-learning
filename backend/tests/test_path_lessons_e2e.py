@@ -149,7 +149,7 @@ def test_all_12_island_final_assessments_cover_every_lesson_with_no_kana_leaks(c
         chal = data["challenge"]
         qs = chal["questions"]
         assert chal["estimated_minutes"] == 20
-        assert 30 <= len(qs) <= 36, f"Island {ch_num} has {len(qs)} questions (expected 30-36)"
+        assert 30 <= len(qs) <= 40, f"Island {ch_num} has {len(qs)} questions (expected 30-40 including cumulative review)"
 
         # Every single lesson in the island must contribute at least 1 question
         covered_slugs = {q["lesson_slug"] for q in qs if q.get("lesson_slug")}

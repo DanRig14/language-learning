@@ -248,6 +248,40 @@ export interface PathExplanationSection {
   bullets?: string[];
 }
 
+export type LessonMasteryState =
+  | "not_started"
+  | "learning"
+  | "practiced"
+  | "provisional_mastery"
+  | "mastered"
+  | "needs_reinforcement";
+
+export interface LessonMastery {
+  state: LessonMasteryState;
+  label: string;
+  threshold_pct: number;
+  best_score: number | null;
+  accuracy_pct: number;
+  attempts: number;
+  correct: number;
+  distinct_skills_passed: number;
+  distinct_correct_days: number;
+  has_active_weaknesses: boolean;
+  active_weakness_count: number;
+  requirements_met: string[];
+  requirements_remaining: string[];
+  next_review_hint: string;
+}
+
+export interface MasteryStateCounts {
+  not_started: number;
+  learning: number;
+  practiced: number;
+  provisional_mastery: number;
+  mastered: number;
+  needs_reinforcement: number;
+}
+
 export interface PathLesson {
   slug: string;
   legacy_slugs?: string[];
@@ -273,6 +307,7 @@ export interface PathLesson {
   status: "locked" | "current" | "completed";
   completed: boolean;
   score: number | null;
+  mastery?: LessonMastery | null;
 }
 
 export interface PathChapterChallenge {
@@ -309,6 +344,7 @@ export interface PathChapter {
   completed_lessons: number;
   total_lessons: number;
   mastery_hint: string;
+  mastery_counts?: MasteryStateCounts | null;
   lessons: PathLesson[];
   challenge?: PathChapterChallenge | null;
 }
@@ -358,6 +394,9 @@ export interface WorldSummary {
   placement_best_score: number | null;
   placement_attempts: number;
   placement_passing_score: number;
+  exam_passed?: boolean;
+  exam_best_score?: number | null;
+  exam_attempts?: number;
   skip_prompt: string;
 }
 
@@ -434,12 +473,113 @@ export interface WorldPlacementResult {
   skipped_lessons_note: string;
 }
 
+export interface WorldExamQuestion {
+  id: string;
+  question_type: string;
+  difficulty: "easy" | "medium" | "hard";
+  skill: string;
+  prompt: string;
+  passage: string | null;
+  options: string[];
+  tiles: string[];
+  audio_text: string | null;
+  chapter_number: number;
+  lesson_slug: string;
+  lesson_title: string;
+  is_cumulative: boolean;
+}
+
+export interface WorldExamResponse {
+  world_number: number;
+  world_title: string;
+  world_jp_subtitle: string;
+  passing_score: number;
+  island_floor_score: number;
+  xp_reward: number;
+  attempt_number: number;
+  already_passed: boolean;
+  best_score: number | null;
+  difficulty_breakdown: Record<string, number>;
+  readiness: {
+    lessons_completed: number;
+    lessons_total: number;
+    lessons_pct: number;
+    checkpoints_passed: number;
+    checkpoints_total: number;
+    all_requirements_met: boolean;
+  };
+  questions: WorldExamQuestion[];
+}
+
+export interface WorldExamResult {
+  world_number: number;
+  world_title: string;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  passing_score: number;
+  island_floor_score: number;
+  failed_islands: number[];
+  passed: boolean;
+  already_passed: boolean;
+  xp_gained: number;
+  difficulty_results: Record<string, { correct: number; total: number; accuracy_pct: number }>;
+  island_breakdown: Array<{
+    chapter_number: number;
+    correct: number;
+    total: number;
+    accuracy_pct: number;
+    meets_floor: boolean;
+    is_cumulative: boolean;
+  }>;
+  weak_lessons: Array<{
+    lesson_slug: string;
+    lesson_title: string;
+    chapter_number: number;
+    skill: string;
+  }>;
+  question_feedback: Array<{
+    id: string;
+    difficulty: string;
+    skill: string;
+    chapter_number: number;
+    is_cumulative: boolean;
+    prompt: string;
+    submitted: string;
+    correct_answer: string;
+    is_correct: boolean;
+    explanation: string;
+    lesson_slug: string;
+    lesson_title: string;
+  }>;
+  summary_note: string;
+}
+
+export interface LessonWarmupItem {
+  id: string;
+  reason: string;
+  prompt: string;
+  options: string[];
+  correct_answer: string;
+  explanation: string;
+  question_type: string;
+  lesson_slug: string;
+  lesson_title: string;
+  chapter_number: number;
+}
+
+export interface LessonWarmupResponse {
+  lesson_slug: string;
+  items: LessonWarmupItem[];
+}
+
 export interface GuidedPathResponse {
   current_chapter_number: number;
   completed_chapters: number;
   total_chapters: number;
   stopped_before_phase_3: boolean;
   phase_3_stop_note: string;
+  mastery_counts?: MasteryStateCounts | null;
   worlds?: WorldSummary[];
   stages?: CurriculumStage[];
   chapters: PathChapter[];
@@ -456,6 +596,7 @@ export interface CompleteLessonResponse {
   level: number;
   current_streak: number;
   unlocked_achievements: string[];
+  mastery?: LessonMastery | null;
 }
 
 export function fetchEngagementSummary(): Promise<EngagementSummary> {
@@ -796,13 +937,50 @@ export function saveLessonSessionState(
   });
 }
 
+export function fetchWorldExam(worldNumber: number): Promise<WorldExamResponse> {
+  return apiRequest<WorldExamResponse>(`/path/worlds/${worldNumber}/exam`);
+}
+
+export function submitWorldExam(
+  worldNumber: number,
+  answers: Record<string, string>,
+  attemptSeed?: number
+): Promise<WorldExamResult> {
+  return apiRequest<WorldExamResult>(`/path/worlds/${worldNumber}/exam/submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers, attempt_seed: attemptSeed ?? null }),
+  });
+}
+
+export function fetchLessonWarmup(lessonSlug: string): Promise<LessonWarmupResponse> {
+  return apiRequest<LessonWarmupResponse>(
+    `/path/lessons/${encodeURIComponent(lessonSlug)}/warmup`
+  );
+}
+
 export function completePathLesson(
   lessonSlug: string,
-  score = 100
+  score = 100,
+  evidence?: {
+    question_types_passed?: string[];
+    missed_questions?: Array<{
+      prompt: string;
+      expected_answer: string;
+      user_answer?: string;
+      question_type?: string;
+      japanese?: string;
+      reading?: string;
+      explanation?: string;
+    }>;
+  }
 ): Promise<CompleteLessonResponse> {
   return apiRequest<CompleteLessonResponse>(`/path/lessons/${lessonSlug}/complete`, {
     method: "POST",
-    body: JSON.stringify({ score }),
+    body: JSON.stringify({
+      score,
+      question_types_passed: evidence?.question_types_passed ?? [],
+      missed_questions: evidence?.missed_questions ?? [],
+    }),
   });
 }
 

@@ -131,8 +131,12 @@ export function LessonPreviewSheet({
   const { chapter, lesson, prevLesson, lessonIndex } = item;
   const isLocked = lesson.status === "locked";
   const isCurrent = lesson.status === "current";
-  const isMastered = lesson.completed && (lesson.score ?? 0) >= 95;
-  const isCompleted = lesson.completed && !isMastered;
+  const isMastered = lesson.mastery
+    ? lesson.mastery.state === "mastered"
+    : lesson.completed && (lesson.score ?? 0) >= 95;
+  const isNeedsReview = lesson.mastery?.state === "needs_reinforcement";
+  const isProvisional = lesson.mastery?.state === "provisional_mastery";
+  const isCompleted = lesson.completed && !isMastered && !isNeedsReview;
   const canOfferWorldPlacement =
     isLocked &&
     world &&
@@ -150,16 +154,24 @@ export function LessonPreviewSheet({
       <div className="space-y-4">
         {/* Status & Meta Pills */}
         <div className="flex flex-wrap items-center gap-2">
-          {isMastered ? (
+          {isNeedsReview ? (
+            <Badge tone="coral">Needs Reinforcement</Badge>
+          ) : isMastered ? (
             <Badge tone="champagne">
               <span className="inline-flex items-center gap-1">
-                <StarIcon size={11} /> Mastered · {lesson.score}%
+                <StarIcon size={11} /> Mastered · {lesson.score ?? 100}%
+              </span>
+            </Badge>
+          ) : isProvisional ? (
+            <Badge tone="dusty">
+              <span className="inline-flex items-center gap-1">
+                <CheckIcon size={11} /> Provisional Mastery
               </span>
             </Badge>
           ) : isCompleted ? (
             <Badge tone="sage">
               <span className="inline-flex items-center gap-1">
-                <CheckIcon size={11} /> Completed · {lesson.score ?? 100}%
+                <CheckIcon size={11} /> Practiced · {lesson.score ?? 100}%
               </span>
             </Badge>
           ) : isCurrent ? (
@@ -181,6 +193,26 @@ export function LessonPreviewSheet({
             </span>
           )}
         </div>
+
+        {/* Real Mastery Requirements Checklist (separates Completion from Mastery) */}
+        {lesson.mastery && (lesson.completed || lesson.mastery.attempts > 0) && (
+          <div className="rounded-2xl border border-warmgray bg-cream/80 p-3 text-xs">
+            <div className="flex items-center justify-between font-extrabold text-ink-heading">
+              <span>Mastery: {lesson.mastery.label}</span>
+              <span>{lesson.mastery.accuracy_pct}% accuracy</span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-ink-secondary">
+              {lesson.mastery.next_review_hint}
+            </p>
+            {lesson.mastery.requirements_remaining.length > 0 && (
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-ink-label">
+                {lesson.mastery.requirements_remaining.slice(0, 3).map((req, i) => (
+                  <li key={i}>{req}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <p className="text-sm leading-relaxed text-ink-secondary">
           {lesson.summary}

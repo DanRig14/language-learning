@@ -29,7 +29,7 @@ async function phasesApiRequest<T>(
 }
 
 export type SrsDomain = "vocab" | "kanji" | "grammar" | "kana";
-export type SrsMode = "due" | "difficult" | "missed" | "mixed";
+export type SrsMode = "due" | "difficult" | "missed" | "forgotten" | "mixed";
 export type SrsRating = "again" | "hard" | "good" | "easy";
 
 export interface DomainSrsBreakdown {
@@ -69,6 +69,7 @@ export interface AdvancedSrsOverview {
   overall_due: number;
   overall_difficult: number;
   overall_missed: number;
+  overall_forgotten?: number;
   overall_retention_7d: number | null;
   overall_retention_all: number | null;
   total_reviews_logged: number;

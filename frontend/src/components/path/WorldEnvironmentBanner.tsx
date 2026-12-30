@@ -121,6 +121,7 @@ export function CurrentWorldHeader({
   onJumpToCurrent,
   onOpenOverview,
   onOpenStages,
+  onOpenWorldExam,
 }: {
   world: WorldSummary;
   totalWorlds: number;
@@ -131,6 +132,7 @@ export function CurrentWorldHeader({
   onJumpToCurrent: () => void;
   onOpenOverview: () => void;
   onOpenStages: () => void;
+  onOpenWorldExam?: (worldNumber: number) => void;
 }) {
   const accent = getWorldAccentClasses(world.accent);
   const overallPct =
@@ -238,6 +240,21 @@ export function CurrentWorldHeader({
         >
           10-Stage Plan
         </button>
+
+        {onOpenWorldExam && (
+          <button
+            type="button"
+            onClick={() => onOpenWorldExam(world.world_number)}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-champagne-border bg-champagne-soft px-3 text-xs font-extrabold text-ink-heading shadow-subtle transition hover:bg-champagne"
+          >
+            <TrophyIcon size={13} />
+            <span>
+              {world.exam_passed
+                ? `World ${world.world_number} Exam (${world.exam_best_score ?? 80}%)`
+                : `World ${world.world_number} Exam (40 Qs)`}
+            </span>
+          </button>
+        )}
       </div>
     </header>
   );

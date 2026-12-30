@@ -57,6 +57,11 @@ def _is_difficult(ease_factor: float, lapses: int, state: str) -> bool:
     return lapses >= 1 or ease_factor < 2.35 or (state == "learning" and lapses > 0)
 
 
+def _is_forgotten(lapses: int, repetitions: int, state: str) -> bool:
+    """Previously learned/reviewed concept that lapsed back and needs re-anchoring."""
+    return lapses >= 1 and (repetitions <= 2 or state == "learning")
+
+
 def _compute_retention(logs: list, cutoff: datetime | None = None) -> float | None:
     subset = [l for l in logs if cutoff is None or l.reviewed_at >= cutoff]
     if not subset:
@@ -223,10 +228,18 @@ def get_advanced_srs_overview(
     g_cats = set(db.scalars(select(GrammarPoint.category).distinct()).all())
     available_categories = sorted(v_cats | k_cats | g_cats)
 
+    forgotten_count = (
+        sum(1 for c in v_cards if _is_forgotten(c.lapses, c.repetitions, c.state))
+        + sum(1 for c in k_cards if _is_forgotten(c.lapses, c.repetitions, c.state))
+        + sum(1 for c in g_cards if _is_forgotten(c.lapses, c.repetitions, c.state))
+        + sum(1 for c in kana_cards if _is_forgotten(c.lapses, c.repetitions, c.state))
+    )
+
     return AdvancedSrsOverviewResponse(
         overall_due=sum(d.due_count for d in domains),
         overall_difficult=sum(d.difficult_count for d in domains),
         overall_missed=sum(d.missed_count for d in domains),
+        overall_forgotten=forgotten_count,
         overall_retention_7d=_compute_retention(all_logs, cutoff_7d),
         overall_retention_all=_compute_retention(all_logs),
         total_reviews_logged=len(all_logs),
@@ -286,11 +299,14 @@ def create_advanced_srs_session(
             is_due = c.due_at <= now
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = v.id in missed_vocab_ids
+            is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
             if payload.mode == "missed" and not is_miss:
+                continue
+            if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
             if is_due:
@@ -299,6 +315,8 @@ def create_advanced_srs_session(
                 tags.append("difficult")
             if is_miss:
                 tags.append("missed")
+            if is_forg:
+                tags.append("forgotten")
             selected_vocab.append((v, c, tags))
 
         # Include missed items without an SRS card or unstudied items in mixed/missed fallback
@@ -371,11 +389,14 @@ def create_advanced_srs_session(
             is_due = c.due_at <= now
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = k.id in missed_kanji_ids
+            is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
             if payload.mode == "missed" and not is_miss:
+                continue
+            if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
             if is_due:
@@ -384,6 +405,8 @@ def create_advanced_srs_session(
                 tags.append("difficult")
             if is_miss:
                 tags.append("missed")
+            if is_forg:
+                tags.append("forgotten")
             selected_kanji.append((k, c, tags))
 
         if payload.mode == "mixed" and len(selected_kanji) < (payload.limit or 25):
@@ -449,11 +472,14 @@ def create_advanced_srs_session(
             is_due = c.due_at <= now
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = gp.slug in missed_grammar_slugs
+            is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
             if payload.mode == "missed" and not is_miss:
+                continue
+            if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
             if is_due:
@@ -462,6 +488,8 @@ def create_advanced_srs_session(
                 tags.append("difficult")
             if is_miss:
                 tags.append("missed")
+            if is_forg:
+                tags.append("forgotten")
             selected_grammar.append((gp, c, tags))
 
         if payload.mode in ("missed", "mixed"):
@@ -535,11 +563,14 @@ def create_advanced_srs_session(
             is_due = c.due_at <= now
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = str(kn.id) in missed_kana_ids
+            is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
             if payload.mode == "missed" and not is_miss:
+                continue
+            if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
             if is_due:
@@ -548,6 +579,8 @@ def create_advanced_srs_session(
                 tags.append("difficult")
             if is_miss:
                 tags.append("missed")
+            if is_forg:
+                tags.append("forgotten")
             selected_kana.append((kn, c, tags))
 
         if payload.mode in ("missed", "mixed"):

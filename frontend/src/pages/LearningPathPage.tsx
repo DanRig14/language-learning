@@ -20,6 +20,7 @@ import {
   WorldTransitionDivider,
 } from "../components/path/WorldEnvironmentBanner";
 import { WorldPlacementModal } from "../components/path/WorldPlacementModal";
+import { WorldExamModal } from "../components/path/WorldExamModal";
 import { getIslandTheme } from "../components/path/islandThemes";
 import { buildDefaultWorldSummaries } from "../components/path/pathLayoutHelpers";
 import { AppShell } from "../components/ui/AppShell";
@@ -53,6 +54,7 @@ export function LearningPathPage() {
 
   const [selectedItem, setSelectedItem] = useState<SelectedTrailItem | null>(null);
   const [placementWorldNum, setPlacementWorldNum] = useState<number | null>(null);
+  const [examWorldNum, setExamWorldNum] = useState<number | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [stagesOpen, setStagesOpen] = useState(false);
 
@@ -229,11 +231,12 @@ export function LearningPathPage() {
               onJumpToCurrent={handleJumpToCurrent}
               onOpenOverview={() => setOverviewOpen(true)}
               onOpenStages={() => setStagesOpen(true)}
+              onOpenWorldExam={(wNum) => setExamWorldNum(wNum)}
             />
 
-            {/* Subtle status legend */}
+            {/* Subtle status legend (reflects 6-state mastery separately from completion) */}
             <div
-              aria-label="Lesson status legend"
+              aria-label="Lesson mastery legend"
               className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-1 text-[10px] font-bold text-ink-secondary sm:text-[11px]"
             >
               <span className="inline-flex items-center gap-1">
@@ -242,12 +245,22 @@ export function LearningPathPage() {
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-2.5 rounded-full border border-sage-border bg-sage" />
-                Completed
+                Practiced ({data.mastery_counts?.practiced ?? 0})
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-full border border-bluejp-border bg-sage" />
+                Provisional ({data.mastery_counts?.provisional_mastery ?? 0})
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-2.5 rounded-full border border-champagne-border bg-champagne" />
-                Mastered / Test
+                Mastered ({data.mastery_counts?.mastered ?? 0})
               </span>
+              {(data.mastery_counts?.needs_reinforcement ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-1 text-coraljp-text">
+                  <span className="h-2.5 w-2.5 rounded-full border border-coraljp-border bg-coraljp-soft" />
+                  Needs Review ({data.mastery_counts?.needs_reinforcement})
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-2.5 rounded-full border border-warmgray bg-linen" />
                 Locked
@@ -336,6 +349,17 @@ export function LearningPathPage() {
           worldNumber={placementWorldNum}
           onClose={() => setPlacementWorldNum(null)}
           onUnlocked={handleWorldUnlocked}
+        />
+      )}
+
+      {/* Comprehensive 40-Question World Examination Modal */}
+      {examWorldNum !== null && (
+        <WorldExamModal
+          worldNumber={examWorldNum}
+          onClose={() => setExamWorldNum(null)}
+          onCompleted={async () => {
+            await loadPath();
+          }}
         />
       )}
 
