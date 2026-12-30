@@ -219,6 +219,7 @@ export interface PersonalStatsResponse {
 }
 
 export interface PathQuizQuestion {
+  id?: string | null;
   question_type: string;
   question: string;
   reading_hint?: string | null;
@@ -232,6 +233,10 @@ export interface PathQuizQuestion {
   concept_tag?: string;
   lesson_slug?: string | null;
   lesson_title?: string | null;
+  audio_text?: string | null;
+  target_kana?: string | null;
+  kana_kind?: string | null;
+  is_cumulative?: boolean;
 }
 
 export interface PathLessonExample {
@@ -747,11 +752,47 @@ export interface IslandAssessmentDetailResponse {
   chapter_title: string;
   chapter_jp_subtitle: string;
   chapter_jlpt_band: string;
+  attempt_seed?: number;
+  attempt_number?: number;
   challenge: PathChapterChallenge;
   lessons: IslandAssessmentLessonRef[];
   attempts_history?: IslandAssessmentAttemptOut[];
   next_chapter_number: number | null;
   next_chapter_first_lesson_slug: string | null;
+}
+
+export interface IslandCheckpointSubmitResult {
+  chapter_number: number;
+  challenge_slug: string;
+  passed: boolean;
+  score: number;
+  passing_score: number;
+  correct_count: number;
+  total_questions: number;
+  skipped_count: number;
+  xp_gained: number;
+  concept_coverage: Array<{
+    lesson_slug: string;
+    lesson_title: string;
+    correct: number;
+    total: number;
+    accuracy_pct: number;
+    passed: boolean;
+  }>;
+  failed_concepts: string[];
+  failed_kana_characters: Array<{ kana: string; romaji: string; script: string }>;
+  results: Array<{
+    id: string;
+    prompt: string;
+    lesson_slug: string;
+    lesson_title: string;
+    is_cumulative: boolean;
+    user_answer: string;
+    correct_answer: string;
+    is_correct: boolean;
+    explanation: string;
+  }>;
+  summary_note: string;
 }
 
 export interface StageAssessmentQuestion {
@@ -909,6 +950,20 @@ export function fetchIslandAssessment(
 ): Promise<IslandAssessmentDetailResponse> {
   return apiRequest<IslandAssessmentDetailResponse>(
     `/path/chapters/${chapterNumber}/assessment`
+  );
+}
+
+export function submitIslandAssessment(
+  chapterNumber: number,
+  answers: Record<string, string>,
+  attemptSeed?: number
+): Promise<IslandCheckpointSubmitResult> {
+  return apiRequest<IslandCheckpointSubmitResult>(
+    `/path/chapters/${chapterNumber}/assessment/submit`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers, attempt_seed: attemptSeed ?? null }),
+    }
   );
 }
 

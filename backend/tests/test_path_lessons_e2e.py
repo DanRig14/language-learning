@@ -149,7 +149,10 @@ def test_all_12_island_final_assessments_cover_every_lesson_with_no_kana_leaks(c
         chal = data["challenge"]
         qs = chal["questions"]
         assert chal["estimated_minutes"] == 20
-        assert 30 <= len(qs) <= 40, f"Island {ch_num} has {len(qs)} questions (expected 30-40 including cumulative review)"
+        # Zero arbitrary ceiling: Island 1 covers all 46 Hiragana + all 46 Katakana + 14 lessons
+        assert len(qs) >= (92 if ch_num == 1 else 30), (
+            f"Island {ch_num} has too few questions: {len(qs)}"
+        )
 
         # Every single lesson in the island must contribute at least 1 question
         covered_slugs = {q["lesson_slug"] for q in qs if q.get("lesson_slug")}
@@ -158,14 +161,11 @@ def test_all_12_island_final_assessments_cover_every_lesson_with_no_kana_leaks(c
                 f"Island {ch_num} assessment missing questions from {les['slug']}"
             )
 
-        # Verify zero kana_recognition answer leaks (e.g. 'Which character is う (u)?')
+        # Answers MUST be stripped on GET so client cannot forge scores
         for q in qs:
-            if q["question_type"] == "kana_recognition":
-                ans = q["correct_answer"].strip()
-                if ans and not ans.isascii():
-                    assert ans not in q["question"], (
-                        f"Kana answer leak in Island {ch_num}: {q['question']} (answer={ans})"
-                    )
+            assert q["correct_answer"] == "", (
+                f"Answer leaked on GET in Island {ch_num}: {q['question']}"
+            )
 
 
 def test_typography_dashboard_layout_and_assessment_history_persistence(client):

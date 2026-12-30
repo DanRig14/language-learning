@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  completePathLesson,
   fetchIslandAssessment,
-  type CompleteLessonResponse,
+  submitIslandAssessment,
   type IslandAssessmentDetailResponse,
+  type IslandCheckpointSubmitResult,
   type PathQuizQuestion,
 } from "../api/engagement";
 import { TulumiMascot } from "../components/brand/TulumiBrand";
@@ -239,7 +239,7 @@ export function IslandAssessmentPage() {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] =
-    useState<CompleteLessonResponse | null>(null);
+    useState<IslandCheckpointSubmitResult | null>(null);
 
   const loadAssessment = useCallback(async () => {
     setLoading(true);
@@ -272,15 +272,18 @@ export function IslandAssessmentPage() {
     setSubmitting(true);
     setError(null);
     try {
-      let correctCount = 0;
+      const answersByKey: Record<string, string> = {};
       questions.forEach((q, idx) => {
-        if (answers[idx] === q.correct_answer) correctCount += 1;
+        const val = (answers[idx] ?? "").trim();
+        if (val) {
+          answersByKey[q.id ?? String(idx)] = val;
+        }
       });
-      const score =
-        questions.length > 0
-          ? Math.round((correctCount / questions.length) * 100)
-          : 100;
-      const res = await completePathLesson(detail.challenge.slug, score);
+      const res = await submitIslandAssessment(
+        detail.chapter_number,
+        answersByKey,
+        detail.attempt_seed
+      );
       setSubmitResult(res);
       setDetail((prev) =>
         prev
@@ -308,31 +311,18 @@ export function IslandAssessmentPage() {
     }
   }
 
-  // Compute per-lesson performance breakdown
+  // Authoritative per-lesson coverage from server-graded results
   const lessonBreakdown = useMemo(() => {
-    if (!detail) return [];
-    const map = new Map<
-      string,
-      { slug: string; title: string; correct: number; total: number }
-    >();
-    detail.lessons.forEach((l) => {
-      map.set(l.slug, { slug: l.slug, title: l.title, correct: 0, total: 0 });
-    });
-    questions.forEach((q, idx) => {
-      const slug = q.lesson_slug ?? detail.lessons[0]?.slug ?? "general";
-      const title = q.lesson_title ?? q.concept_tag ?? "Island Topic";
-      const entry = map.get(slug) ?? { slug, title, correct: 0, total: 0 };
-      entry.total += 1;
-      if (answers[idx] === q.correct_answer) entry.correct += 1;
-      map.set(slug, entry);
-    });
-    return Array.from(map.values())
-      .filter((e) => e.total > 0)
-      .map((e) => ({
-        ...e,
-        pct: Math.round((e.correct / e.total) * 100),
-      }));
-  }, [detail, questions, answers]);
+    if (!submitResult) return [];
+    return submitResult.concept_coverage.map((c) => ({
+      slug: c.lesson_slug,
+      title: c.lesson_title,
+      correct: c.correct,
+      total: c.total,
+      pct: c.accuracy_pct,
+      passed: c.passed,
+    }));
+  }, [submitResult]);
 
   const strongLessons = useMemo(
     () => lessonBreakdown.filter((l) => l.pct >= 80),
@@ -345,13 +335,13 @@ export function IslandAssessmentPage() {
 
   const missedQuestions = useMemo(
     () =>
-      questions
-        .map((q, idx) => ({ q, idx, userAns: answers[idx] || "" }))
-        .filter((item) => item.userAns !== item.q.correct_answer),
-    [questions, answers]
+      (submitResult?.results ?? [])
+        .map((r, idx) => ({ r, idx }))
+        .filter(({ r }) => !r.is_correct),
+    [submitResult]
   );
 
-  const totalCorrect = questions.length - missedQuestions.length;
+  const totalCorrect = submitResult?.correct_count ?? 0;
 
   return (
     <div className="min-h-dvh-safe bg-cream pb-safe text-ink">
@@ -557,22 +547,21 @@ export function IslandAssessmentPage() {
                   <Badge tone="neutral">{currentQ.lesson_title}</Badge>
                 )}
               </div>
-              <Button
-                size="sm"
-                variant="subtle"
-                onClick={() =>
-                  void playTulumiJapanese({
-                    text:
-                      currentQ.passage ||
-                      currentQ.reading_hint ||
-                      currentQ.correct_answer,
-                    rate: 0.92,
-                  })
-                }
-              >
-                <VolumeIcon size={14} />
-                <span>Play Audio</span>
-              </Button>
+              {(currentQ.audio_text || currentQ.passage) && (
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  onClick={() =>
+                    void playTulumiJapanese({
+                      text: currentQ.audio_text || currentQ.passage || "",
+                      rate: 0.92,
+                    })
+                  }
+                >
+                  <VolumeIcon size={14} />
+                  <span>Play Audio</span>
+                </Button>
+              )}
             </div>
 
             {currentQ.passage && (
@@ -585,7 +574,27 @@ export function IslandAssessmentPage() {
               {currentQ.question}
             </h2>
 
-            {currentQ.question_type === "sentence_order" &&
+            {currentQ.kana_kind === "typed_recall" ||
+            currentQ.question_type === "typed_recall" ? (
+              <div className="space-y-2.5">
+                {currentQ.target_kana && (
+                  <div className="rounded-2xl border-2 border-bluejp-soft bg-bluejp-mist py-5 text-center font-jp text-6xl font-extrabold text-ink-heading">
+                    {currentQ.target_kana}
+                  </div>
+                )}
+                <input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={answers[qIdx] ?? ""}
+                  onChange={(e) =>
+                    setAnswers((prev) => ({ ...prev, [qIdx]: e.target.value }))
+                  }
+                  placeholder="Type the romaji reading from memory (e.g. ka, shi, tsu)"
+                  className="min-h-[52px] w-full rounded-2xl border-2 border-bluejp-soft bg-cream px-4 py-3 text-base font-bold text-ink-heading placeholder:text-ink-muted focus:border-slatejp focus:bg-ivory"
+                />
+              </div>
+            ) : currentQ.question_type === "sentence_order" &&
             (currentQ.tiles?.length ?? 0) > 0 ? (
               <SentenceOrderWidget
                 q={currentQ}
@@ -680,12 +689,38 @@ export function IslandAssessmentPage() {
               </p>
               <p className="mt-1 text-sm font-semibold text-ink-secondary">
                 {totalCorrect} correct · {missedQuestions.length} incorrect ·{" "}
-                {questions.length} total
+                {submitResult?.total_questions ?? questions.length} total
                 {submitResult && submitResult.xp_gained > 0
                   ? ` · +${submitResult.xp_gained} XP`
                   : ""}
               </p>
+              {submitResult?.summary_note && (
+                <p className="mt-2 text-xs font-bold text-ink-heading">
+                  {submitResult.summary_note}
+                </p>
+              )}
             </div>
+
+            {submitResult && submitResult.failed_kana_characters.length > 0 && (
+              <div className="rounded-2xl border border-coraljp-border bg-coraljp-soft/45 p-4">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-ink-heading">
+                  Basic Kana Characters to Master ({submitResult.failed_kana_characters.length})
+                </h3>
+                <p className="mt-1 text-xs text-ink-secondary">
+                  All 46 Hiragana and 46 Katakana must be answered accurately before passing Island 1.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {submitResult.failed_kana_characters.map((fk, i) => (
+                    <span
+                      key={`${fk.script}-${fk.kana}-${i}`}
+                      className="rounded-xl border border-coraljp-border bg-ivory px-3 py-1.5 font-jp text-sm font-extrabold text-ink-heading"
+                    >
+                      {fk.kana} <span className="text-xs font-semibold text-ink-secondary">({fk.romaji})</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Strengths & Weaknesses */}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -775,23 +810,23 @@ export function IslandAssessmentPage() {
                 </h3>
                 {missedQuestions.slice(0, 12).map((m) => (
                   <div
-                    key={m.idx}
+                    key={m.r.id}
                     className="rounded-xl border border-bluejp-soft bg-ivory p-3 text-xs"
                   >
                     <p className="font-jp font-bold text-ink-heading">
-                      Q{m.idx + 1}: {m.q.question}
+                      Q{m.idx + 1}: {m.r.prompt}
                     </p>
                     <p className="mt-1 text-ink-secondary">
                       Your answer:{" "}
                       <span className="font-bold text-ink-heading">
-                        {m.userAns || "—"}
+                        {m.r.user_answer || "—"}
                       </span>{" "}
                       · Correct:{" "}
                       <span className="font-extrabold text-ink-heading">
-                        {m.q.correct_answer}
+                        {m.r.correct_answer}
                       </span>
                     </p>
-                    <p className="mt-1 text-ink-secondary">{m.q.explanation}</p>
+                    <p className="mt-1 text-ink-secondary">{m.r.explanation}</p>
                   </div>
                 ))}
               </div>
@@ -805,13 +840,14 @@ export function IslandAssessmentPage() {
                 <Button
                   variant="outline"
                   onClick={() => {
+                    void loadAssessment();
                     setStage("taking");
                     setQIdx(0);
                     setAnswers({});
                     setSubmitResult(null);
                   }}
                 >
-                  Retake Assessment
+                  Retake Assessment (Fresh Shuffle)
                 </Button>
               </div>
               {submitResult?.passed && detail.next_chapter_first_lesson_slug && (

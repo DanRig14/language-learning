@@ -10,6 +10,7 @@ import {
   type KanaScript,
 } from "../api/kana";
 import { playTulumiJapanese } from "../utils/tulumiAudio";
+import { Kana46CheckpointModal } from "../components/kana/Kana46CheckpointModal";
 import { AppShell } from "../components/ui/AppShell";
 import {
   Badge,
@@ -51,6 +52,7 @@ export function KanaDeckPage() {
   const [course, setCourse] = useState<KanaCourseOverview | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [hideRomaji, setHideRomaji] = useState<boolean>(false);
+  const [checkpointOpen, setCheckpointOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -126,9 +128,16 @@ export function KanaDeckPage() {
                 Switch to {validScript === "hiragana" ? "Katakana" : "Hiragana"}
               </Button>
             </Link>
+            <Button
+              variant="champagne"
+              size="sm"
+              onClick={() => setCheckpointOpen(true)}
+            >
+              46/46 Checkpoint
+            </Button>
             <Link to={`/kana/${validScript}/test`}>
               <Button variant="outline" size="sm">
-                Test All 46
+                Quick Quiz
               </Button>
             </Link>
             <Button size="sm" onClick={startLearnSelected}>
@@ -449,6 +458,20 @@ export function KanaDeckPage() {
             })}
           </div>
         </>
+      )}
+      {checkpointOpen && (
+        <Kana46CheckpointModal
+          script={validScript}
+          onClose={() => setCheckpointOpen(false)}
+          onCompleted={() => {
+            Promise.all([fetchKanaDeck(validScript), fetchKanaCourse(validScript)])
+              .then(([deckData, courseData]) => {
+                setDeck(deckData);
+                setCourse(courseData);
+              })
+              .catch(() => {});
+          }}
+        />
       )}
     </AppShell>
   );

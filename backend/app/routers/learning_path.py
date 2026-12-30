@@ -17,6 +17,12 @@ from app.services.stage_assessments import (
     get_stage_assessment_payload,
     grade_stage_assessment,
 )
+from app.services.checkpoint_engine import (
+    FOUNDATIONAL_CHECKPOINT_PASS,
+    STANDARD_CHECKPOINT_PASS,
+    build_island_checkpoint_questions,
+    grade_island_checkpoint,
+)
 from app.services.mastery_engine import (
     compute_lesson_mastery_snapshot,
     load_user_mastery_context,
@@ -58,6 +64,8 @@ from app.schemas.engagement import (
     IslandAssessmentAttemptOut,
     IslandAssessmentDetailResponse,
     IslandAssessmentLessonRef,
+    IslandCheckpointSubmitRequest,
+    IslandCheckpointSubmitResponse,
     LessonMasteryOut,
     LessonSessionStateOut,
     LessonWarmupItemOut,
@@ -687,53 +695,57 @@ def get_island_assessment_detail(
         .limit(20)
     ).all()
 
-    # Augment Island Checkpoints (Ch 2–12) with fresh cumulative review items rotated by attempt count
-    checkpoint_questions = [PathQuizQuestion(**q) for q in ch_challenge["questions"]]
-    if chapter_number > 1:
-        cum_pool: list[PathQuizQuestion] = []
-        for prev_ch in GUIDED_CHAPTERS:
-            if prev_ch["chapter_number"] >= chapter_number:
-                break
-            prev_ch_chal = prev_ch.get("challenge")
-            if not prev_ch_chal:
-                continue
-            for cq in prev_ch_chal.get("questions", []):
-                if cq.get("question_type") not in ("matching", "sentence_order"):
-                    cum_pool.append(
-                        PathQuizQuestion(
-                            **{
-                                **cq,
-                                "concept_tag": f"Cumulative Review · Ch. {prev_ch['chapter_number']}",
-                            }
-                        )
-                    )
-        if cum_pool:
-            rot = (len(attempt_rows) * 5) % len(cum_pool)
-            rotated = cum_pool[rot:] + cum_pool[:rot]
-            existing_prompts = {q.question for q in checkpoint_questions}
-            added = 0
-            for cq in rotated:
-                if cq.question in existing_prompts:
-                    continue
-                checkpoint_questions.append(cq)
-                existing_prompts.add(cq.question)
-                added += 1
-                if added >= 4:
-                    break
+    chal_attempt_count = len(
+        [a for a in attempt_rows if a.challenge_slug == ch_challenge["slug"]]
+    )
+    raw_checkpoint_qs = build_island_checkpoint_questions(
+        chapter_number, attempt_seed=chal_attempt_count
+    )
+    # Strip correct_answer & explanation on GET so checkpoints cannot be bypassed client-side
+    sanitized_checkpoint_qs = [
+        PathQuizQuestion(
+            id=q["id"],
+            question_type=q.get("question_type", "multiple_choice"),
+            question=q.get("question", ""),
+            reading_hint=None if q.get("kana_kind") in ("typed_recall", "listen_to_kana", "kana_to_sound") else q.get("reading_hint"),
+            passage=q.get("passage"),
+            options=list(q.get("options") or []),
+            tiles=list(q.get("tiles") or []),
+            pairs=list(q.get("pairs") or []),
+            correct_answer="",
+            explanation="",
+            hint="",
+            concept_tag=q.get("concept_tag", ""),
+            lesson_slug=q.get("lesson_slug"),
+            lesson_title=q.get("lesson_title"),
+            audio_text=q.get("audio_text"),
+            target_kana=q.get("target_kana"),
+            kana_kind=q.get("kana_kind"),
+            is_cumulative=bool(q.get("is_cumulative", False)),
+        )
+        for q in raw_checkpoint_qs
+    ]
+    effective_pass = (
+        FOUNDATIONAL_CHECKPOINT_PASS
+        if chapter_number in (1, 2, 3)
+        else STANDARD_CHECKPOINT_PASS
+    )
 
     return IslandAssessmentDetailResponse(
         chapter_number=target_ch["chapter_number"],
         chapter_title=target_ch["title"],
         chapter_jp_subtitle=target_ch["jp_subtitle"],
         chapter_jlpt_band=target_ch.get("jlpt_band", "N5"),
+        attempt_seed=chal_attempt_count,
+        attempt_number=chal_attempt_count + 1,
         challenge=PathChapterChallengeOut(
             slug=ch_challenge["slug"],
             title=ch_challenge["title"],
             description=ch_challenge["description"],
             xp_reward=ch_challenge["xp_reward"],
-            passing_score=ch_challenge.get("passing_score", PASSING_SCORE),
+            passing_score=effective_pass,
             estimated_minutes=ch_challenge.get("estimated_minutes", 20),
-            questions=checkpoint_questions,
+            questions=sanitized_checkpoint_qs,
             status=c_status,  # type: ignore[arg-type]
             completed=c_done,
             score=c_prog.score if c_prog else None,
@@ -757,6 +769,32 @@ def get_island_assessment_detail(
             else None
         ),
     )
+
+
+@router.post(
+    "/chapters/{chapter_number}/assessment/submit",
+    response_model=IslandCheckpointSubmitResponse,
+)
+def submit_island_assessment_endpoint(
+    chapter_number: int,
+    payload: IslandCheckpointSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> IslandCheckpointSubmitResponse:
+    """Authoritatively grade an Island Checkpoint on the server with concept-level & 46-kana gates."""
+    result = grade_island_checkpoint(
+        db,
+        current_user.id,
+        chapter_number,
+        payload.answers,
+        attempt_seed=payload.attempt_seed,
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Island {chapter_number} final assessment not found.",
+        )
+    return IslandCheckpointSubmitResponse(**result)
 
 
 @router.get("/lessons/{lesson_slug}", response_model=PathLessonDetailResponse)

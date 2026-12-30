@@ -14,6 +14,12 @@ from app.models.kana import KanaCharacter, KanaReviewLog, KanaSrsCard
 from app.models.user import User
 from app.routers.auth import get_current_user
 from app.services.engagement import record_meaningful_activity
+from pydantic import BaseModel, Field
+
+from app.services.checkpoint_engine import (
+    get_kana_46_checkpoint_payload,
+    grade_kana_46_checkpoint,
+)
 from app.services.kana_course import (
     check_kana_practice_answer,
     complete_kana_course_lesson,
@@ -46,6 +52,38 @@ from app.schemas.kana import (
 )
 
 router = APIRouter(prefix="/kana", tags=["kana"])
+
+
+class KanaCheckpointSubmitRequest(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict)
+    attempt_seed: int | None = Field(default=None, ge=0)
+
+
+@router.get("/{script}/checkpoint")
+def get_kana_mastery_checkpoint(
+    script: KanaScript,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return the mandatory, zero-skip 46-character mastery checkpoint (answers never leaked)."""
+    return get_kana_46_checkpoint_payload(db, current_user.id, script)
+
+
+@router.post("/{script}/checkpoint/submit")
+def submit_kana_mastery_checkpoint(
+    script: KanaScript,
+    payload: KanaCheckpointSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Authoritatively grade all 46 basic kana characters, updating ItemMastery, SM-2 & MistakeEntry."""
+    return grade_kana_46_checkpoint(
+        db,
+        current_user.id,
+        script,
+        payload.answers,
+        attempt_seed=payload.attempt_seed,
+    )
 
 
 def _ensure_seeded(db: Session, script: KanaScript) -> list[KanaCharacter]:

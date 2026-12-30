@@ -264,6 +264,7 @@ class PersonalStatsResponse(BaseModel):
 class PathQuizQuestion(BaseModel):
     """A comprehension question inside a guided island lesson or challenge."""
 
+    id: str | None = None
     question_type: str = "multiple_choice"
     question: str
     reading_hint: str | None = None
@@ -277,6 +278,10 @@ class PathQuizQuestion(BaseModel):
     concept_tag: str = ""
     lesson_slug: str | None = None
     lesson_title: str | None = None
+    audio_text: str | None = None
+    target_kana: str | None = None
+    kana_kind: str | None = None
+    is_cumulative: bool = False
 
 
 class PathLessonExample(BaseModel):
@@ -385,17 +390,62 @@ class IslandAssessmentAttemptOut(BaseModel):
 
 
 class IslandAssessmentDetailResponse(BaseModel):
-    """Comprehensive ~20-minute final assessment for one Guided Path island."""
+    """Comprehensive zero-cap final assessment for one Guided Path island."""
 
     chapter_number: int
     chapter_title: str
     chapter_jp_subtitle: str
     chapter_jlpt_band: str = "N5"
+    attempt_seed: int = 0
+    attempt_number: int = 1
     challenge: PathChapterChallengeOut
     lessons: list[IslandAssessmentLessonRef]
     attempts_history: list[IslandAssessmentAttemptOut] = []
     next_chapter_number: int | None = None
     next_chapter_first_lesson_slug: str | None = None
+
+
+class IslandCheckpointSubmitRequest(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict)
+    attempt_seed: int | None = Field(default=None, ge=0)
+
+
+class IslandConceptCoverageOut(BaseModel):
+    lesson_slug: str
+    lesson_title: str
+    correct: int
+    total: int
+    accuracy_pct: int
+    passed: bool
+
+
+class IslandCheckpointFeedbackOut(BaseModel):
+    id: str
+    prompt: str
+    lesson_slug: str
+    lesson_title: str
+    is_cumulative: bool = False
+    user_answer: str
+    correct_answer: str
+    is_correct: bool
+    explanation: str
+
+
+class IslandCheckpointSubmitResponse(BaseModel):
+    chapter_number: int
+    challenge_slug: str
+    passed: bool
+    score: int
+    passing_score: int
+    correct_count: int
+    total_questions: int
+    skipped_count: int
+    xp_gained: int
+    concept_coverage: list[IslandConceptCoverageOut] = []
+    failed_concepts: list[str] = []
+    failed_kana_characters: list[dict[str, str]] = []
+    results: list[IslandCheckpointFeedbackOut] = []
+    summary_note: str
 
 
 class PathChapterOut(BaseModel):

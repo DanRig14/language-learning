@@ -364,3 +364,81 @@ export function submitKanaAssessment(
     }
   );
 }
+
+export interface Kana46CheckpointQuestion {
+  id: string;
+  script: KanaScript;
+  kind: "kana_to_sound" | "listen_to_kana" | "lookalike_pick" | "typed_recall" | "sound_to_kana";
+  question_type: string;
+  target_kana: string;
+  prompt: string;
+  audio_text: string;
+  options: string[];
+  show_romaji: boolean;
+}
+
+export interface Kana46CheckpointResponse {
+  script: KanaScript;
+  title: string;
+  total_characters: number;
+  passing_requirement: string;
+  attempt_number: number;
+  attempt_seed: number;
+  already_passed: boolean;
+  best_score: number | null;
+  mastered_characters_count: number;
+  character_status: Array<{
+    kana: string;
+    romaji: string;
+    attempts: number;
+    correct: number;
+    mastered: boolean;
+  }>;
+  questions: Kana46CheckpointQuestion[];
+}
+
+export interface Kana46CheckpointResult {
+  script: KanaScript;
+  total_characters: number;
+  correct_count: number;
+  score: number;
+  passed: boolean;
+  skipped_count: number;
+  skipped_characters: string[];
+  missed_characters: Array<{
+    kana: string;
+    romaji: string;
+    kind: string;
+    user_answer: string;
+    expected_answer: string;
+  }>;
+  xp_gained: number;
+  results: Array<{
+    id: string;
+    target_kana: string;
+    romaji: string;
+    kind: string;
+    user_answer: string;
+    expected_answer: string;
+    is_correct: boolean;
+    explanation: string;
+  }>;
+  summary_note: string;
+}
+
+export function fetchKana46Checkpoint(
+  script: KanaScript
+): Promise<Kana46CheckpointResponse> {
+  return kanaRequest<Kana46CheckpointResponse>(`/kana/${script}/checkpoint`);
+}
+
+export function submitKana46Checkpoint(
+  script: KanaScript,
+  answers: Record<string, string>,
+  attemptSeed?: number
+): Promise<Kana46CheckpointResult> {
+  return kanaRequest<Kana46CheckpointResult>(`/kana/${script}/checkpoint/submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers, attempt_seed: attemptSeed ?? null }),
+  });
+}
