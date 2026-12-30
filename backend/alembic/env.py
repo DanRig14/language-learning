@@ -32,6 +32,11 @@ from app.models.immersion import (  # noqa: F401
     ImmersionScenarioProgress,
     ImmersionTurnLog,
 )
+from app.models.intelligence import (  # noqa: F401
+    ConceptEvidence,
+    ConceptProgress,
+    WorldReadinessSnapshot,
+)
 from app.models.jlpt import (  # noqa: F401
     JlptExamAttempt,
     JlptExamResponse,

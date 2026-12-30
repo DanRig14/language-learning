@@ -61,6 +61,7 @@ from app.schemas.reading import (
     UpdateReadingProgressRequest,
     WordLookupResponse,
 )
+from app.services.concept_mastery import record_concept_evidence
 from app.services.engagement import get_or_create_profile, record_meaningful_activity
 from app.services.srs_mistakes import record_mistake_outcome
 from app.services.reading_lookup import (
@@ -751,6 +752,21 @@ def submit_reading_quiz(
         is_lesson=passed,
         now_utc=now,
     )
+    record_concept_evidence(
+        db,
+        current_user.id,
+        concept_id=f"reading.{book.slug}",
+        category="reading_comprehension",
+        evidence_type="reading",
+        question_type="reading_comprehension",
+        is_correct=passed,
+        used_hint=False,
+        source_context="reading_quiz",
+        prompt=f"Comprehension quiz: {book.title}",
+        selected_answer=f"{correct_count}/{len(questions)}",
+        expected_answer=f">={READING_QUIZ_PASS_SCORE}%",
+        now_utc=now,
+    )
     db.commit()
 
     return SubmitReadingQuizResponse(
@@ -762,6 +778,101 @@ def submit_reading_quiz(
         xp_gained=xp_res["xp_gained"],
         results=results,
     )
+
+
+@router.get("/intelligence")
+def get_reading_intelligence(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """7-Level Progressive Japanese Reading Intelligence overview."""
+    books = db.scalars(select(ReadingBook).order_by(ReadingBook.id.asc())).all()
+    progress_by_book = {
+        p.book_id: p
+        for p in db.scalars(
+            select(ReadingProgress).where(ReadingProgress.user_id == current_user.id)
+        ).all()
+    }
+    quiz_attempts = db.scalars(
+        select(ReadingQuizAttempt).where(ReadingQuizAttempt.user_id == current_user.id)
+    ).all()
+    saved_vocab_n = int(
+        db.scalar(
+            select(func.count(ReadingSavedVocab.id)).where(
+                ReadingSavedVocab.user_id == current_user.id
+            )
+        )
+        or 0
+    )
+
+    level_defs = [
+        (1, "Level 1 — Basic Kana", "beginner", "Short kana-first passages and everyday words."),
+        (2, "Level 2 — Basic Sentences", "n5", "Simple word order, core particles, and daily verbs."),
+        (3, "Level 3 — Beginner Paragraphs", "n5", "Connected sentences and short dialogues."),
+        (4, "Level 4 — Elementary Reading", "n4", "Everyday narratives with common conjugations."),
+        (5, "Level 5 — Lower Intermediate", "n3", "Connected paragraphs with reasons and comparisons."),
+        (6, "Level 6 — Intermediate", "n2", "Longer narratives and informational texts."),
+        (7, "Level 7 — Advanced", "n1", "Natural literary and nuanced Japanese articles."),
+    ]
+    levels_out = []
+    for lvl_no, label, diff_key, desc in level_defs:
+        matching = [b for b in books if (b.difficulty or "").lower() == diff_key]
+        if lvl_no == 2:
+            matching = matching[: max(1, len(matching) // 2)]
+        elif lvl_no == 3:
+            matching = matching[max(1, len(matching) // 2) :]
+        done = sum(
+            1
+            for b in matching
+            if b.id in progress_by_book and progress_by_book[b.id].completed
+        )
+        levels_out.append(
+            {
+                "level": lvl_no,
+                "label": label,
+                "difficulty": diff_key,
+                "description": desc,
+                "passages_total": len(matching),
+                "passages_completed": done,
+            }
+        )
+
+    avg_comp = (
+        round(sum(q.score for q in quiz_attempts) / len(quiz_attempts))
+        if quiz_attempts
+        else None
+    )
+    target_jlpt = _estimate_user_target_jlpt(db, current_user.id)
+    target_diff = "beginner" if target_jlpt == 6 else f"n{target_jlpt}"
+    recommended = next(
+        (
+            b
+            for b in books
+            if not b.is_external_only
+            and b.difficulty == target_diff
+            and not (b.id in progress_by_book and progress_by_book[b.id].completed)
+        ),
+        None,
+    )
+    return {
+        "levels": levels_out,
+        "total_passages": len(books),
+        "completed_passages": sum(1 for p in progress_by_book.values() if p.completed),
+        "quiz_attempts_count": len(quiz_attempts),
+        "avg_comprehension_pct": avg_comp,
+        "saved_words_count": saved_vocab_n,
+        "recommended_passage": (
+            {
+                "slug": recommended.slug,
+                "title": recommended.title,
+                "english_title": recommended.english_title,
+                "difficulty": recommended.difficulty,
+                "estimated_minutes": recommended.estimated_minutes,
+            }
+            if recommended
+            else None
+        ),
+    }
 
 
 @router.get("/stats", response_model=ReadingStatsResponse)

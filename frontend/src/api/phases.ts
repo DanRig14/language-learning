@@ -28,8 +28,8 @@ async function phasesApiRequest<T>(
   return (await response.json()) as T;
 }
 
-export type SrsDomain = "vocab" | "kanji" | "grammar" | "kana";
-export type SrsMode = "due" | "difficult" | "missed" | "forgotten" | "mixed";
+export type SrsDomain = "vocab" | "kanji" | "grammar" | "kana" | "reading";
+export type SrsMode = "due" | "overdue" | "difficult" | "missed" | "forgotten" | "mixed";
 export type SrsRating = "again" | "hard" | "good" | "easy";
 
 export interface DomainSrsBreakdown {
@@ -67,11 +67,14 @@ export interface DailyReviewStat {
 
 export interface AdvancedSrsOverview {
   overall_due: number;
+  overall_overdue?: number;
   overall_difficult: number;
   overall_missed: number;
   overall_forgotten?: number;
+  overall_reinforcement?: number;
   overall_retention_7d: number | null;
   overall_retention_all: number | null;
+  next_review_recommendation?: string;
   total_reviews_logged: number;
   domains: DomainSrsBreakdown[];
   jlpt_breakdown: JlptSrsBucket[];

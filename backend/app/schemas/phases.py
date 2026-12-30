@@ -7,8 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SrsDomain = Literal["vocab", "kanji", "grammar", "kana"]
-SrsMode = Literal["due", "difficult", "missed", "forgotten", "mixed"]
+SrsDomain = Literal["vocab", "kanji", "grammar", "kana", "reading"]
+SrsMode = Literal["due", "overdue", "difficult", "missed", "forgotten", "mixed"]
 
 
 class DomainSrsBreakdown(BaseModel):
@@ -46,11 +46,14 @@ class DailyReviewStat(BaseModel):
 
 class AdvancedSrsOverviewResponse(BaseModel):
     overall_due: int
+    overall_overdue: int = 0
     overall_difficult: int
     overall_missed: int
     overall_forgotten: int = 0
+    overall_reinforcement: int = 0
     overall_retention_7d: float | None = None
     overall_retention_all: float | None = None
+    next_review_recommendation: str = ""
     total_reviews_logged: int
     domains: list[DomainSrsBreakdown]
     jlpt_breakdown: list[JlptSrsBucket]
@@ -83,6 +86,7 @@ class AdvancedSrsQuestion(BaseModel):
     options: list[str]
     correct_answer: str
     explanation: str
+    review_format: str = "jp_to_en"
     tags: list[str] = []
 
 

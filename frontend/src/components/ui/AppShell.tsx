@@ -71,6 +71,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Account",
     items: [
+      { to: "/knowledge", label: "Knowledge Profile", matchPrefix: "/knowledge", icon: ChartIcon },
       { to: "/achievements", label: "Stats & Settings", matchPrefix: "/achievements", icon: ChartIcon },
     ],
   },

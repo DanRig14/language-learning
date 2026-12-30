@@ -433,4 +433,41 @@ def apply_domain_srs_review(
             "xp_gained": xp_res["xp_gained"],
         }
 
+    if domain == "reading":
+        from app.services.concept_mastery import record_concept_evidence
+
+        cp = record_concept_evidence(
+            db,
+            user_id,
+            concept_id=f"reading.{item_id}",
+            category="reading_comprehension",
+            evidence_type="delayed_review",
+            question_type="reading_comprehension",
+            is_correct=is_correct,
+            used_hint=False,
+            source_context="review_studio",
+            selected_answer=user_answer,
+            now_utc=now,
+        )
+        xp_res = record_meaningful_activity(
+            db,
+            user_id,
+            source_type="reading",
+            source_id=f"srs:{item_id}",
+            xp_amount=10 if is_correct else 3,
+            is_review=True,
+            now_utc=now,
+        )
+        return {
+            "domain": "reading",
+            "item_id": item_id,
+            "state": cp.state,
+            "interval_days": 1 if not is_correct else max(1, cp.distinct_correct_days * 3),
+            "repetitions": cp.independent_correct,
+            "ease_factor": 2.5,
+            "lapses": cp.consecutive_errors,
+            "due_at": now,
+            "xp_gained": xp_res["xp_gained"],
+        }
+
     raise ValueError(f"Unsupported domain: {domain}")

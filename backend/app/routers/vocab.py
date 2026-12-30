@@ -15,6 +15,7 @@ from app.models.srs_mistakes import MistakeEntry
 from app.models.user import User
 from app.models.vocab_kanji import VocabItem, VocabReviewLog, VocabSrsCard
 from app.routers.auth import get_current_user
+from app.services.concept_mastery import derive_legacy_concept_map, record_concept_evidence
 from app.services.engagement import record_meaningful_activity
 from app.services.mastery_sync import record_skill_mastery
 from app.services.srs_mistakes import record_mistake_outcome
@@ -487,6 +488,20 @@ def submit_vocab_review(
         is_correct=payload.is_correct,
         now_utc=now,
     )
+    record_concept_evidence(
+        db,
+        current_user.id,
+        concept_id=f"vocab.{item.id}",
+        category="vocabulary",
+        evidence_type="recall" if (payload.skill or "") in ("recall", "typing") else "recognition",
+        question_type=payload.skill or "vocab_review",
+        is_correct=payload.is_correct,
+        used_hint=False,
+        source_context="vocab_srs",
+        prompt=f"Meaning of {item.word}",
+        expected_answer=item.meaning,
+        now_utc=now,
+    )
     record_mistake_outcome(
         db,
         current_user.id,
@@ -522,3 +537,124 @@ def submit_vocab_review(
         ease_factor=card.ease_factor,
         due_at=card.due_at,
     )
+
+
+@router.get("/{vocab_id}/study")
+def get_vocab_deep_study(
+    vocab_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Deep vocabulary teaching payload: Intro -> Explanation -> Examples -> Comparison -> Guided -> Recall -> Context."""
+    items = _ensure_vocab_seeded(db)
+    item = next((v for v in items if v.id == vocab_id), None)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vocab item not found")
+
+    card = db.scalar(
+        select(VocabSrsCard).where(
+            VocabSrsCard.user_id == current_user.id, VocabSrsCard.vocab_id == vocab_id
+        )
+    )
+    cmap = derive_legacy_concept_map(db, current_user.id)
+    cp = cmap.get(f"vocab.{item.id}")
+
+    # Similar/related words from the same category for comparison
+    same_cat = [v for v in items if v.category == item.category and v.id != item.id and v.jlpt_level == item.jlpt_level][:4]
+    if len(same_cat) < 3:
+        same_cat = [v for v in items if v.id != item.id and v.jlpt_level == item.jlpt_level][:4]
+
+    distractors = [v.meaning for v in same_cat[:3]]
+    guided_opts = [item.meaning, *distractors]
+    random.shuffle(guided_opts)
+
+    jp_distractors = [v.reading or v.word for v in same_cat[:3]]
+    recall_opts = [item.reading or item.word, *jp_distractors]
+    random.shuffle(recall_opts)
+
+    examples = []
+    for ex in (item.examples or [])[:3]:
+        examples.append(
+            {
+                "japanese": str(ex.get("ja", "")),
+                "reading": str(ex.get("reading", "")),
+                "english": str(ex.get("en", "")),
+                "breakdown": f"Look for「{item.word}」(read {item.reading}) meaning \"{item.meaning}\".",
+            }
+        )
+
+    # 8-stage per-word status
+    if cp is not None:
+        word_stage = cp["state"]
+    elif card is None or card.repetitions == 0:
+        word_stage = "new"
+    elif card.lapses >= 1 and card.repetitions <= 2:
+        word_stage = "needs_reinforcement"
+    elif card.due_at <= datetime.now(timezone.utc):
+        word_stage = "due_for_review"
+    elif card.repetitions >= 5 and card.interval_days >= 21:
+        word_stage = "mastered"
+    elif card.repetitions >= 3:
+        word_stage = "independent_practice"
+    else:
+        word_stage = "guided_practice"
+
+    return {
+        "vocab_id": item.id,
+        "word": item.word,
+        "reading": item.reading,
+        "meaning": item.meaning,
+        "part_of_speech": item.part_of_speech,
+        "category": item.category,
+        "jlpt_level": item.jlpt_level,
+        "word_stage": word_stage,
+        "srs": {
+            "state": card.state if card else "new",
+            "repetitions": card.repetitions if card else 0,
+            "interval_days": card.interval_days if card else 0,
+            "ease_factor": card.ease_factor if card else 2.5,
+            "lapses": card.lapses if card else 0,
+            "due_at": card.due_at.isoformat() if card else None,
+        },
+        "teaching": {
+            "explanation": f"「{item.word}」 ({item.reading}) is a JLPT N{item.jlpt_level} {item.part_of_speech.replace('_', ' ')} meaning \"{item.meaning}\". Notice both its kana reading and written form so you can recognize it in everyday Japanese and recall it without hints.",
+            "examples": examples,
+            "comparison_words": [
+                {"word": w.word, "reading": w.reading, "meaning": w.meaning}
+                for w in same_cat[:3]
+            ],
+        },
+        "steps": [
+            {
+                "stage": "guided_recognition",
+                "prompt": f"What does「{item.word}」mean?",
+                "hint": f"Reading: {item.reading} · {item.part_of_speech}",
+                "options": guided_opts,
+                "correct_answer": item.meaning,
+                "used_hint_default": True,
+                "evidence_type": "recognition",
+            },
+            {
+                "stage": "independent_recall",
+                "prompt": f"How do you say \"{item.meaning}\" in Japanese?",
+                "hint": "",
+                "options": recall_opts,
+                "correct_answer": item.reading or item.word,
+                "used_hint_default": False,
+                "evidence_type": "reverse_recall",
+            },
+            {
+                "stage": "contextual_application",
+                "prompt": (
+                    f"In context:「{examples[0]['japanese']}」— what does「{item.word}」mean here?"
+                    if examples
+                    else f"Recall the reading & meaning of「{item.word}」without hints:"
+                ),
+                "hint": "",
+                "options": guided_opts,
+                "correct_answer": item.meaning,
+                "used_hint_default": False,
+                "evidence_type": "contextual",
+            },
+        ],
+    }

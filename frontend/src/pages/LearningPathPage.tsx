@@ -20,6 +20,7 @@ import {
   WorldTransitionDivider,
 } from "../components/path/WorldEnvironmentBanner";
 import { WorldPlacementModal } from "../components/path/WorldPlacementModal";
+import { WorldPreparationModal } from "../components/path/WorldPreparationModal";
 import { WorldExamModal } from "../components/path/WorldExamModal";
 import { getIslandTheme } from "../components/path/islandThemes";
 import { buildDefaultWorldSummaries } from "../components/path/pathLayoutHelpers";
@@ -54,6 +55,7 @@ export function LearningPathPage() {
 
   const [selectedItem, setSelectedItem] = useState<SelectedTrailItem | null>(null);
   const [placementWorldNum, setPlacementWorldNum] = useState<number | null>(null);
+  const [prepWorldNum, setPrepWorldNum] = useState<number | null>(null);
   const [examWorldNum, setExamWorldNum] = useState<number | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [stagesOpen, setStagesOpen] = useState(false);
@@ -231,7 +233,7 @@ export function LearningPathPage() {
               onJumpToCurrent={handleJumpToCurrent}
               onOpenOverview={() => setOverviewOpen(true)}
               onOpenStages={() => setStagesOpen(true)}
-              onOpenWorldExam={(wNum) => setExamWorldNum(wNum)}
+              onOpenWorldExam={(wNum) => setPrepWorldNum(wNum)}
             />
 
             {/* Subtle status legend (reflects 6-state mastery separately from completion) */}
@@ -349,6 +351,19 @@ export function LearningPathPage() {
           worldNumber={placementWorldNum}
           onClose={() => setPlacementWorldNum(null)}
           onUnlocked={handleWorldUnlocked}
+        />
+      )}
+
+      {/* Honest World Preparation & Readiness Modal (before 40Q Exam) */}
+      {prepWorldNum !== null && (
+        <WorldPreparationModal
+          worldNumber={prepWorldNum}
+          onClose={() => setPrepWorldNum(null)}
+          onStartExam={() => {
+            const target = prepWorldNum;
+            setPrepWorldNum(null);
+            setExamWorldNum(target);
+          }}
         />
       )}
 

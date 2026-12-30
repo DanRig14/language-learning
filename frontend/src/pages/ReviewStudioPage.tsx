@@ -53,12 +53,14 @@ const DOMAIN_OPTIONS: Array<{ value: SrsDomain; label: string; jp: string }> = [
   { value: "kanji", label: "Kanji", jp: "漢字" },
   { value: "grammar", label: "Grammar", jp: "文法" },
   { value: "kana", label: "Kana", jp: "かな" },
+  { value: "reading", label: "Reading", jp: "読解" },
 ];
 
 type RecallStyle = "smart" | "typing" | "choice";
 
 const MODE_OPTIONS: Array<{ value: SrsMode; label: string; desc: string }> = [
   { value: "due", label: "Due Reviews", desc: "Cards ready for review right now" },
+  { value: "overdue", label: "Overdue", desc: "Past-due items needing attention first" },
   { value: "difficult", label: "Tricky Items", desc: "Words and characters you've found harder" },
   { value: "missed", label: "Past Mistakes", desc: "Active items from your Mistake Notebook" },
   { value: "forgotten", label: "Forgotten Material", desc: "Previously learned cards that lapsed and need re-anchoring" },
@@ -405,9 +407,15 @@ export function ReviewStudioPage() {
           srsOverview && (
             <>
               <Badge tone="champagne">{srsOverview.overall_due} Due Now</Badge>
+              {(srsOverview.overall_overdue ?? 0) > 0 && (
+                <Badge tone="coral">{srsOverview.overall_overdue} Overdue</Badge>
+              )}
               <Badge tone="tulip">{srsOverview.overall_missed} Missed</Badge>
               {(srsOverview.overall_forgotten ?? 0) > 0 && (
                 <Badge tone="coral">{srsOverview.overall_forgotten} Forgotten</Badge>
+              )}
+              {(srsOverview.overall_reinforcement ?? 0) > 0 && (
+                <Badge tone="blue">{srsOverview.overall_reinforcement} Weak</Badge>
               )}
               <Badge tone="sage">
                 Accuracy:{" "}

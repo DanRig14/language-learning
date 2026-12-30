@@ -17,6 +17,7 @@ import { IslandAssessmentPage } from "./pages/IslandAssessmentPage";
 import { JlptCenterPage } from "./pages/JlptCenterPage";
 import { JlptExamSimulatorPage } from "./pages/JlptExamSimulatorPage";
 import { KanaCourseLessonPage } from "./pages/KanaCourseLessonPage";
+import { KnowledgeOverviewPage } from "./pages/KnowledgeOverviewPage";
 import { KanaDeckPage } from "./pages/KanaDeckPage";
 import { KanaQuizPage } from "./pages/KanaQuizPage";
 import { KanjiDeckPage } from "./pages/KanjiDeckPage";
@@ -288,6 +289,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <ReviewStudioPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/knowledge"
+            element={
+              <ProtectedRoute>
+                <KnowledgeOverviewPage />
               </ProtectedRoute>
             }
           />

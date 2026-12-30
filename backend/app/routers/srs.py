@@ -15,7 +15,9 @@ from app.data.kana_seed import seed_kana_characters
 from app.data.kanji_seed import seed_kanji_items
 from app.data.vocab_seed import seed_vocab_items
 from app.models.grammar import GrammarPoint
+from app.models.intelligence import ConceptProgress
 from app.models.kana import KanaCharacter, KanaReviewLog, KanaSrsCard
+from app.models.reading import ReadingBook, ReadingProgress
 from app.models.srs_mistakes import GrammarReviewLog, GrammarSrsCard, MistakeEntry
 from app.models.user import User
 from app.models.vocab_kanji import (
@@ -235,13 +237,43 @@ def get_advanced_srs_overview(
         + sum(1 for c in kana_cards if _is_forgotten(c.lapses, c.repetitions, c.state))
     )
 
+    overdue_count = (
+        sum(1 for c in v_cards if c.due_at <= now and (now - c.due_at).days >= 1)
+        + sum(1 for c in k_cards if c.due_at <= now and (now - c.due_at).days >= 1)
+        + sum(1 for c in g_cards if c.due_at <= now and (now - c.due_at).days >= 1)
+        + sum(1 for c in kana_cards if c.due_at <= now and (now - c.due_at).days >= 1)
+    )
+    reinforcement_count = int(
+        db.scalar(
+            select(func.count(ConceptProgress.id)).where(
+                ConceptProgress.user_id == current_user.id,
+                ConceptProgress.state == "needs_reinforcement",
+            )
+        )
+        or 0
+    )
+    overall_due_n = sum(d.due_count for d in domains)
+    if overdue_count > 0:
+        next_rec = f"Prioritize {overdue_count} overdue card{'s' if overdue_count != 1 else ''} first to prevent forgetting."
+    elif reinforcement_count > 0:
+        next_rec = f"{reinforcement_count} concept{'s' if reinforcement_count != 1 else ''} need targeted reinforcement."
+    elif overall_due_n > 0:
+        next_rec = f"Clear {overall_due_n} due review{'s' if overall_due_n != 1 else ''} today to strengthen SM-2 intervals."
+    elif forgotten_count > 0:
+        next_rec = f"Re-anchor {forgotten_count} lapsed item{'s' if forgotten_count != 1 else ''} in Forgotten Material mode."
+    else:
+        next_rec = "All caught up! Try a Balanced Mix or Reading Comprehension review."
+
     return AdvancedSrsOverviewResponse(
-        overall_due=sum(d.due_count for d in domains),
+        overall_due=overall_due_n,
+        overall_overdue=overdue_count,
         overall_difficult=sum(d.difficult_count for d in domains),
         overall_missed=sum(d.missed_count for d in domains),
         overall_forgotten=forgotten_count,
+        overall_reinforcement=reinforcement_count,
         overall_retention_7d=_compute_retention(all_logs, cutoff_7d),
         overall_retention_all=_compute_retention(all_logs),
+        next_review_recommendation=next_rec,
         total_reviews_logged=len(all_logs),
         domains=domains,
         jlpt_breakdown=jlpt_breakdown,
@@ -297,10 +329,13 @@ def create_advanced_srs_session(
             if cat_filter and v.category.lower() != cat_filter:
                 continue
             is_due = c.due_at <= now
+            is_overdue = is_due and (now - c.due_at).days >= 1
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = v.id in missed_vocab_ids
             is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
+                continue
+            if payload.mode == "overdue" and not is_overdue:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
@@ -309,6 +344,8 @@ def create_advanced_srs_session(
             if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
+            if is_overdue:
+                tags.append("overdue")
             if is_due:
                 tags.append("due")
             if is_diff:
@@ -340,9 +377,38 @@ def create_advanced_srs_session(
                     break
 
         for v, c, tags in selected_vocab:
-            distractors = [d.meaning for d in all_vocab_pool if d.id != v.id]
-            picked = random.sample(distractors, k=min(3, len(distractors)))
-            opts = [v.meaning, *picked]
+            reps = c.repetitions if c else 0
+            has_ex = bool(v.examples and str(v.examples[0].get("ja", "")).strip())
+            # Rotate review format so learners cannot rely on memorizing one prompt-answer pair
+            fmt_cycle = reps % (3 if has_ex else 2)
+            if fmt_cycle == 1:
+                review_fmt = "en_to_jp"
+                jp_distractors = [d.reading or d.word for d in all_vocab_pool if d.id != v.id]
+                picked = random.sample(jp_distractors, k=min(3, len(jp_distractors)))
+                correct_ans = v.reading or v.word
+                opts = [correct_ans, *picked]
+                prompt_text = "Recall the Japanese word for this meaning"
+                primary_txt = v.meaning
+                reading_txt = None
+            elif fmt_cycle == 2 and has_ex:
+                review_fmt = "context_sentence"
+                distractors = [d.meaning for d in all_vocab_pool if d.id != v.id]
+                picked = random.sample(distractors, k=min(3, len(distractors)))
+                correct_ans = v.meaning
+                opts = [correct_ans, *picked]
+                ex_ja = str(v.examples[0].get("ja", ""))
+                prompt_text = f"In context: 「{ex_ja}」 — what does 「{v.word}」 mean?"
+                primary_txt = v.word
+                reading_txt = v.reading
+            else:
+                review_fmt = "jp_to_en"
+                distractors = [d.meaning for d in all_vocab_pool if d.id != v.id]
+                picked = random.sample(distractors, k=min(3, len(distractors)))
+                correct_ans = v.meaning
+                opts = [correct_ans, *picked]
+                prompt_text = "Choose the English meaning"
+                primary_txt = v.word
+                reading_txt = v.reading
             random.shuffle(opts)
             candidates.append(
                 AdvancedSrsQuestion(
@@ -351,16 +417,17 @@ def create_advanced_srs_session(
                     jlpt_level=v.jlpt_level,
                     category=v.category,
                     card_state=c.state if c else "new",
-                    repetitions=c.repetitions if c else 0,
+                    repetitions=reps,
                     lapses=c.lapses if c else 0,
                     ease_factor=c.ease_factor if c else 2.5,
-                    prompt="Choose the English meaning",
-                    display_primary=v.word,
+                    prompt=prompt_text,
+                    display_primary=primary_txt,
                     display_secondary=v.part_of_speech,
-                    reading=v.reading,
+                    reading=reading_txt,
                     options=opts,
-                    correct_answer=v.meaning,
+                    correct_answer=correct_ans,
                     explanation=f"{v.word} ({v.reading}) means '{v.meaning}' [{v.part_of_speech}].",
+                    review_format=review_fmt,
                     tags=tags,
                 )
             )
@@ -387,10 +454,13 @@ def create_advanced_srs_session(
             if cat_filter and k.category.lower() != cat_filter:
                 continue
             is_due = c.due_at <= now
+            is_overdue = is_due and (now - c.due_at).days >= 1
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = k.id in missed_kanji_ids
             is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
+                continue
+            if payload.mode == "overdue" and not is_overdue:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
@@ -399,6 +469,8 @@ def create_advanced_srs_session(
             if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
+            if is_overdue:
+                tags.append("overdue")
             if is_due:
                 tags.append("due")
             if is_diff:
@@ -470,10 +542,13 @@ def create_advanced_srs_session(
             if cat_filter and gp.category.lower() != cat_filter:
                 continue
             is_due = c.due_at <= now
+            is_overdue = is_due and (now - c.due_at).days >= 1
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = gp.slug in missed_grammar_slugs
             is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
+                continue
+            if payload.mode == "overdue" and not is_overdue:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
@@ -482,6 +557,8 @@ def create_advanced_srs_session(
             if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
+            if is_overdue:
+                tags.append("overdue")
             if is_due:
                 tags.append("due")
             if is_diff:
@@ -561,10 +638,13 @@ def create_advanced_srs_session(
             if cat_filter and kn.script.lower() != cat_filter:
                 continue
             is_due = c.due_at <= now
+            is_overdue = is_due and (now - c.due_at).days >= 1
             is_diff = _is_difficult(c.ease_factor, c.lapses, c.state)
             is_miss = str(kn.id) in missed_kana_ids
             is_forg = _is_forgotten(c.lapses, c.repetitions, c.state)
             if payload.mode == "due" and not is_due:
+                continue
+            if payload.mode == "overdue" and not is_overdue:
                 continue
             if payload.mode == "difficult" and not is_diff:
                 continue
@@ -573,6 +653,8 @@ def create_advanced_srs_session(
             if payload.mode == "forgotten" and not is_forg:
                 continue
             tags = []
+            if is_overdue:
+                tags.append("overdue")
             if is_due:
                 tags.append("due")
             if is_diff:
@@ -619,6 +701,52 @@ def create_advanced_srs_session(
                     correct_answer=kn.romaji,
                     explanation=f"「{kn.character}」 ({kn.script}) is pronounced '{kn.romaji}'.",
                     tags=tags,
+                )
+            )
+
+    # 5. Reading comprehension review items (real ReadingBook quizzes)
+    if "reading" in domains:
+        books_with_quiz = db.scalars(
+            select(ReadingBook).where(ReadingBook.is_external_only.is_(False))
+        ).all()
+        read_prog_ids = set(
+            db.scalars(
+                select(ReadingProgress.book_id).where(
+                    ReadingProgress.user_id == current_user.id
+                )
+            ).all()
+        )
+        for bk in books_with_quiz:
+            if not bk.quiz:
+                continue
+            if payload.mode in ("due", "overdue") and bk.id not in read_prog_ids:
+                continue
+            if jlpt_filter and bk.jlpt_level and bk.jlpt_level not in jlpt_filter:
+                continue
+            q0 = bk.quiz[0]
+            opts = list(q0.get("options") or [])
+            correct = str(q0.get("correct_answer") or "").strip()
+            if len(opts) < 2 or not correct or correct not in opts:
+                continue
+            candidates.append(
+                AdvancedSrsQuestion(
+                    domain="reading",
+                    item_id=bk.slug,
+                    jlpt_level=bk.jlpt_level if isinstance(bk.jlpt_level, int) else 5,
+                    category=bk.difficulty,
+                    card_state="review" if bk.id in read_prog_ids else "new",
+                    repetitions=1 if bk.id in read_prog_ids else 0,
+                    lapses=0,
+                    ease_factor=2.5,
+                    prompt=str(q0.get("question") or q0.get("prompt") or f"From 「{bk.title}」:"),
+                    display_primary=bk.title,
+                    display_secondary=bk.english_title,
+                    reading=None,
+                    options=opts,
+                    correct_answer=correct,
+                    explanation=str(q0.get("explanation") or f"From reading passage 「{bk.title}」."),
+                    review_format="context_sentence",
+                    tags=["reading"],
                 )
             )
 

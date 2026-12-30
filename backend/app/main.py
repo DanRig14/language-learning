@@ -18,6 +18,7 @@ from app.routers.dictionary import router as dictionary_router
 from app.routers.engagement import router as engagement_router
 from app.routers.grammar import router as grammar_router
 from app.routers.immersion import router as immersion_router
+from app.routers.intelligence import router as intelligence_router
 from app.routers.jlpt import router as jlpt_router
 from app.routers.kana import router as kana_router
 from app.routers.kanji import router as kanji_router
@@ -78,7 +79,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Tulumi Japanese Learning API",
-    version="1.15.26",
+    version="1.15.27",
     lifespan=lifespan,
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
@@ -116,6 +117,7 @@ app.include_router(arcade_router, prefix="/api/v1")
 app.include_router(engagement_router, prefix="/api/v1")
 app.include_router(grammar_router, prefix="/api/v1")
 app.include_router(immersion_router, prefix="/api/v1")
+app.include_router(intelligence_router, prefix="/api/v1")
 app.include_router(jlpt_router, prefix="/api/v1")
 app.include_router(path_router, prefix="/api/v1")
 app.include_router(listening_router, prefix="/api/v1")

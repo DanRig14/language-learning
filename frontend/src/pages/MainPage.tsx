@@ -466,12 +466,20 @@ export function MainPage() {
               <h2 className="text-lg font-extrabold tracking-tight text-ink-heading">
                 Your Progress
               </h2>
-              <Link
-                to="/achievements"
-                className="text-xs font-extrabold text-bluejp-deep hover:underline"
-              >
-                Full Stats →
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  to="/knowledge"
+                  className="text-xs font-extrabold text-sage-deep hover:underline"
+                >
+                  Knowledge →
+                </Link>
+                <Link
+                  to="/achievements"
+                  className="text-xs font-extrabold text-bluejp-deep hover:underline"
+                >
+                  Full Stats →
+                </Link>
+              </div>
             </div>
 
             <div className="space-y-5 rounded-2xl border border-warmgray bg-ivory p-5 shadow-subtle">
