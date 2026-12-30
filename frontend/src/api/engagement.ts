@@ -290,6 +290,8 @@ export interface PathChapterChallenge {
 
 export interface PathChapter {
   chapter_number: number;
+  world_number?: number;
+  unlocked_by_placement?: boolean;
   slug: string;
   title: string;
   jp_subtitle: string;
@@ -335,12 +337,110 @@ export interface CurriculumStage {
   accent: string;
 }
 
+export interface WorldSummary {
+  world_number: number;
+  slug: string;
+  title: string;
+  jp_subtitle: string;
+  description: string;
+  environment: string;
+  jlpt_label: string;
+  accent: string;
+  chapter_numbers: number[];
+  entry_chapter_number: number;
+  prerequisite_chapters: number[];
+  completed_lessons: number;
+  total_lessons: number;
+  progress_pct: number;
+  status: "locked" | "current" | "completed";
+  unlocked_by_placement: boolean;
+  placement_passed: boolean;
+  placement_best_score: number | null;
+  placement_attempts: number;
+  placement_passing_score: number;
+  skip_prompt: string;
+}
+
+export interface WorldPlacementPrereqChapter {
+  chapter_number: number;
+  title: string;
+  first_lesson_slug: string;
+}
+
+export interface WorldPlacementQuestion {
+  id: string;
+  question_type: string;
+  skill: string;
+  prompt: string;
+  passage: string | null;
+  options: string[];
+  tiles: string[];
+  audio_text: string | null;
+  chapter_number: number;
+  lesson_slug: string;
+  lesson_title: string;
+}
+
+export interface WorldPlacementResponse {
+  world_number: number;
+  world_title: string;
+  world_jp_subtitle: string;
+  entry_chapter_number: number;
+  passing_score: number;
+  xp_reward: number;
+  already_passed: boolean;
+  best_score: number | null;
+  attempts_count: number;
+  prerequisite_chapters: WorldPlacementPrereqChapter[];
+  questions: WorldPlacementQuestion[];
+}
+
+export interface WorldPlacementResult {
+  world_number: number;
+  world_title: string;
+  entry_chapter_number: number;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  passing_score: number;
+  passed: boolean;
+  already_passed: boolean;
+  unlocked_world: boolean;
+  xp_gained: number;
+  skill_breakdown: Array<{
+    skill: string;
+    correct: number;
+    total: number;
+    accuracy_pct: number;
+  }>;
+  weak_lessons: Array<{
+    lesson_slug: string;
+    lesson_title: string;
+    chapter_number: number;
+    skill: string;
+  }>;
+  question_feedback: Array<{
+    id: string;
+    prompt: string;
+    skill: string;
+    submitted: string;
+    correct_answer: string;
+    is_correct: boolean;
+    explanation: string;
+    lesson_slug: string;
+    lesson_title: string;
+    chapter_number: number;
+  }>;
+  skipped_lessons_note: string;
+}
+
 export interface GuidedPathResponse {
   current_chapter_number: number;
   completed_chapters: number;
   total_chapters: number;
   stopped_before_phase_3: boolean;
   phase_3_stop_note: string;
+  worlds?: WorldSummary[];
   stages?: CurriculumStage[];
   chapters: PathChapter[];
 }
@@ -640,6 +740,27 @@ export function submitStageAssessment(
 
 export function fetchGuidedPath(): Promise<GuidedPathResponse> {
   return apiRequest<GuidedPathResponse>("/path");
+}
+
+export function fetchWorldPlacement(
+  worldNumber: number
+): Promise<WorldPlacementResponse> {
+  return apiRequest<WorldPlacementResponse>(
+    `/path/worlds/${worldNumber}/placement`
+  );
+}
+
+export function submitWorldPlacement(
+  worldNumber: number,
+  answers: Record<string, string>
+): Promise<WorldPlacementResult> {
+  return apiRequest<WorldPlacementResult>(
+    `/path/worlds/${worldNumber}/placement/submit`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }
+  );
 }
 
 export function fetchIslandAssessment(

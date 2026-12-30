@@ -366,6 +366,8 @@ class PathChapterOut(BaseModel):
     """One island chapter in the 12-chapter Guided Path."""
 
     chapter_number: int
+    world_number: int = 1
+    unlocked_by_placement: bool = False
     slug: str
     title: str
     jp_subtitle: str
@@ -385,6 +387,115 @@ class PathChapterOut(BaseModel):
     mastery_hint: str
     lessons: list[PathLessonOut]
     challenge: PathChapterChallengeOut | None = None
+
+
+class WorldSummaryOut(BaseModel):
+    """Metadata and live progress for one Tulumi World grouping 2–4 islands."""
+
+    world_number: int
+    slug: str
+    title: str
+    jp_subtitle: str
+    description: str
+    environment: str
+    jlpt_label: str
+    accent: str
+    chapter_numbers: list[int]
+    entry_chapter_number: int
+    prerequisite_chapters: list[int] = []
+    completed_lessons: int = 0
+    total_lessons: int = 0
+    progress_pct: int = 0
+    status: Literal["locked", "current", "completed"] = "locked"
+    unlocked_by_placement: bool = False
+    placement_passed: bool = False
+    placement_best_score: int | None = None
+    placement_attempts: int = 0
+    placement_passing_score: int = 80
+    skip_prompt: str = ""
+
+
+class WorldPlacementPrereqChapterOut(BaseModel):
+    chapter_number: int
+    title: str
+    first_lesson_slug: str
+
+
+class WorldPlacementQuestionOut(BaseModel):
+    id: str
+    question_type: str
+    skill: str
+    prompt: str
+    passage: str | None = None
+    options: list[str] = []
+    tiles: list[str] = []
+    audio_text: str | None = None
+    chapter_number: int
+    lesson_slug: str
+    lesson_title: str
+
+
+class WorldPlacementResponse(BaseModel):
+    world_number: int
+    world_title: str
+    world_jp_subtitle: str
+    entry_chapter_number: int
+    passing_score: int
+    xp_reward: int
+    already_passed: bool
+    best_score: int | None = None
+    attempts_count: int = 0
+    prerequisite_chapters: list[WorldPlacementPrereqChapterOut] = []
+    questions: list[WorldPlacementQuestionOut]
+
+
+class WorldPlacementSubmitRequest(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict)
+
+
+class WorldPlacementSkillBreakdownOut(BaseModel):
+    skill: str
+    correct: int
+    total: int
+    accuracy_pct: int
+
+
+class WorldPlacementWeakLessonOut(BaseModel):
+    lesson_slug: str
+    lesson_title: str
+    chapter_number: int
+    skill: str
+
+
+class WorldPlacementQuestionFeedbackOut(BaseModel):
+    id: str
+    prompt: str
+    skill: str
+    submitted: str
+    correct_answer: str
+    is_correct: bool
+    explanation: str
+    lesson_slug: str
+    lesson_title: str
+    chapter_number: int
+
+
+class WorldPlacementResultResponse(BaseModel):
+    world_number: int
+    world_title: str
+    entry_chapter_number: int
+    score: int
+    correct_count: int
+    total_questions: int
+    passing_score: int
+    passed: bool
+    already_passed: bool
+    unlocked_world: bool
+    xp_gained: int
+    skill_breakdown: list[WorldPlacementSkillBreakdownOut] = []
+    weak_lessons: list[WorldPlacementWeakLessonOut] = []
+    question_feedback: list[WorldPlacementQuestionFeedbackOut] = []
+    skipped_lessons_note: str
 
 
 class CurriculumStageLinkOut(BaseModel):
@@ -416,13 +527,14 @@ class CurriculumStageOut(BaseModel):
 
 
 class GuidedPathResponse(BaseModel):
-    """Full Guided Island Path organized across the 10-stage curriculum blueprint."""
+    """Full Guided Island Path organized across the 4 worlds and 10-stage blueprint."""
 
     current_chapter_number: int
     completed_chapters: int
     total_chapters: int
     stopped_before_phase_3: bool = True
     phase_3_stop_note: str
+    worlds: list[WorldSummaryOut] = []
     stages: list[CurriculumStageOut] = []
     chapters: list[PathChapterOut]
 

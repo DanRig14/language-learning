@@ -17,6 +17,16 @@ from app.services.stage_assessments import (
     get_stage_assessment_payload,
     grade_stage_assessment,
 )
+from app.services.world_placement import (
+    CURRICULUM_WORLDS,
+    PLACEMENT_PASS_SCORE,
+    WORLD_BY_NUMBER,
+    get_passed_placement_worlds,
+    get_placement_status_by_world,
+    get_world_for_chapter,
+    get_world_placement_payload,
+    grade_world_placement,
+)
 from app.models.engagement import (
     IslandAssessmentAttempt,
     LearningPathProgress,
@@ -44,6 +54,10 @@ from app.schemas.engagement import (
     PathQuizQuestion,
     SaveLessonSessionStateRequest,
     SaveLessonSessionStateResponse,
+    WorldPlacementResponse,
+    WorldPlacementResultResponse,
+    WorldPlacementSubmitRequest,
+    WorldSummaryOut,
 )
 from app.services.engagement import (
     calculate_level,
@@ -178,14 +192,25 @@ def get_guided_learning_path(
         or 0
     )
 
+    placement_status_by_world = get_placement_status_by_world(db, current_user.id)
+    passed_placement_worlds = {
+        w_num for w_num, info in placement_status_by_world.items() if info["passed"]
+    }
+
     chapters_out: list[PathChapterOut] = []
     prev_chapter_completed = True
     current_chapter_num = 1
+    highest_current_chapter: int | None = None
     completed_chapters = 0
 
     for ch in GUIDED_CHAPTERS:
         ch_num = ch["chapter_number"]
-        chapter_unlocked = prev_chapter_completed
+        world_num = get_world_for_chapter(ch_num)
+        is_world_entry = WORLD_BY_NUMBER[world_num]["entry_chapter"] == ch_num
+        unlocked_via_placement = bool(
+            is_world_entry and world_num in passed_placement_worlds and not prev_chapter_completed
+        )
+        chapter_unlocked = prev_chapter_completed or unlocked_via_placement
         lessons_out: list[PathLessonOut] = []
         done_lessons = 0
         prev_lesson_done = chapter_unlocked
@@ -281,10 +306,9 @@ def get_guided_learning_path(
         if is_completed:
             chapter_status = "completed"
             completed_chapters += 1
-            current_chapter_num = min(12, ch_num + 1)
         elif chapter_unlocked:
             chapter_status = "current"
-            current_chapter_num = ch_num
+            highest_current_chapter = ch_num
         else:
             chapter_status = "locked"
 
@@ -303,6 +327,8 @@ def get_guided_learning_path(
         chapters_out.append(
             PathChapterOut(
                 chapter_number=ch_num,
+                world_number=world_num,
+                unlocked_by_placement=unlocked_via_placement,
                 slug=ch["slug"],
                 title=ch["title"],
                 jp_subtitle=ch["jp_subtitle"],
@@ -325,6 +351,55 @@ def get_guided_learning_path(
             )
         )
 
+    current_chapter_num = (
+        highest_current_chapter
+        if highest_current_chapter is not None
+        else (12 if completed_chapters >= len(chapters_out) else 1)
+    )
+
+    chapters_by_num = {c.chapter_number: c for c in chapters_out}
+    worlds_out: list[WorldSummaryOut] = []
+    for w in CURRICULUM_WORLDS:
+        w_num = int(w["world_number"])
+        w_chapters = [
+            chapters_by_num[cn]
+            for cn in w["chapter_numbers"]
+            if cn in chapters_by_num
+        ]
+        w_done = sum(c.completed_lessons for c in w_chapters)
+        w_total = sum(c.total_lessons for c in w_chapters)
+        w_pct = round((w_done / w_total) * 100) if w_total > 0 else 0
+        all_ch_done = bool(w_chapters) and all(c.status == "completed" for c in w_chapters)
+        any_ch_open = any(c.status != "locked" for c in w_chapters)
+        entry_ch = chapters_by_num.get(w["entry_chapter"])
+        w_status = "completed" if all_ch_done else ("current" if any_ch_open else "locked")
+        p_info = placement_status_by_world.get(w_num, {})
+        worlds_out.append(
+            WorldSummaryOut(
+                world_number=w_num,
+                slug=w["slug"],
+                title=w["title"],
+                jp_subtitle=w["jp_subtitle"],
+                description=w["description"],
+                environment=w["environment"],
+                jlpt_label=w["jlpt_label"],
+                accent=w["accent"],
+                chapter_numbers=list(w["chapter_numbers"]),
+                entry_chapter_number=int(w["entry_chapter"]),
+                prerequisite_chapters=list(w["prerequisite_chapters"]),
+                completed_lessons=w_done,
+                total_lessons=w_total,
+                progress_pct=w_pct,
+                status=w_status,  # type: ignore[arg-type]
+                unlocked_by_placement=bool(entry_ch.unlocked_by_placement) if entry_ch else False,
+                placement_passed=bool(p_info.get("passed", False)),
+                placement_best_score=p_info.get("best_score"),
+                placement_attempts=int(p_info.get("attempts", 0)),
+                placement_passing_score=PLACEMENT_PASS_SCORE,
+                skip_prompt=w["skip_prompt"],
+            )
+        )
+
     completed_slugs_all: set[str] = set()
     for ch in chapters_out:
         for les in ch.lessons:
@@ -344,9 +419,46 @@ def get_guided_learning_path(
             "Chapters 1–12 guide you from zero Japanese through complete Hiragana & Katakana mastery, JLPT N5 grammar & reading, and Introductory N4 fluency. "
             "Chapters 13+ (Formal Keigo, Passive/Causative & Intermediate N3–N1 Reading) remain planned future steps."
         ),
+        worlds=worlds_out,
         stages=stages_out,
         chapters=chapters_out,
     )
+
+
+@router.get("/worlds/{world_number}/placement", response_model=WorldPlacementResponse)
+def get_world_placement_endpoint(
+    world_number: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WorldPlacementResponse:
+    """Return the placement (skip) challenge for World 2, 3, or 4 (answers never leaked)."""
+    payload = get_world_placement_payload(db, current_user.id, world_number)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Placement challenge for World {world_number} is not available.",
+        )
+    return WorldPlacementResponse(**payload)
+
+
+@router.post(
+    "/worlds/{world_number}/placement/submit",
+    response_model=WorldPlacementResultResponse,
+)
+def submit_world_placement_endpoint(
+    world_number: int,
+    payload: WorldPlacementSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WorldPlacementResultResponse:
+    """Grade a World Placement Challenge and unlock the target world on pass without faking lesson completions."""
+    result = grade_world_placement(db, current_user.id, world_number, payload.answers)
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Placement challenge for World {world_number} is not available.",
+        )
+    return WorldPlacementResultResponse(**result)
 
 
 class StageAssessmentSubmitRequest(BaseModel):
@@ -421,13 +533,18 @@ def get_island_assessment_detail(
         ).all()
     }
 
+    passed_placement_worlds = get_passed_placement_worlds(db, current_user.id)
     prev_chapter_completed = True
     chapter_unlocked = False
     all_lessons_done = False
 
     for ch in GUIDED_CHAPTERS:
         ch_num = ch["chapter_number"]
-        ch_unlocked = prev_chapter_completed
+        world_num = get_world_for_chapter(ch_num)
+        is_world_entry = WORLD_BY_NUMBER[world_num]["entry_chapter"] == ch_num
+        ch_unlocked = prev_chapter_completed or (
+            is_world_entry and world_num in passed_placement_worlds
+        )
         done_lessons = sum(
             1
             for les in ch["lessons"]
@@ -565,9 +682,14 @@ def get_path_lesson_detail(
     ):
         next_slug = flattened_raw[flat_idx + 1][1]["slug"]
 
+    passed_placement_worlds = get_passed_placement_worlds(db, current_user.id)
     for ch in GUIDED_CHAPTERS:
         ch_num = ch["chapter_number"]
-        chapter_unlocked = prev_chapter_completed
+        world_num = get_world_for_chapter(ch_num)
+        is_world_entry = WORLD_BY_NUMBER[world_num]["entry_chapter"] == ch_num
+        chapter_unlocked = prev_chapter_completed or (
+            is_world_entry and world_num in passed_placement_worlds
+        )
         done_lessons = 0
         prev_lesson_done = chapter_unlocked
 
